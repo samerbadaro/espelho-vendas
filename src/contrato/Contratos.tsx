@@ -34,7 +34,9 @@ const doTxt = (t: string) => Number(t.replace(/\./g, '').replace(',', '.')) || 0
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /** Converte no servidor o Word já guardado em PDF (CloudConvert). Devolve o caminho do PDF, ou null se não deu. */
+let ultimoErroPdf = '';
 async function wordParaPdf(caminhoDocx: string): Promise<string | null> {
+  ultimoErroPdf = '';
   try {
     const { data } = await supabase.auth.getSession();
     const r = await fetch('/api/contrato/pdf', {
@@ -43,8 +45,10 @@ async function wordParaPdf(caminhoDocx: string): Promise<string | null> {
       body: JSON.stringify({ caminho_docx: caminhoDocx }),
     });
     const j = await r.json().catch(() => ({}));
-    return r.ok && j.caminho ? String(j.caminho) : null;
-  } catch { return null; }
+    if (r.ok && j.caminho) return String(j.caminho);
+    ultimoErroPdf = String(j.erro || `erro ${r.status}`);
+    return null;
+  } catch (e) { ultimoErroPdf = (e as Error).message; return null; }
 }
 const ROTULO_ASSINATURA: Record<string, [string, string]> = {
   nao_enviado: ['Não enviado', 'sp-incompleta'], preparado: ['No envelope (prévia)', 'sp-em_analise'], enviado: ['Em assinatura', 'sp-aguardando_analise'],
@@ -376,7 +380,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         });
         if (error) throw new Error('Não foi possível registrar a carta proposta.');
       }
-      avisar(semPdf.length ? `Documentos emitidos. Não foi possível converter para PDF: ${semPdf.join(', ')} (o PDF sai na D4Sign). Confira e valide.` : 'Documentos emitidos. Confira e valide.');
+      avisar(semPdf.length ? `Documentos emitidos. Não foi possível converter para PDF: ${semPdf.join(', ')} (o PDF sai na D4Sign). ${ultimoErroPdf}` : 'Documentos emitidos. Confira e valide.');
     } catch (e) { avisar((e as Error).message, 'erro'); }
     finally { setOcupado(''); carregar(); }
   };
@@ -448,7 +452,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       }
       const { error } = await supabase.rpc('enviar_versao_contrato', { p_id: c.id, p_caminho_docx: cd, p_caminho_pdf: cp });
       if (error) throw new Error(/JA_ENVIADO|EM_ENVELOPE/.test(error.message) ? 'Este documento está num envelope de assinatura. Descarte o envelope para ajustar.' : 'Não foi possível registrar a versão.');
-      avisar(semPdf ? `Versão ${c.versao + 1} registrada, mas a conversão para PDF não funcionou: o PDF sai na D4Sign. Confira e valide.` : `Versão ${c.versao + 1} registrada. Confira e valide.`);
+      avisar(semPdf ? `Versão ${c.versao + 1} registrada, mas a conversão para PDF não funcionou: o PDF sai na D4Sign. ${ultimoErroPdf}` : `Versão ${c.versao + 1} registrada. Confira e valide.`);
     } catch (e) { avisar((e as Error).message, 'erro'); }
     finally { setOcupado(''); carregar(); }
   };
