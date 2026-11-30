@@ -21,7 +21,9 @@ const CLASSE: Record<StatusProposta, string> = {
 const Selo = ({ s }: { s: StatusProposta }) => <span className={`selo ${CLASSE[s]}`}>{rotuloProposta(s)}</span>;
 
 const ROTULO_PASTA: Record<string, string> = { incompleta: 'incompleta', pronta: 'pronta para envio', aguardando_analise: 'aguardando análise', em_analise: 'em análise', pendente_correcao: 'com pendência de correção', aprovada: 'aprovada', devolucao_pix: 'em devolução de Pix', cancelada: 'cancelada' };
-interface PastaResumo { id: string; codigo: string; comprador_nome: string; status: string; imobiliaria_id: string }
+interface PastaResumo { id: string; codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; status: string; imobiliaria_id: string }
+/** A pasta tem o número da criação (P-006) e, depois de aprovada, o da aprovação (PA-004): mostra os dois. */
+const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) => (p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo);
 
 // =====================================================================
 // Lista de propostas
@@ -159,7 +161,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     const c = await carregarContexto();
     if ('erro' in c) { setErro(c.erro); return; }
     setCtx(c);
-    const { data: ps } = await supabase.from('pastas').select('id, codigo, comprador_nome, status, imobiliaria_id').order('criada_em', { ascending: false });
+    const { data: ps } = await supabase.from('pastas').select('id, codigo, codigo_aprovacao, comprador_nome, status, imobiliaria_id').order('criada_em', { ascending: false });
     setPastas((ps ?? []) as PastaResumo[]);
     if (id === 'nova') {
       const q = new URLSearchParams(window.location.search);
@@ -204,11 +206,11 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const r: typeof situacao = {};
       for (const id of unidadeIds) r[id] = { reserva: null, outras: [] };
       for (const n of (ns ?? []) as unknown as { unidade_id: string; pasta_id: string | null; cliente: string | null; pastas: P }[]) {
-        r[n.unidade_id] = { ...r[n.unidade_id], reserva: { pasta_id: n.pasta_id, codigo: n.pastas ? (n.pastas.codigo_aprovacao ?? n.pastas.codigo) : 'sem pasta', cliente: n.pastas?.comprador_nome ?? n.cliente ?? '' } };
+        r[n.unidade_id] = { ...r[n.unidade_id], reserva: { pasta_id: n.pasta_id, codigo: n.pastas ? codigoPasta(n.pastas) : 'sem pasta', cliente: n.pastas?.comprador_nome ?? n.cliente ?? '' } };
       }
       for (const x of (ps ?? []) as unknown as { id: string; codigo: string; status: string; unidade_id: string; grupo_id: string | null; enviada_em: string | null; analisada_em: string | null; pastas: P }[]) {
         if (x.id === proposta?.id || (grupoId && x.grupo_id === grupoId)) continue;
-        r[x.unidade_id].outras.push({ codigo: x.codigo, status: x.status, pasta: x.pastas ? `${x.pastas.codigo_aprovacao ?? x.pastas.codigo}${x.pastas.comprador_nome ? ` (${x.pastas.comprador_nome})` : ''}` : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em });
+        r[x.unidade_id].outras.push({ codigo: x.codigo, status: x.status, pasta: x.pastas ? `${codigoPasta(x.pastas)}${x.pastas.comprador_nome ? ` (${x.pastas.comprador_nome})` : ''}` : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em });
       }
       setSituacao(r);
     })();
@@ -334,7 +336,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de enviar.', 'erro'); return; }
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de enviar.', 'erro'); return; }
     if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
-    const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${pasta.codigo} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
+    const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${codigoPasta(pasta)} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
     const deQuem = ehGrupo ? `as ${unidadesSel.length} propostas serão aprovadas juntas` : 'a proposta será aprovada na hora';
     const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta recebida".`
       : `PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%${ehGrupo ? ' no conjunto' : ''}: a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}.`;
@@ -522,7 +524,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
           <strong>{grupoId ? 'Análise da proposta conjunta (vale para todas as unidades)' : 'Análise da equipe'}</strong>
           {pastaPendente && (
             <p className="alerta">{pasta
-              ? <>A pasta {pasta.codigo} ({pasta.comprador_nome}) está com a documentação <strong>{ROTULO_PASTA[pasta.status] ?? 'não aprovada'}</strong>.</>
+              ? <>A pasta {codigoPasta(pasta)}, de {pasta.comprador_nome}, está com a documentação <strong>{ROTULO_PASTA[pasta.status] ?? 'não aprovada'}</strong>.</>
               : <>A proposta não tem pasta do comprador vinculada.</>}{' '}A proposta só pode ser aprovada depois que a documentação for aprovada em Pastas. Até lá, ela continua em análise e a unidade não muda no espelho.</p>
           )}
           {propostaVista.alcada === 'admin' && perfil.papel !== 'admin' && <span className="dica">PV de {(propostaVista.resumo.pv_pct_grupo ?? propostaVista.resumo.pv_pct)?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%: abaixo da alçada da Sec. Vendas, só o administrador aprova.</span>}
@@ -622,7 +624,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
           <span>Pasta do comprador</span>
           <select value={pastaId} onChange={(e) => setPastaId(e.target.value)} disabled={!editavel || modoContra}>
             <option value="">— vincular depois —</option>
-            {pastas.map((p) => <option key={p.id} value={p.id}>{p.codigo} · {p.comprador_nome}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
+            {pastas.map((p) => <option key={p.id} value={p.id}>{codigoPasta(p)} · {p.comprador_nome}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
           </select>
         </label>
       </div>
@@ -636,7 +638,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         <div className="alerta">{unidadesComAlerta.map((u) => <p key={u.id}>{textoUnidade(u)}</p>)}</div>
       )}
       {reservaDeOutraPasta.length > 0 && editavel && (
-        <p className="erro" role="alert">{reservaDeOutraPasta.map((u) => `A reserva da unidade ${u.numero} é da pasta ${situacao[u.id]!.reserva!.codigo}, e a pasta escolhida nesta proposta é ${pasta ? (pasta.codigo) : 'outra'}.`).join(' ')} A reserva não bate com a pasta escolhida: reserve a unidade com a pasta correta no espelho (ou escolha a pasta da reserva) antes de enviar.</p>
+        <p className="erro" role="alert">{reservaDeOutraPasta.map((u) => `A reserva da unidade ${u.numero} é da pasta ${situacao[u.id]!.reserva!.codigo}, e a pasta escolhida nesta proposta é ${pasta ? codigoPasta(pasta) : 'outra'}.`).join(' ')} A reserva não bate com a pasta escolhida: reserve a unidade com a pasta correta no espelho (ou escolha a pasta da reserva) antes de enviar.</p>
       )}
 
       <EditorProposta

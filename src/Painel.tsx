@@ -669,7 +669,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
     supabase.from('propostas').select('codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)')
       .eq('unidade_id', unidade.id).in('status', ['enviada', 'devolvida', 'aprovada']).order('codigo')
       .then(({ data }) => setPropostasAbertas(((data ?? []) as unknown as { codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[])
-        .map((x) => ({ codigo: x.codigo, status: x.status, pasta: x.pastas ? (x.pastas.codigo_aprovacao ?? x.pastas.codigo) : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em }))));
+        .map((x) => ({ codigo: x.codigo, status: x.status, pasta: x.pastas ? (x.pastas.codigo_aprovacao ? `${x.pastas.codigo_aprovacao} (${x.pastas.codigo})` : x.pastas.codigo) : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em }))));
   }, [unidade.id, unidade.versao]);
 
   // pastas com documentação aprovada (um cliente pode comprar mais de uma unidade)
@@ -746,7 +746,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
             <div><dt>Imobiliária</dt><dd>{neg.imobiliaria || '—'}</dd></div>
             <div><dt>Corretor</dt><dd>{neg.corretor || '—'}</dd></div>
             <div><dt>Cliente</dt><dd>{neg.cliente || '—'}</dd></div>
-            <div><dt>Pasta</dt><dd>{neg.pastas ? (neg.pastas.codigo_aprovacao ?? neg.pastas.codigo) : 'Sem pasta'}</dd></div>
+            <div><dt>Pasta</dt><dd>{neg.pastas ? (neg.pastas.codigo_aprovacao ? `${neg.pastas.codigo_aprovacao} (${neg.pastas.codigo})` : neg.pastas.codigo) : 'Sem pasta'}</dd></div>
             <div><dt>Valor da venda</dt><dd>{formatarReais(neg.valor_venda)}</dd></div>
             <div><dt>PV aprovado</dt><dd>{formatarPV(neg.pv_aprovado)}</dd></div>
           </dl>
@@ -786,7 +786,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
                 <option value="">{pastasLivres == null ? 'Carregando…' : pastasLivres.length ? 'Escolha a pasta' : 'Nenhuma pasta disponível'}</option>
                 {pastasLivres?.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {(p.codigo_aprovacao ?? p.codigo)} · {p.comprador_nome}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
+                    {p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo} · {p.comprador_nome}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
                   </option>
                 ))}
               </select>

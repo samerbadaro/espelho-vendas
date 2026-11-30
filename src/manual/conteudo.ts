@@ -53,6 +53,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
       'Na proposta, a unidade reservada mostra para qual pasta está a reserva; se a pasta escolhida for outra, o sistema avisa e não deixa enviar até a unidade ser reservada com a pasta certa.',
       'Na proposta, se a unidade já tiver outra proposta em análise, devolvida ou aprovada, aparece qual é, de qual pasta e a data.',
       'No espelho, ao liberar uma unidade (disponível, bloqueada ou permutante), a tela avisa quais propostas serão canceladas; ao salvar, elas ficam “Cancelada” com o motivo “Reserva cancelada no espelho”.',
+      'A pasta aparece com os dois números nas listas da reserva e da proposta: o da aprovação e o da criação, por exemplo “PA-004 (P-006)”.',
     ],
   },
   {
