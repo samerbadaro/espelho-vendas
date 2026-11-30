@@ -13,12 +13,14 @@ import {
   aplicarModelo, calcular, distribuir, fmtData, fmtMes, fmtNum, fmtPct, fmtReal, hojeISO, mesmasSeries, pesosPorPreco, precoUnidade, rotuloPeriodicidade, somarSeries, unidadeConjunta,
   type ConfigEmpreendimento, type Resultado, type Serie, type Unidade,
 } from './motor';
+import { TabelasVenda } from './TabelasVenda';
 
 const CLASSE: Record<StatusProposta, string> = {
   rascunho: 'spr-rascunho', enviada: 'spr-enviada', devolvida: 'spr-devolvida', aprovada: 'spr-aprovada', recusada: 'spr-recusada', cancelada: 'spr-cancelada',
 };
 const Selo = ({ s }: { s: StatusProposta }) => <span className={`selo ${CLASSE[s]}`}>{rotuloProposta(s)}</span>;
 
+const ROTULO_PASTA: Record<string, string> = { incompleta: 'incompleta', pronta: 'pronta para envio', aguardando_analise: 'aguardando análise', em_analise: 'em análise', pendente_correcao: 'com pendência de correção', aprovada: 'aprovada', devolucao_pix: 'em devolução de Pix', cancelada: 'cancelada' };
 interface PastaResumo { id: string; codigo: string; comprador_nome: string; status: string; imobiliaria_id: string }
 
 // =====================================================================
@@ -34,7 +36,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
 
   useEffect(() => {
     let q = supabase.from('propostas')
-      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, unidades(numero), pastas(comprador_nome), imobiliarias(nome)')
+      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, unidades(numero), pastas(comprador_nome), imobiliarias(nome)')
       .order('atualizada_em', { ascending: false }).limit(300);
     if (filtro) q = q.eq('status', filtro);
     q.then(({ data, error }) => {
@@ -45,7 +47,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   // busca sem acento e sem diferenciar maiúsculas, em unidade, cliente, imobiliária, corretor e código
   const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const termo = sem(busca.trim());
-  const filtradas = (lista ?? []).filter((p) => !termo || sem([p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo));
+  const filtradas = (lista ?? []).filter((p) => !termo || sem([p.nome, p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo));
   // proposta conjunta: uma linha só para as propostas do mesmo grupo (e mesma situação)
   const visiveis = useMemo(() => {
     const linhas: { p: (typeof filtradas)[number]; codigos: string[]; numeros: string[]; total: number | null; pv: number | null }[] = [];
@@ -83,7 +85,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       </div>
       {verParametros && perfil.papel === 'admin' && <ParametrosProposta aoFechar={() => setVerParametros(false)} />}
       <div className="filtros">
-        <input type="search" placeholder="Buscar por unidade, cliente, imobiliária, corretor ou código" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar propostas" />
+        <input type="search" placeholder="Buscar por nome da proposta, unidade, cliente, imobiliária, corretor ou código" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar propostas" />
         <select value={filtro} onChange={(e) => setFiltro(e.target.value as StatusProposta | '')}>
           <option value="">Todas</option>
           {STATUS_PROPOSTA.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
@@ -99,7 +101,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
             <tbody>
               {visiveis.map(({ p, codigos, numeros, total, pv }) => (
                 <tr key={`${p.id}-${codigos.length}`} tabIndex={0} onClick={() => ir(`/painel/propostas/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && ir(`/painel/propostas/${p.id}`)}>
-                  <td className="mono">{codigos.join(', ')}{codigos.length > 1 && <small className="dica nowrap"> conjunta</small>}</td>
+                  <td><span className="mono">{codigos.join(', ')}</span>{codigos.length > 1 && <small className="dica nowrap"> conjunta</small>}{p.nome && <><br /><small className="prop-nome-lista">{p.nome}</small></>}</td>
                   <td className="mono">{numeros.join(', ')}</td>
                   <td>{p.pastas?.comprador_nome ?? <span className="dica">sem pasta</span>}</td>
                   {equipe && <td>{p.imobiliarias?.nome ?? 'Direto'}</td>}
@@ -140,6 +142,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const [unidadeIds, setUnidadeIds] = useState<string[]>([]);
   const [pastaId, setPastaId] = useState('');
   const [obs, setObs] = useState('');
+  const [nomeProposta, setNomeProposta] = useState('');
   const [estado, setEstado] = useState<EstadoEditor | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [analise, setAnalise] = useState<null | 'devolvida' | 'recusada' | 'cancelada' | 'cancelar-unidade'>(null);
@@ -171,7 +174,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const { data: gs } = await supabase.from('propostas').select('*').eq('grupo_id', p.grupo_id).neq('status', 'cancelada').order('codigo');
       grupo = (gs ?? []) as PropostaSalva[];
     }
-    setProposta(p); setMembros(grupo); setPastaId(p.pasta_id ?? ''); setObs(p.observacoes ?? ''); setModoContra(false); setVerOriginal(false);
+    setProposta(p); setMembros(grupo); setPastaId(p.pasta_id ?? ''); setObs(p.observacoes ?? ''); setNomeProposta(p.nome ?? ''); setModoContra(false); setVerOriginal(false);
     const conjunta = grupo.length > 0 && p.status !== 'cancelada';
     setUnidadeIds(conjunta ? grupo.map((m) => m.unidade_id) : [p.unidade_id]);
     // a proposta cancelada de um grupo abre sozinha; o resto abre na visão conjunta (que também serve para uma unidade só)
@@ -221,6 +224,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   if (!ctx || !alvo) return <section className="secao"><p className="vazio">Carregando…</p></section>;
 
   const pasta = pastas.find((p) => p.id === pastaId);
+  /** a proposta só é aprovada com a documentação da pasta aprovada */
+  const pastaPendente = !pastaId || (!!pasta && pasta.status !== 'aprovada');
   const temErro = estado?.resultado.avisos.some((a) => a.nivel === 'erro') ?? true;
   const temPermuta = estado?.series.some((s) => s.periodicidade === 'Permuta') ?? false;
   const pvPct = estado ? Math.round((estado.resultado.proposta.vpl / estado.resultado.tabela.vpl) * 10000) / 100 : 0;
@@ -240,7 +245,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     setSalvando(true);
     try {
       const base = {
-        pasta_id: pastaId || null, observacoes: obs.trim() || null,
+        pasta_id: pastaId || null, observacoes: obs.trim() || null, nome: nomeProposta.trim() || null,
         comissao_pct: estado.comissaoPct, parte_sinal: estado.parteSinal,
         coordenacao_pct: estado.coordenacaoPct, coordenacao_parcelas: estado.coordenacaoParcelas,
       };
@@ -300,10 +305,11 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (faltaPermuta) { avisar('Descreva a permuta nas observações antes de enviar.', 'erro'); return; }
     if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de enviar.', 'erro'); return; }
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de enviar.', 'erro'); return; }
+    const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${pasta.codigo} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
     const deQuem = ehGrupo ? `as ${unidadesSel.length} propostas serão aprovadas juntas` : 'a proposta será aprovada na hora';
     const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta recebida".`
       : `PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%${ehGrupo ? ' no conjunto' : ''}: a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}.`;
-    if (!(await confirmar({ titulo: ehGrupo ? 'Enviar a proposta conjunta?' : 'Enviar proposta?', texto: `${textoAlcada} Depois de enviada, ela só volta a ser editada se for devolvida para ajuste.`, confirmar: 'Enviar proposta' }))) return;
+    if (!(await confirmar({ titulo: ehGrupo ? 'Enviar a proposta conjunta?' : 'Enviar proposta?', texto: `${textoAlcada} Depois de enviada, ela só volta a ser editada se for devolvida para ajuste.${avisoPasta}`, confirmar: 'Enviar proposta' }))) return;
     const s = await salvar();
     if (!s) return;
     if (s.grupo) {
@@ -450,6 +456,13 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         </div>
       </div>
 
+      <label className="prop-nome">
+        <span>Nome da proposta</span>
+        <input type="text" value={nomeProposta} maxLength={120} onChange={(e) => setNomeProposta(e.target.value)} disabled={!editavel || modoContra}
+          placeholder="Ex.: Samer – Lote do Parque do Cerrado" aria-describedby="prop-nome-dica" />
+        <small id="prop-nome-dica" className="dica">Para achar a proposta na lista (busca) e saber de qual tratativa ela é.</small>
+      </label>
+
       {membros.length > 1 && proposta?.status !== 'cancelada' && (
         <div className="prop-vistas" role="tablist" aria-label="Visão da proposta conjunta">
           <button role="tab" aria-selected={conjunta} className={conjunta ? 'ativa' : ''} onClick={() => { setVista(null); recomecar(); }}>Conjunta ({membros.length} unidades)</button>
@@ -468,9 +481,14 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       {equipe && proposta && propostaVista?.status === 'enviada' && (conjunta || !grupoId) && !modoContra && (
         <div className="cartao analise-prop">
           <strong>{grupoId ? 'Análise da proposta conjunta (vale para todas as unidades)' : 'Análise da equipe'}</strong>
+          {pastaPendente && (
+            <p className="alerta">{pasta
+              ? <>A pasta {pasta.codigo} ({pasta.comprador_nome}) está com a documentação <strong>{ROTULO_PASTA[pasta.status] ?? 'não aprovada'}</strong>.</>
+              : <>A proposta não tem pasta do comprador vinculada.</>}{' '}A proposta só pode ser aprovada depois que a documentação for aprovada em Pastas. Até lá, ela continua em análise e a unidade não muda no espelho.</p>
+          )}
           {propostaVista.alcada === 'admin' && perfil.papel !== 'admin' && <span className="dica">PV de {(propostaVista.resumo.pv_pct_grupo ?? propostaVista.resumo.pv_pct)?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%: abaixo da alçada da Sec. Vendas, só o administrador aprova.</span>}
           <div className="botoes-linha">
-            {(propostaVista.alcada !== 'admin' || perfil.papel === 'admin') && <button className="botao ok" onClick={() => analisar('aprovada')} disabled={salvando}>Aprovar</button>}
+            {(propostaVista.alcada !== 'admin' || perfil.papel === 'admin') && <button className="botao ok" onClick={() => analisar('aprovada')} disabled={salvando || pastaPendente} title={pastaPendente ? 'Aprove a documentação da pasta antes' : undefined}>Aprovar</button>}
             <button className="botao" onClick={() => { setModoContra(true); setVerOriginal(false); setAnalise(null); }} title="Altere a grade e devolva ao corretor com a sua contraproposta (ou só com o motivo, sem alterar)">Devolver com contraproposta</button>
             <button className="botao" onClick={() => setAnalise('recusada')}>Recusar</button>
           </div>
@@ -738,6 +756,7 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
           </div>
           <div className="botoes"><button className="botao principal" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar parâmetros'}</button></div>
           {msg && <p className={msg.ok ? 'ok' : 'erro'}>{msg.t}</p>}
+          <TabelasVenda />
         </>
       )}
     </div>

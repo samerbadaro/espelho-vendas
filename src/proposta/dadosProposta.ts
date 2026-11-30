@@ -75,7 +75,7 @@ export const rotuloProposta = (s: StatusProposta) => STATUS_PROPOSTA.find((x) =>
 export interface PropostaSalva {
   id: string; codigo: string; unidade_id: string; pasta_id: string | null; imobiliaria_id: string | null;
   criado_por_id: string | null; criado_por: string | null; criado_por_nome?: string | null; data_proposta: string; status: StatusProposta;
-  series: Omit<Serie, 'id'>[]; resumo: Resumo; observacoes: string | null; comissao_pct: number | null; parte_sinal: number | null;
+  series: Omit<Serie, 'id'>[]; resumo: Resumo; observacoes: string | null; nome?: string | null; comissao_pct: number | null; parte_sinal: number | null;
   coordenacao_pct?: number | null; coordenacao_parcelas?: number | null;
   motivo_analise: string | null; analisada_por: string | null; analisada_em: string | null; enviada_em: string | null;
   versao: number; criada_em: string; atualizada_em: string; alcada?: Alcada | null; grupo_id?: string | null;
@@ -134,6 +134,9 @@ const ERROS: Record<string, string> = {
   PASTA_FORA_DA_FILA: 'Esta pasta não está na fila de escolha.',
   LIMITE_DE_UNIDADES_DA_PASTA: 'Esta pasta já atingiu o limite de unidades reservadas.',
   INICIO_OBRIGATORIO: 'Informe a data e a hora de início da fila.',
+  TABELA_SOMA_INVALIDA: 'Os percentuais da tabela precisam somar 100%.',
+  TABELA_FINANCIAMENTO_DUPLICADO: 'A tabela só pode ter uma série de financiamento.',
+  TABELA_NAO_ENCONTRADA: 'Tabela de venda não encontrada.',
   PROPOSTA_EM_GRUPO: 'Esta proposta faz parte de uma proposta conjunta: envie e analise pela visão conjunta.',
   SEM_CONTRAPROPOSTA: 'Esta proposta não tem contraproposta para aceitar.',
   CONTRAPROPOSTA_ALTERADA: 'A proposta foi alterada depois da contraproposta: envie para análise.',
