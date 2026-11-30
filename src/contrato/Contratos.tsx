@@ -13,6 +13,7 @@ import { padronizar, type DadosContrato as Dados } from './leitura';
 import { CAMPOS_EMPREENDIMENTO, COLUNAS_AREAS, type Areas } from './campos';
 import { NOME_DOCUMENTO, type Comissao, type DadosIntermediacao, type SerieContrato, type TipoDocumento } from './gerador';
 import { dadosIntermediacao } from './intermediacao';
+import { traduzirErro } from '../proposta/dadosProposta';
 
 interface Linha {
   id: string; codigo: string; pasta_id: string; status: string; analisada_em: string | null; resumo: { total?: number } | null;
@@ -153,7 +154,7 @@ interface Proposta {
   comissao_pct?: number | null; coordenacao_pct?: number | null; coordenacao_parcelas?: number | null; imobiliaria_id?: string | null; criado_por_id?: string | null;
   contrato_cancelado_em?: string | null; contrato_cancelado_por?: string | null; contrato_cancelado_motivo?: string | null;
   resumo: { total?: number; comissao?: number; comissao_imobiliaria?: number; comissao_coordenacao?: number } | null;
-  unidades: { numero: string } | null;
+  unidades: { numero: string; status?: string } | null;
 }
 interface PastaC {
   id: string; codigo: string; status: string; tipo_pessoa: 'pf' | 'pj'; estado_civil: EstadoCivil; regime_bens: string | null; conjuge_participa: boolean;
@@ -184,7 +185,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const dataContrato = dataHoje || !outraData ? hojeISO() : outraData;
 
   const carregar = useCallback(async () => {
-    const { data: p } = await supabase.from('propostas').select('id, codigo, pasta_id, status, series, resumo, parte_sinal, comissao_pct, coordenacao_pct, coordenacao_parcelas, imobiliaria_id, criado_por_id, contrato_cancelado_em, contrato_cancelado_por, contrato_cancelado_motivo, unidades(numero)').eq('id', id).maybeSingle();
+    const { data: p } = await supabase.from('propostas').select('id, codigo, pasta_id, status, series, resumo, parte_sinal, comissao_pct, coordenacao_pct, coordenacao_parcelas, imobiliaria_id, criado_por_id, contrato_cancelado_em, contrato_cancelado_por, contrato_cancelado_motivo, unidades(numero, status)').eq('id', id).maybeSingle();
     if (!p || (p as unknown as Proposta).status !== 'aprovada') { setErro('Proposta não encontrada ou não aprovada.'); return; }
     const pr = p as unknown as Proposta;
     setProp(pr);
@@ -460,6 +461,14 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     } finally { setOcupado(''); }
   };
   const contratoCancelado = !!prop.contrato_cancelado_em;
+  const iniciarConfeccao = async () => {
+    setOcupado('confeccao');
+    const { error } = await supabase.rpc('iniciar_confeccao', { p_proposta: prop.id });
+    setOcupado('');
+    if (error) { avisar(traduzirErro(error.message), 'erro'); return; }
+    avisar(`Unidade ${prop.unidades?.numero} em Confecção de contrato.`);
+    carregar();
+  };
 
   return (
     <section className="secao contrato">
@@ -474,6 +483,17 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       </div>
       {contratoCancelado && (
         <div className="cartao aviso-prop cancelada"><strong>Contrato cancelado</strong> em {new Date(prop.contrato_cancelado_em!).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{prop.contrato_cancelado_por ? ` por ${prop.contrato_cancelado_por}` : ''}: {prop.contrato_cancelado_motivo}</div>
+      )}
+      {!contratoCancelado && prop.unidades?.status === 'proposta' && (
+        <div className="cartao aviso-prop">
+          <div className="cartao-topo">
+            <div>
+              <h3>Iniciar a confecção do contrato</h3>
+              <p className="sub">A unidade {prop.unidades.numero} está em <strong>Proposta aprovada</strong> no espelho. Ao iniciar, ela passa para <strong>Confecção de contrato</strong>. Conferir o pagamento ou emitir o primeiro documento também inicia.</p>
+            </div>
+            <button type="button" className="botao primario" onClick={iniciarConfeccao} disabled={!!ocupado}>Iniciar confecção</button>
+          </div>
+        </div>
       )}
       <div className="ct-etapas">
         <Etapa feito={ok.partes} titulo="1. Partes" /><Etapa feito={ok.unidade} titulo="2. Unidade" />

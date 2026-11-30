@@ -5,15 +5,18 @@ create temp table _c as select p.id as proposta, p.pasta_id as pasta, p.unidade_
 do $$ declare v_env uuid; s text; st text; begin
   -- deixa a unidade em "Proposta recebida" com a negociação da pasta
   perform set_config('espelho.sistema', 'sim', false);
+  create temp table _st as select status from pastas where id = (select pasta from _c);
+  update pastas set status = 'aprovada' where id = (select pasta from _c);
   if (select status from unidades where id = (select unidade from _c)) <> 'proposta' then
     perform alterar_status((select unidade from _c), 'proposta', (select versao from unidades where id = (select unidade from _c)), null, null, null, null, 450000, 99.5, (select pasta from _c));
   end if;
   perform set_config('espelho.sistema', '', false);
+  update pastas set status = (select status from _st) where id = (select pasta from _c);
   insert into envelopes (pasta_id, proposta_id, status) select pasta, proposta, 'enviado' from _c returning id into v_env;
   s := contrato_espelho(v_env, 'enviado');
   raise notice '%  Envelope enviado: Contrato em assinatura (%)', case when (select status from unidades where id = (select unidade from _c)) = 'contrato' then 'OK    ' else 'FALHOU' end, s;
   s := contrato_espelho(v_env, 'cancelado');
-  raise notice '%  Envelope cancelado: volta para Proposta recebida (%)', case when (select status from unidades where id = (select unidade from _c)) = 'proposta' then 'OK    ' else 'FALHOU' end, s;
+  raise notice '%  Envelope cancelado: volta para Confecção de contrato (%)', case when (select status from unidades where id = (select unidade from _c)) = 'confeccao' then 'OK    ' else 'FALHOU' end, s;
   s := contrato_espelho(v_env, 'assinado');
   raise notice '%  Todos assinaram: Vendida (%)', case when (select status from unidades where id = (select unidade from _c)) = 'vendida' then 'OK    ' else 'FALHOU' end, s;
   s := contrato_espelho(v_env, 'cancelado');

@@ -74,7 +74,7 @@ begin
   insert into propostas (unidade_id, pasta_id, series) values (u909, (select id from pastas where comprador_cpf = '99900000028'), pg_temp.series_de(u909, 0.05)) returning * into p;
   p := enviar_proposta(p.id);
   raise notice '%  PV % pct: fica enviada na alçada do administrador', case when p.status = 'enviada' and p.alcada = 'admin' then 'OK    ' else 'FALHOU' end, p.resumo ->> 'pv_pct';
-  raise notice '%  Unidade 909 continua disponível enquanto não aprova', case when (select status from unidades where id = u909) = 'disponivel' then 'OK    ' else 'FALHOU' end;
+  raise notice '%  Unidade 909 vai para Proposta enviada enquanto não aprova', case when (select status from unidades where id = u909) = 'proposta_enviada' then 'OK    ' else 'FALHOU' end;
 end $$;
 reset role;
 set role authenticated;

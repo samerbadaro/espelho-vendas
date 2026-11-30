@@ -35,7 +35,7 @@ export function Inicio({ perfil }: { perfil: Perfil }) {
 
   const c = contar(esp.unidades);
   const total = esp.unidades.length;
-  const negociacao = c.reservada + c.proposta + c.contrato;
+  const negociacao = c.reservada + c.proposta_enviada + c.proposta + c.confeccao + c.contrato;
   const p = ind?.pastas ?? {};
   const n = (k: string) => p[k] ?? 0;
   const primeiroNome = (perfil.nome || '').split(' ')[0];
@@ -56,7 +56,7 @@ export function Inicio({ perfil }: { perfil: Perfil }) {
         </div>
         <div className="kpis">
           <Kpi valor={c.disponivel} rotulo="Disponíveis" cor="disponivel" />
-          <Kpi valor={negociacao} rotulo="Em negociação" detalhe={`${c.reservada} reservadas, ${c.proposta} propostas, ${c.contrato} em contrato`} cor="reservada" />
+          <Kpi valor={negociacao} rotulo="Em negociação" detalhe={`${c.reservada} reservadas, ${c.proposta_enviada + c.proposta} com proposta, ${c.confeccao + c.contrato} em contrato`} cor="reservada" />
           <Kpi valor={c.vendida} rotulo="Vendidas" cor="vendida" />
           <Kpi valor={total} rotulo="Total de unidades" detalhe={[c.bloqueada && `${c.bloqueada} bloqueadas`, c.permutante && `${c.permutante} permutantes`].filter(Boolean).join(', ') || undefined} />
         </div>

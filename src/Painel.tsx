@@ -608,7 +608,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
   );
 }
 
-const EM_NEGOCIACAO: Status[] = ['reservada', 'proposta', 'contrato', 'vendida'];
+const EM_NEGOCIACAO: Status[] = ['reservada', 'proposta_enviada', 'proposta', 'confeccao', 'contrato', 'vendida'];
 const EXIGE_MOTIVO = (de: Status, para: Status) =>
   EM_NEGOCIACAO.includes(de) && (para === 'disponivel' || para === 'bloqueada' || para === 'permutante');
 

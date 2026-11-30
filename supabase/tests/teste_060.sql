@@ -29,7 +29,7 @@ begin
   p := cancelar_contrato(p.id, 'Cliente desistiu');
   select status into st from unidades where id = u.id;
   raise notice '%  Contrato cancelado: proposta e documentos cancelados, unidade continua "%"', case when p.status = 'cancelada' and p.contrato_cancelado_em is not null
-    and not exists (select 1 from contratos c where c.proposta_id = p.id and c.cancelado_em is null) and st = 'proposta' then 'OK    ' else 'FALHOU' end, st;
+    and not exists (select 1 from contratos c where c.proposta_id = p.id and c.cancelado_em is null) and st = 'confeccao' then 'OK    ' else 'FALHOU' end, st;
 
   -- sem processo: o administrador libera
   select * into u from unidades where id = u.id;

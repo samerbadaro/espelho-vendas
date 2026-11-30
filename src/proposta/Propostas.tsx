@@ -338,8 +338,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
     const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${codigoPasta(pasta)} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
     const deQuem = ehGrupo ? `as ${unidadesSel.length} propostas serão aprovadas juntas` : 'a proposta será aprovada na hora';
-    const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta recebida".`
-      : `PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%${ehGrupo ? ' no conjunto' : ''}: a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}.`;
+    const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta aprovada".`
+      : `PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%${ehGrupo ? ' no conjunto' : ''}: a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}. ${ehGrupo ? 'As unidades vão' : 'A unidade vai'} para "Proposta enviada" no espelho já no envio.`;
     if (!(await confirmar({ titulo: ehGrupo ? 'Enviar a proposta conjunta?' : 'Enviar proposta?', texto: `${textoAlcada} Depois de enviada, ela só volta a ser editada se for devolvida para ajuste.${avisoPasta}`, confirmar: 'Enviar proposta' }))) return;
     const s = await salvar();
     if (!s) return;
@@ -348,13 +348,13 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       if (error) { avisar(traduzirErro(error.message), 'erro'); ir(`/painel/propostas/${s.id}`); carregar(); return; }
       const lista = (data ?? []) as PropostaSalva[];
       const e = lista.find((x) => x.status !== 'cancelada');
-      avisar(e?.status === 'aprovada' ? 'Proposta conjunta aprovada automaticamente. As unidades foram para "Proposta recebida".'
+      avisar(e?.status === 'aprovada' ? 'Proposta conjunta aprovada automaticamente. As unidades foram para "Proposta aprovada".'
         : `Proposta conjunta enviada. Aprovação: ${e?.alcada ? ROTULO_ALCADA[e.alcada] : 'equipe'}.`);
     } else {
       const { data: enviada, error } = await supabase.rpc('enviar_proposta', { p_id: s.id });
       if (error) { avisar(traduzirErro(error.message), 'erro'); if (!proposta) ir(`/painel/propostas/${s.id}`); return; }
       const e = enviada as PropostaSalva | null;
-      avisar(e?.status === 'aprovada' ? 'Proposta aprovada automaticamente. A unidade foi para "Proposta recebida".'
+      avisar(e?.status === 'aprovada' ? 'Proposta aprovada automaticamente. A unidade foi para "Proposta aprovada".'
         : `Proposta enviada. Aprovação: ${e?.alcada ? ROTULO_ALCADA[e.alcada] : 'equipe'}.`);
     }
     if (!proposta || s.id !== proposta.id) ir(`/painel/propostas/${s.id}`); else carregar();
@@ -363,7 +363,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const analisar = async (decisao: 'aprovada' | 'devolvida' | 'recusada' | 'cancelada' | 'cancelar-unidade') => {
     if (!proposta) return;
     const numeros = unidadesSel.map((u) => u.numero).join(', ');
-    if (decisao === 'aprovada' && !(await confirmar({ titulo: grupoId ? 'Aprovar a proposta conjunta?' : 'Aprovar proposta?', texto: grupoId ? `As unidades ${numeros} vão juntas para "Proposta recebida" no espelho, cada uma com o valor da sua proposta.` : `A unidade ${alvo.unidade.numero} vai para "Proposta recebida" no espelho, com o valor e o PV desta proposta.`, confirmar: 'Aprovar' }))) return;
+    if (decisao === 'aprovada' && !(await confirmar({ titulo: grupoId ? 'Aprovar a proposta conjunta?' : 'Aprovar proposta?', texto: grupoId ? `As unidades ${numeros} vão juntas para "Proposta aprovada" no espelho, cada uma com o valor da sua proposta.` : `A unidade ${alvo.unidade.numero} vai para "Proposta aprovada" no espelho, com o valor e o PV desta proposta.`, confirmar: 'Aprovar' }))) return;
     if (decisao !== 'aprovada' && !motivo.trim()) { avisar('Informe o motivo.', 'erro'); return; }
     setSalvando(true);
     const { error } = grupoId && decisao !== 'cancelar-unidade'
@@ -417,7 +417,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const aceitarContra = async () => {
     if (!proposta) return;
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de aceitar.', 'erro'); return; }
-    if (!(await confirmar({ titulo: 'Aceitar a contraproposta?', texto: `Confirme que o cliente aceitou a contraproposta. A proposta${grupoId ? ' conjunta' : ''} será aprovada na hora e ${grupoId ? 'as unidades irão' : 'a unidade irá'} para "Proposta recebida".`, confirmar: 'Aceitar contraproposta' }))) return;
+    if (!(await confirmar({ titulo: 'Aceitar a contraproposta?', texto: `Confirme que o cliente aceitou a contraproposta. A proposta${grupoId ? ' conjunta' : ''} será aprovada na hora e ${grupoId ? 'as unidades irão' : 'a unidade irá'} para "Proposta aprovada".`, confirmar: 'Aceitar contraproposta' }))) return;
     if (pastaId !== (proposta.pasta_id ?? '') || obs.trim() !== (proposta.observacoes ?? '').trim()) { if (!(await salvar())) return; }
     setSalvando(true);
     const { error } = await supabase.rpc('aceitar_contraproposta', { p_id: proposta.id });
@@ -460,7 +460,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (livre) { setUnidadeIds((l) => [...l, livre.id]); recomecar(); }
   };
   const removerUnidade = (i: number) => { setUnidadeIds((l) => l.filter((_, k) => k !== i)); recomecar(); };
-  const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta: 'proposta recebida', contrato: 'contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', permutante: 'permutante' } as Record<string, string>)[s] ?? s;
+  const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta_enviada: 'com proposta enviada', proposta: 'com proposta aprovada', confeccao: 'em confecção de contrato', contrato: 'com contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', permutante: 'em permuta' } as Record<string, string>)[s] ?? s;
   const precoTotal = unidadesSel.reduce((t, u) => t + precoUnidade(ctx.cfg, u), 0);
   const titulo = !proposta ? (unidadesSel.length > 1 ? 'Nova proposta conjunta' : 'Nova proposta')
     : conjunta && membros.length > 1 ? `Proposta conjunta ${codigos}` : `Proposta ${propostaVista?.codigo ?? proposta.codigo}`;

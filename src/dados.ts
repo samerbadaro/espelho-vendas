@@ -7,7 +7,7 @@ const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 export const configurado = Boolean(url && chave);
 export const supabase = createClient(url || 'http://localhost', chave || 'sem-chave');
 
-export type Status = 'disponivel' | 'reservada' | 'proposta' | 'contrato' | 'vendida' | 'bloqueada' | 'permutante';
+export type Status = 'disponivel' | 'reservada' | 'proposta_enviada' | 'proposta' | 'confeccao' | 'contrato' | 'vendida' | 'bloqueada' | 'permutante';
 
 export interface Unidade {
   id: string;
@@ -28,12 +28,14 @@ export interface Config {
 
 export const STATUS: { valor: Status; rotulo: string; plural: string }[] = [
   { valor: 'disponivel', rotulo: 'Disponível', plural: 'Disponíveis' },
+  { valor: 'bloqueada', rotulo: 'Bloqueada', plural: 'Bloqueadas' },
+  { valor: 'permutante', rotulo: 'Permuta', plural: 'Permutas' },
   { valor: 'reservada', rotulo: 'Reservada', plural: 'Reservadas' },
-  { valor: 'proposta', rotulo: 'Proposta recebida', plural: 'Propostas recebidas' },
+  { valor: 'proposta_enviada', rotulo: 'Proposta enviada', plural: 'Propostas enviadas' },
+  { valor: 'proposta', rotulo: 'Proposta aprovada', plural: 'Propostas aprovadas' },
+  { valor: 'confeccao', rotulo: 'Confecção de contrato', plural: 'Contratos em confecção' },
   { valor: 'contrato', rotulo: 'Contrato em assinatura', plural: 'Contratos em assinatura' },
   { valor: 'vendida', rotulo: 'Vendida', plural: 'Vendidas' },
-  { valor: 'bloqueada', rotulo: 'Bloqueada', plural: 'Bloqueadas' },
-  { valor: 'permutante', rotulo: 'Permutante', plural: 'Permutantes' },
 ];
 export const rotuloStatus = (s: Status) => STATUS.find((x) => x.valor === s)?.rotulo ?? s;
 
@@ -147,7 +149,7 @@ export function useEspelho() {
 }
 
 export function contar(unidades: Unidade[]) {
-  const c: Record<Status, number> = { disponivel: 0, reservada: 0, proposta: 0, contrato: 0, vendida: 0, bloqueada: 0, permutante: 0 };
+  const c: Record<Status, number> = { disponivel: 0, reservada: 0, proposta_enviada: 0, proposta: 0, confeccao: 0, contrato: 0, vendida: 0, bloqueada: 0, permutante: 0 };
   unidades.forEach((u) => c[u.status]++);
   return c;
 }
