@@ -32,6 +32,20 @@ type ComissaoUI = Omit<Comissao, 'valor'> & { valor: string };
 const paraTxt = (v: number) => fmtNum(Number(v) || 0, 2);
 const doTxt = (t: string) => Number(t.replace(/\./g, '').replace(',', '.')) || 0;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** Converte no servidor o Word já guardado em PDF (CloudConvert). Devolve o caminho do PDF, ou null se não deu. */
+async function wordParaPdf(caminhoDocx: string): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    const r = await fetch('/api/contrato/pdf', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+      body: JSON.stringify({ caminho_docx: caminhoDocx }),
+    });
+    const j = await r.json().catch(() => ({}));
+    return r.ok && j.caminho ? String(j.caminho) : null;
+  } catch { return null; }
+}
 const ROTULO_ASSINATURA: Record<string, [string, string]> = {
   nao_enviado: ['Não enviado', 'sp-incompleta'], preparado: ['No envelope (prévia)', 'sp-em_analise'], enviado: ['Em assinatura', 'sp-aguardando_analise'],
   assinado: ['Assinado', 'sp-aprovada'], cancelado: ['Cancelado', 'sp-pendente_correcao'],
@@ -314,6 +328,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     if (!(await confirmar({ titulo: `Emitir ${nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')}?`, texto: `Data do contrato: ${fmtData(dataContrato)}${dataHoje ? ' (hoje)' : ''}, em todos os documentos. Eles ficam registrados na pasta, com número, aguardando validação.`, confirmar: 'Emitir' }))) return;
     try {
       const { gerarDocumento } = await import('./gerador');
+      const semPdf: string[] = [];
       for (const t of tipos) {
         setOcupado(`Gerando ${NOME_DOCUMENTO[t]}…`);
         const ctx = contexto();
@@ -327,8 +342,14 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           supabase.storage.from('contratos').upload(caminhoDocx, docx, { contentType: DOCX }),
         ]);
         if (u1.error || u2.error) throw new Error('Falha ao guardar os arquivos.');
+        let caminhoPdf = caminho;
+        if (!caminhoPdf) {
+          setOcupado(`Convertendo ${NOME_DOCUMENTO[t]} para PDF…`);
+          caminhoPdf = await wordParaPdf(caminhoDocx);
+          if (!caminhoPdf) semPdf.push(NOME_DOCUMENTO[t]);
+        }
         const { error } = await supabase.rpc('registrar_contrato', {
-          p_pasta: pasta.id, p_proposta: prop.id, p_documento: t, p_nome: `${NOME_DOCUMENTO[t]} — Unidade ${ctx.unidade}`, p_caminho: caminho, p_caminho_docx: caminhoDocx,
+          p_pasta: pasta.id, p_proposta: prop.id, p_documento: t, p_nome: `${NOME_DOCUMENTO[t]} — Unidade ${ctx.unidade}`, p_caminho: caminhoPdf, p_caminho_docx: caminhoDocx,
           p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
         });
         if (error) throw new Error(error.message.includes('NAO_CONFERIDO') ? 'Confira as partes e o pagamento antes de emitir.' : 'Não foi possível registrar o documento.');
@@ -355,7 +376,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         });
         if (error) throw new Error('Não foi possível registrar a carta proposta.');
       }
-      avisar('Documentos emitidos. Confira e valide.');
+      avisar(semPdf.length ? `Documentos emitidos. Não foi possível converter para PDF: ${semPdf.join(', ')} (o PDF sai na D4Sign). Confira e valide.` : 'Documentos emitidos. Confira e valide.');
     } catch (e) { avisar((e as Error).message, 'erro'); }
     finally { setOcupado(''); carregar(); }
   };
@@ -408,7 +429,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     const pdf = [...arquivos].find((f) => /\.pdf$/i.test(f.name));
     if (!docx && !pdf) { avisar('Envie o arquivo em Word (.docx) ou PDF.', 'erro'); return; }
     if ([docx, pdf].some((f) => f && f.size > 25 * 1024 * 1024)) { avisar('Arquivo maior que 25 MB.', 'erro'); return; }
-    if (!(await confirmar({ titulo: `Enviar versão ${c.versao + 1} do nº ${c.numero}?`, texto: `${[docx && 'Word', pdf && 'PDF'].filter(Boolean).join(' e ')} ajustado(s). A validação volta para pendente.${docx && !pdf ? ' O PDF desta versão será gerado pela D4Sign no envio para assinatura.' : ''}`, confirmar: 'Enviar versão' }))) return;
+    if (!(await confirmar({ titulo: `Enviar versão ${c.versao + 1} do nº ${c.numero}?`, texto: `${[docx && 'Word', pdf && 'PDF'].filter(Boolean).join(' e ')} ajustado(s). A validação volta para pendente.${docx && !pdf ? ' O PDF desta versão é gerado a partir do Word.' : ''}`, confirmar: 'Enviar versão' }))) return;
     setOcupado(`Enviando a versão ${c.versao + 1}…`);
     try {
       const base = `${pasta.id}/${crypto.randomUUID()}`;
@@ -418,10 +439,16 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         if (error) throw new Error('Falha ao guardar o arquivo.');
         return `${base}.${ext}`;
       };
-      const [cd, cp] = await Promise.all([sobe(docx, 'docx', DOCX), sobe(pdf, 'pdf', 'application/pdf')]);
+      const [cd, cp0] = await Promise.all([sobe(docx, 'docx', DOCX), sobe(pdf, 'pdf', 'application/pdf')]);
+      let cp = cp0, semPdf = false;
+      if (cd && !cp) {
+        setOcupado('Convertendo o Word para PDF…');
+        cp = await wordParaPdf(cd);
+        semPdf = !cp;
+      }
       const { error } = await supabase.rpc('enviar_versao_contrato', { p_id: c.id, p_caminho_docx: cd, p_caminho_pdf: cp });
       if (error) throw new Error(/JA_ENVIADO|EM_ENVELOPE/.test(error.message) ? 'Este documento está num envelope de assinatura. Descarte o envelope para ajustar.' : 'Não foi possível registrar a versão.');
-      avisar(`Versão ${c.versao + 1} registrada. Confira e valide.`);
+      avisar(semPdf ? `Versão ${c.versao + 1} registrada, mas a conversão para PDF não funcionou: o PDF sai na D4Sign. Confira e valide.` : `Versão ${c.versao + 1} registrada. Confira e valide.`);
     } catch (e) { avisar((e as Error).message, 'erro'); }
     finally { setOcupado(''); carregar(); }
   };

@@ -23,6 +23,7 @@ interface Env {
   D4SIGN_AMBIENTE?: string;
   D4SIGN_HMAC?: string;
   BREVO_API_KEY?: string;
+  CLOUDCONVERT_API_KEY?: string;
 }
 
 const json = (dados: unknown, status = 200) =>
@@ -98,6 +99,45 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     const { data: link, error: eLink } = await adm.storage.from('documentos').createSignedUrl(String(arquivo), 60);
     if (eLink || !link) return erro('Não foi possível gerar o link do documento.', 500);
     return json({ ok: true, url: link.signedUrl });
+  }
+
+  // Word (.docx) do contrato → PDF pela CloudConvert (somente equipe). O PDF fica ao lado do Word, com o mesmo nome.
+  if (caminho === '/api/contrato/pdf') {
+    if (!env.CLOUDCONVERT_API_KEY) return erro('Conversão para PDF não configurada.', 501);
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token) return erro('Faça login novamente.', 401);
+    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: equipe } = await comoUsuario.rpc('eh_equipe');
+    if (equipe !== true) return erro('Somente a equipe de vendas converte documentos.', 403);
+    const docx = String(corpo.caminho_docx || '');
+    if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.docx$/i.test(docx)) return erro('Arquivo inválido.');
+    const { data: link, error: eLink } = await adm.storage.from('contratos').createSignedUrl(docx, 300);
+    if (eLink || !link) return erro('Arquivo não encontrado.', 404);
+    const resp = await fetch('https://sync.api.cloudconvert.com/v2/jobs', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${env.CLOUDCONVERT_API_KEY}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        tasks: {
+          importar: { operation: 'import/url', url: link.signedUrl, filename: 'contrato.docx' },
+          converter: { operation: 'convert', input: 'importar', input_format: 'docx', output_format: 'pdf' },
+          exportar: { operation: 'export/url', input: 'converter' },
+        },
+        redirect: true,
+      }),
+    });
+    const tipo = resp.headers.get('content-type') || '';
+    if (!resp.ok || !tipo.includes('pdf')) {
+      console.log('cloudconvert', resp.status, (await resp.text()).slice(0, 500));
+      return erro('A conversão para PDF falhou. Tente de novo ou envie o PDF junto com o Word.', 502);
+    }
+    const pdf = await resp.arrayBuffer();
+    const destino = docx.replace(/\.docx$/i, '.pdf');
+    const { error: eUp } = await adm.storage.from('contratos').upload(destino, pdf, { contentType: 'application/pdf', upsert: true });
+    if (eUp) return erro('Não foi possível guardar o PDF.', 500);
+    return json({ ok: true, caminho: destino });
   }
 
   // Todos os documentos de uma pasta, com nomes padronizados, para baixar num único .zip (somente equipe)
