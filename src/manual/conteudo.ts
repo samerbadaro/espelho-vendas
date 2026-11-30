@@ -44,9 +44,17 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '27/11/2026';
+export const REVISAO_MANUAL = '29/11/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '29/11/2026', titulo: 'Reserva, proposta e liberação da unidade', papeis: ['admin', 'vendas'],
+    itens: [
+      'Na proposta, a unidade reservada mostra para qual pasta está a reserva; se a pasta escolhida for outra, o sistema avisa e não deixa enviar até a unidade ser reservada com a pasta certa.',
+      'Na proposta, se a unidade já tiver outra proposta em análise, devolvida ou aprovada, aparece qual é, de qual pasta e a data.',
+      'No espelho, ao liberar uma unidade (disponível, bloqueada ou permutante), a tela avisa quais propostas serão canceladas; ao salvar, elas ficam “Cancelada” com o motivo “Reserva cancelada no espelho”.',
+    ],
+  },
   {
     data: '27/11/2026', titulo: 'Ajustes na proposta',
     itens: [
@@ -291,7 +299,7 @@ export const CAPITULOS: Capitulo[] = [
           'Para reservar, proposta, contrato ou vendida, escolha a pasta do cliente. Só aparecem pastas com documentação aprovada.',
           'Para “Proposta recebida”, informe o valor da venda e o PV aprovado.',
           'Ao reservar, você pode clicar em “Reservar e simular proposta”: a unidade fica reservada e a proposta abre já com a unidade e a pasta escolhida (aparece quando o módulo de Propostas está liberado).',
-          'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório.',
+          'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório. Se a unidade tiver proposta em análise, devolvida ou aprovada, a tela avisa qual (pasta e data): ao confirmar, ela é cancelada com o motivo “Reserva cancelada no espelho”.',
           'Confirme. A mudança aparece na hora para todos e fica no histórico da unidade.',
         ],
         atencao: 'Se outra pessoa alterou a mesma unidade enquanto a janela estava aberta, o sistema avisa e não salva. Feche, confira o status atual e faça de novo.',

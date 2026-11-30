@@ -148,6 +148,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const [analise, setAnalise] = useState<null | 'devolvida' | 'recusada' | 'cancelada' | 'cancelar-unidade'>(null);
   const [motivo, setMotivo] = useState('');
   const [chaveEditor, setChaveEditor] = useState(0);
+  /** reserva (negociação ativa) e propostas em andamento de cada unidade escolhida */
+  const [situacao, setSituacao] = useState<Record<string, { reserva: { pasta_id: string | null; codigo: string; cliente: string } | null; outras: { codigo: string; status: string; pasta: string; data: string | null }[] }>>({});
   /** a equipe está montando uma contraproposta na grade */
   const [modoContra, setModoContra] = useState(false);
   /** mostrar a proposta original do corretor (em vez da contraproposta) */
@@ -186,6 +188,32 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   useEffect(() => { carregar(); }, [carregar]);
 
   const grupoId = proposta?.grupo_id ?? null;
+
+  // reserva no espelho e outras propostas (em análise ou aprovadas) das unidades escolhidas
+  const chaveUnidades = unidadeIds.join(',');
+  useEffect(() => {
+    if (!unidadeIds.length) return;
+    let vivo = true;
+    (async () => {
+      const [{ data: ns }, { data: ps }] = await Promise.all([
+        supabase.from('negociacoes').select('unidade_id, pasta_id, cliente, pastas(codigo, codigo_aprovacao, comprador_nome)').in('unidade_id', unidadeIds).eq('ativa', true),
+        supabase.from('propostas').select('id, codigo, status, unidade_id, grupo_id, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao, comprador_nome)').in('unidade_id', unidadeIds).in('status', ['enviada', 'aprovada', 'devolvida']),
+      ]);
+      if (!vivo) return;
+      type P = { codigo: string; codigo_aprovacao: string | null; comprador_nome: string | null } | null;
+      const r: typeof situacao = {};
+      for (const id of unidadeIds) r[id] = { reserva: null, outras: [] };
+      for (const n of (ns ?? []) as unknown as { unidade_id: string; pasta_id: string | null; cliente: string | null; pastas: P }[]) {
+        r[n.unidade_id] = { ...r[n.unidade_id], reserva: { pasta_id: n.pasta_id, codigo: n.pastas ? (n.pastas.codigo_aprovacao ?? n.pastas.codigo) : 'sem pasta', cliente: n.pastas?.comprador_nome ?? n.cliente ?? '' } };
+      }
+      for (const x of (ps ?? []) as unknown as { id: string; codigo: string; status: string; unidade_id: string; grupo_id: string | null; enviada_em: string | null; analisada_em: string | null; pastas: P }[]) {
+        if (x.id === proposta?.id || (grupoId && x.grupo_id === grupoId)) continue;
+        r[x.unidade_id].outras.push({ codigo: x.codigo, status: x.status, pasta: x.pastas ? `${x.pastas.codigo_aprovacao ?? x.pastas.codigo}${x.pastas.comprador_nome ? ` (${x.pastas.comprador_nome})` : ''}` : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em });
+      }
+      setSituacao(r);
+    })();
+    return () => { vivo = false; };
+  }, [chaveUnidades, proposta?.id, grupoId]); // eslint-disable-line react-hooks/exhaustive-deps
   const conjunta = vista === null; // simulação/visão de todas as unidades juntas
   const propostaVista = vista ? (membros.find((m) => m.id === vista) ?? proposta) : proposta;
   const unidadesSel = useMemo(() => (ctx ? unidadeIds.map((x) => ctx.unidades.find((u) => u.id === x)).filter((u): u is NonNullable<typeof u> => !!u) : []), [ctx, unidadeIds]);
@@ -305,6 +333,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (faltaPermuta) { avisar('Descreva a permuta nas observações antes de enviar.', 'erro'); return; }
     if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de enviar.', 'erro'); return; }
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de enviar.', 'erro'); return; }
+    if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
     const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${pasta.codigo} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
     const deQuem = ehGrupo ? `as ${unidadesSel.length} propostas serão aprovadas juntas` : 'a proposta será aprovada na hora';
     const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta recebida".`
@@ -433,7 +462,17 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const precoTotal = unidadesSel.reduce((t, u) => t + precoUnidade(ctx.cfg, u), 0);
   const titulo = !proposta ? (unidadesSel.length > 1 ? 'Nova proposta conjunta' : 'Nova proposta')
     : conjunta && membros.length > 1 ? `Proposta conjunta ${codigos}` : `Proposta ${propostaVista?.codigo ?? proposta.codigo}`;
-  const unidadesComAlerta = (conjunta ? unidadesSel : unidadeVista ? [unidadeVista] : []).filter((u) => u.status !== 'disponivel');
+  const unidadesComAlerta = (conjunta ? unidadesSel : unidadeVista ? [unidadeVista] : []).filter((u) => u.status !== 'disponivel' || (situacao[u.id]?.outras.length ?? 0) > 0);
+  /** reserva feita com outra pasta: a proposta não pode seguir (a aprovação exige a reserva da mesma pasta) */
+  const reservaDeOutraPasta = unidadesSel.filter((u) => { const rv = situacao[u.id]?.reserva; return !!(rv?.pasta_id && pastaId && rv.pasta_id !== pastaId); });
+  const quando = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') : '');
+  const textoUnidade = (u: (typeof unidadesSel)[number]) => {
+    const sit = situacao[u.id];
+    const partes: string[] = [];
+    if (u.status !== 'disponivel') partes.push(`A unidade ${u.numero} está ${statusEspelho(u.status)} no espelho${sit?.reserva ? ` para a pasta ${sit.reserva.codigo}${sit.reserva.cliente ? ` (${sit.reserva.cliente})` : ''}` : ''}.`);
+    for (const o of sit?.outras ?? []) partes.push(`Já existe a proposta ${o.codigo} ${o.status === 'aprovada' ? 'aprovada' : o.status === 'devolvida' ? 'devolvida para ajuste' : 'em análise'} da unidade ${u.numero}, para a pasta ${o.pasta}${o.data ? `, ${o.status === 'aprovada' ? 'aprovada' : 'enviada'} em ${quando(o.data)}` : ''}.`);
+    return partes.join(' ');
+  };
 
   return (
     <section className="secao prop-pagina">
@@ -594,7 +633,10 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         </p>
       )}
       {unidadesComAlerta.length > 0 && editavel && (
-        <p className="alerta">{unidadesComAlerta.map((u) => `A unidade ${u.numero} está ${statusEspelho(u.status)} no espelho.`).join(' ')}</p>
+        <div className="alerta">{unidadesComAlerta.map((u) => <p key={u.id}>{textoUnidade(u)}</p>)}</div>
+      )}
+      {reservaDeOutraPasta.length > 0 && editavel && (
+        <p className="erro" role="alert">{reservaDeOutraPasta.map((u) => `A reserva da unidade ${u.numero} é da pasta ${situacao[u.id]!.reserva!.codigo}, e a pasta escolhida nesta proposta é ${pasta ? (pasta.codigo) : 'outra'}.`).join(' ')} A reserva não bate com a pasta escolhida: reserve a unidade com a pasta correta no espelho (ou escolha a pasta da reserva) antes de enviar.</p>
       )}
 
       <EditorProposta

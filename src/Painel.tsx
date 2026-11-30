@@ -663,6 +663,15 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
       });
   }, [unidade.id, unidade.versao]);
 
+  // propostas em andamento da unidade: são canceladas se a unidade for liberada
+  const [propostasAbertas, setPropostasAbertas] = useState<{ codigo: string; status: string; pasta: string; data: string | null }[]>([]);
+  useEffect(() => {
+    supabase.from('propostas').select('codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)')
+      .eq('unidade_id', unidade.id).in('status', ['enviada', 'devolvida', 'aprovada']).order('codigo')
+      .then(({ data }) => setPropostasAbertas(((data ?? []) as unknown as { codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[])
+        .map((x) => ({ codigo: x.codigo, status: x.status, pasta: x.pastas ? (x.pastas.codigo_aprovacao ?? x.pastas.codigo) : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em }))));
+  }, [unidade.id, unidade.versao]);
+
   // pastas com documentação aprovada (um cliente pode comprar mais de uma unidade)
   useEffect(() => {
     supabase.from('pastas')
@@ -757,6 +766,18 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
             </button>
           ))}
         </fieldset>
+
+        {novo && ['disponivel', 'bloqueada', 'permutante'].includes(novo) && propostasAbertas.length > 0 && (
+          <div className="alerta largo" role="alert">
+            <strong>Atenção: {propostasAbertas.length > 1 ? 'as propostas desta unidade serão canceladas' : 'a proposta desta unidade será cancelada'}.</strong>
+            <ul className="lista-simples">
+              {propostasAbertas.map((x) => (
+                <li key={x.codigo}>{x.codigo} — {x.status === 'aprovada' ? 'aprovada' : x.status === 'devolvida' ? 'devolvida para ajuste' : 'em análise'}, pasta {x.pasta}{x.data ? `, ${x.status === 'aprovada' ? 'aprovada' : 'enviada'} em ${new Date(x.data).toLocaleDateString('pt-BR')}` : ''}</li>
+              ))}
+            </ul>
+            <span>Ao liberar a unidade, {propostasAbertas.length > 1 ? 'elas ficam' : 'ela fica'} como “Cancelada”, com o motivo “Reserva cancelada no espelho”. Para negociar de novo, faça uma nova proposta.</span>
+          </div>
+        )}
 
         {pedePasta && (
           <div className="campos">
