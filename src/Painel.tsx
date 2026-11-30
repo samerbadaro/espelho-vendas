@@ -6,6 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import {
   Home, FileSignature, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap, ScrollText, Megaphone, BookOpen,
   LineChart, PenLine,
+  FileSpreadsheet,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
@@ -559,7 +560,15 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
     <section className="secao larga">
       <div className="secao-topo">
         <div><h2>Espelho de unidades</h2><p className="sub">Toque em uma unidade para alterar o status.</p></div>
-        <StatusConexao conectado={esp.conectado} />
+        <div className="botoes-linha">
+          {(perfil.papel === 'admin' || perfil.papel === 'vendas') && (
+            <button type="button" className="botao" title="Todas as unidades com status, pasta, proposta e etapa do contrato (abre no Excel)"
+              onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho(); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
+              <FileSpreadsheet size={16} /> Relatório de unidades
+            </button>
+          )}
+          <StatusConexao conectado={esp.conectado} />
+        </div>
       </div>
       <div className="painel-corpo">
         <div className="cartao espelho-cartao">
@@ -625,6 +634,7 @@ const ERROS: Record<string, string> = {
   VALOR_INVALIDO: 'O valor da venda precisa ser maior que zero.',
   PV_INVALIDO: 'O PV aprovado não pode ser negativo.',
   SEM_PERMISSAO: 'Seu usuário não tem permissão para alterar unidades.',
+  UNIDADE_COM_PROCESSO: 'Esta unidade tem proposta ou contrato em andamento. Cancele antes para poder liberar.',
 };
 
 const formatarPV = (v: number | null | undefined) =>
@@ -664,12 +674,29 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   }, [unidade.id, unidade.versao]);
 
   // propostas em andamento da unidade: são canceladas se a unidade for liberada
-  const [propostasAbertas, setPropostasAbertas] = useState<{ codigo: string; status: string; pasta: string; data: string | null }[]>([]);
+  // processos em andamento da unidade (proposta, contrato emitido, envelope): enquanto houver, ela não pode ser liberada
+  const [processos, setProcessos] = useState<string[]>([]);
   useEffect(() => {
-    supabase.from('propostas').select('codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)')
-      .eq('unidade_id', unidade.id).in('status', ['enviada', 'devolvida', 'aprovada']).order('codigo')
-      .then(({ data }) => setPropostasAbertas(((data ?? []) as unknown as { codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[])
-        .map((x) => ({ codigo: x.codigo, status: x.status, pasta: x.pastas ? (x.pastas.codigo_aprovacao ? `${x.pastas.codigo_aprovacao} (${x.pastas.codigo})` : x.pastas.codigo) : 'sem pasta', data: x.status === 'aprovada' ? x.analisada_em : x.enviada_em }))));
+    (async () => {
+      const { data } = await supabase.from('propostas').select('id, codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)').eq('unidade_id', unidade.id);
+      const ps = (data ?? []) as unknown as { id: string; codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[];
+      const ids = ps.map((x) => x.id);
+      const [{ data: ev }, { data: ct }] = ids.length ? await Promise.all([
+        supabase.from('envelopes').select('proposta_id, status').in('proposta_id', ids).in('status', ['preparado', 'enviado']),
+        supabase.from('contratos').select('proposta_id').in('proposta_id', ids).is('cancelado_em', null),
+      ]) : [{ data: [] }, { data: [] }];
+      const codigo = (id: string) => ps.find((x) => x.id === id)?.codigo ?? '';
+      const lista: string[] = [];
+      for (const x of ps.filter((y) => ['enviada', 'devolvida', 'aprovada'].includes(y.status))) {
+        const pasta = x.pastas ? (x.pastas.codigo_aprovacao ? `${x.pastas.codigo_aprovacao} (${x.pastas.codigo})` : x.pastas.codigo) : 'sem pasta';
+        const data = x.status === 'aprovada' ? x.analisada_em : x.enviada_em;
+        lista.push(`Proposta ${x.codigo} ${x.status === 'aprovada' ? 'aprovada' : x.status === 'devolvida' ? 'devolvida para ajuste' : 'em análise'}, pasta ${pasta}${data ? `, ${x.status === 'aprovada' ? 'aprovada' : 'enviada'} em ${new Date(data).toLocaleDateString('pt-BR')}` : ''}`);
+      }
+      for (const e of (ev ?? []) as { proposta_id: string; status: string }[]) lista.push(`Envelope ${e.status === 'enviado' ? 'em assinatura' : 'montado na D4Sign'} (proposta ${codigo(e.proposta_id)})`);
+      const comContrato = [...new Set(((ct ?? []) as { proposta_id: string }[]).map((c) => c.proposta_id))];
+      for (const id of comContrato) lista.push(`Contrato emitido (proposta ${codigo(id)})`);
+      setProcessos(lista);
+    })();
   }, [unidade.id, unidade.versao]);
 
   // pastas com documentação aprovada (um cliente pode comprar mais de uma unidade)
@@ -687,6 +714,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   }, [aoFechar]);
 
   const mudouPorOutro = unidade.versao !== versaoAberta;
+  const liberacaoTravada = novo != null && ['disponivel', 'bloqueada', 'permutante'].includes(novo) && processos.length > 0;
   const precisaMotivo = novo ? EXIGE_MOTIVO(unidade.status, novo) : false;
   // em negociação, a unidade precisa estar ligada a uma pasta aprovada
   const pedePasta = novo != null && EM_NEGOCIACAO.includes(novo) && !neg?.pasta_id;
@@ -716,7 +744,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
     setSalvando(false);
     if (error) {
       const chave = Object.keys(ERROS).find((k) => error.message.includes(k));
-      setErro(chave ? ERROS[chave] : 'Não foi possível salvar. Verifique a internet e tente novamente.');
+      setErro(chave === 'UNIDADE_COM_PROCESSO' && error.hint ? error.hint : chave ? ERROS[chave] : `Não foi possível salvar: ${error.message}`);
       if (chave === 'CONFLITO') aoConflito();
       return;
     }
@@ -767,15 +795,11 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
           ))}
         </fieldset>
 
-        {novo && ['disponivel', 'bloqueada', 'permutante'].includes(novo) && propostasAbertas.length > 0 && (
-          <div className="alerta largo" role="alert">
-            <strong>Atenção: {propostasAbertas.length > 1 ? 'as propostas desta unidade serão canceladas' : 'a proposta desta unidade será cancelada'}.</strong>
-            <ul className="lista-simples">
-              {propostasAbertas.map((x) => (
-                <li key={x.codigo}>{x.codigo} — {x.status === 'aprovada' ? 'aprovada' : x.status === 'devolvida' ? 'devolvida para ajuste' : 'em análise'}, pasta {x.pasta}{x.data ? `, ${x.status === 'aprovada' ? 'aprovada' : 'enviada'} em ${new Date(x.data).toLocaleDateString('pt-BR')}` : ''}</li>
-              ))}
-            </ul>
-            <span>Ao liberar a unidade, {propostasAbertas.length > 1 ? 'elas ficam' : 'ela fica'} como “Cancelada”, com o motivo “Reserva cancelada no espelho”. Para negociar de novo, faça uma nova proposta.</span>
+        {liberacaoTravada && (
+          <div className="erro largo" role="alert">
+            <strong>Não é possível liberar esta unidade enquanto houver processo em andamento:</strong>
+            <ul className="lista-simples">{processos.map((x) => <li key={x}>{x}</li>)}</ul>
+            <span>Cancele antes: a proposta em Propostas (“Cancelar proposta”) ou o contrato em Contratos (“Cancelar contrato”). Depois disso, a unidade continua como está até você liberá-la aqui.</span>
           </div>
         )}
 
@@ -834,7 +858,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
               Reservar e simular proposta
             </button>
           )}
-          <button className="botao principal" disabled={!novo || salvando || mudouPorOutro} onClick={() => salvar()}>
+          <button className="botao principal" disabled={!novo || salvando || mudouPorOutro || liberacaoTravada} onClick={() => salvar()}>
             {salvando ? 'Salvando…' : novo ? `Marcar como ${rotuloStatus(novo).toLowerCase()}` : 'Escolha o novo status'}
           </button>
         </div>

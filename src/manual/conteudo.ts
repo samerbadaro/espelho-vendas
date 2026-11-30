@@ -48,12 +48,16 @@ export const REVISAO_MANUAL = '29/11/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
   {
-    data: '29/11/2026', titulo: 'Reserva, proposta e liberação da unidade', papeis: ['admin', 'vendas'],
+    data: '29/11/2026', titulo: 'Premissas do espelho, contratos e relatórios', papeis: ['admin', 'vendas'],
     itens: [
-      'Na proposta, a unidade reservada mostra para qual pasta está a reserva; se a pasta escolhida for outra, o sistema avisa e não deixa enviar até a unidade ser reservada com a pasta certa.',
-      'Na proposta, se a unidade já tiver outra proposta em análise, devolvida ou aprovada, aparece qual é, de qual pasta e a data.',
-      'No espelho, ao liberar uma unidade (disponível, bloqueada ou permutante), a tela avisa quais propostas serão canceladas; ao salvar, elas ficam “Cancelada” com o motivo “Reserva cancelada no espelho”.',
-      'A pasta aparece com os dois números nas listas da reserva e da proposta: o da aprovação e o da criação, por exemplo “PA-004 (P-006)”.',
+      'Espelho: a unidade com proposta em análise, devolvida ou aprovada, contrato emitido ou envelope na D4Sign não volta para disponível, bloqueada ou permutante. A tela mostra o que impede; cancele antes a proposta ou o contrato.',
+      'Cancelar proposta ou contrato não libera a unidade sozinho: quem libera é sempre o administrador ou a Sec. Vendas, pelo espelho.',
+      'Contratos: botão “Cancelar contrato” (cliente desistiu) e filtro pela situação do contrato, incluindo os cancelados.',
+      'Espelho: botão “Relatório de unidades” (planilha com status, pasta, proposta e etapa do contrato de cada unidade).',
+      'Assinaturas: aba “Relatório de assinaturas”, com filtro por imobiliária, unidades e situação, e exportação.',
+      'Fluxo consolidado: gráfico “Tabela × aprovado”, com o recebimento por período e o valor presente acumulado.',
+      'Na proposta, a reserva mostra a pasta e avisa se não for a pasta escolhida; também aparecem outras propostas da unidade.',
+      'A pasta aparece com os dois números nas listas: o da aprovação e o da criação, por exemplo “PA-004 (P-006)”.',
     ],
   },
   {
@@ -300,7 +304,8 @@ export const CAPITULOS: Capitulo[] = [
           'Para reservar, proposta, contrato ou vendida, escolha a pasta do cliente. Só aparecem pastas com documentação aprovada.',
           'Para “Proposta recebida”, informe o valor da venda e o PV aprovado.',
           'Ao reservar, você pode clicar em “Reservar e simular proposta”: a unidade fica reservada e a proposta abre já com a unidade e a pasta escolhida (aparece quando o módulo de Propostas está liberado).',
-          'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório. Se a unidade tiver proposta em análise, devolvida ou aprovada, a tela avisa qual (pasta e data): ao confirmar, ela é cancelada com o motivo “Reserva cancelada no espelho”.',
+          'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório. Se a unidade tiver proposta em análise, devolvida ou aprovada, contrato emitido ou envelope na D4Sign, a tela mostra o que impede e não deixa salvar: cancele antes a proposta (em Propostas) ou o contrato (em Contratos › “Cancelar contrato”). Cancelar não libera a unidade sozinho: depois, volte aqui e libere.',
+          'Para tirar a planilha de todas as unidades (status, pasta, cliente, imobiliária, proposta e etapa do contrato), clique em “Relatório de unidades”, no topo do espelho.',
           'Confirme. A mudança aparece na hora para todos e fica no histórico da unidade.',
         ],
         atencao: 'Se outra pessoa alterou a mesma unidade enquanto a janela estava aberta, o sistema avisa e não salva. Feche, confira o status atual e faça de novo.',
@@ -624,6 +629,7 @@ export const CAPITULOS: Capitulo[] = [
           'Filtre por Unidade, Imobiliária, Cliente, Tipologia ou Final. O botão “Consolidado” limpa os filtros.',
           'Os quadros mostram unidades, VGV aprovado, comissão, líquido do incorporador, quanto entra até as chaves e quanto vem do financiamento.',
           'Na “Curva de recebimento”, escolha “Mensal” ou “Anual”. As barras são o líquido do período; a linha é o % acumulado.',
+          'Em “Tabela × aprovado”, compare o que a tabela previa para as unidades aprovadas (linha tracejada) com o fluxo aprovado (linha cheia): em cima, o recebimento por período até as chaves (o financiamento aparece à parte, abaixo do gráfico); embaixo, o valor presente acumulado, já com o financiamento. Passe o mouse para ver os valores de cada período; no fim, a diferença de valor presente entre o aprovado e a tabela.',
           'A tabela mostra bruto, comissão, líquido, acumulado e % acumulado de cada período. “Exportar CSV” baixa essa tabela para o Excel.',
           'Em “Estatísticas”, agrupe por imobiliária, tipologia ou final para ver unidades, VGV, ticket médio, R$/m², comissão e líquido.',
         ],
@@ -705,6 +711,24 @@ export const CAPITULOS: Capitulo[] = [
           'Clique no cartão para abrir o contrato e usar “Reenviar” ou “Atualizar status”. Use a busca para achar por cliente, unidade, imobiliária ou proposta, e “Mostrar cancelados” para ver os envelopes cancelados.',
         ],
         dica: 'O painel usa o retorno automático da D4Sign e não gasta chamadas da API ao abrir.',
+      },
+      {
+        titulo: 'Relatório de assinaturas', papeis: EQUIPE,
+        passos: [
+          'Em “Assinaturas”, abra a aba “Relatório de assinaturas”.',
+          'Filtre a imobiliária, clique nas unidades que quer ver (sem nenhuma marcada, entram todas) e escolha a situação: todas, só quem assinou ou só quem falta assinar.',
+          'Cada linha é um assinante: imobiliária, unidade, cliente, situação do envelope (com quantos já assinaram), papel, nome e e-mail, e se assinou (com data e hora) ou falta assinar.',
+          'Clique em “Exportar CSV” para levar a tabela filtrada para o Excel.',
+        ],
+      },
+      {
+        titulo: 'Cancelar contrato (cliente desistiu)', papeis: EQUIPE,
+        passos: [
+          'Abra o contrato em Contratos e, no fim da tela, clique em “Cancelar contrato”.',
+          'Escreva o motivo e confirme. Se houver envelope em assinatura, ele é cancelado na D4Sign (os assinantes são avisados); envelope montado e não enviado é descartado.',
+          'Os documentos emitidos e a proposta da unidade ficam cancelados. A unidade continua como está no espelho: para liberá-la, mude o status no espelho.',
+          'Na lista de Contratos, use os filtros de situação (Em andamento, A iniciar, Em conferência, Emitido, Envelope montado, Contrato enviado, Contrato assinado, Cancelado, Todos) para encontrar cada contrato.',
+        ],
       },
       {
         titulo: 'Configuração (Empreendimento)', papeis: ['admin'],

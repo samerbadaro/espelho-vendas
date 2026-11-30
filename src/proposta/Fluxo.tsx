@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../dados';
 import { carregarContexto, doBanco, type Contexto } from './dadosProposta';
-import { parcelas, comissao, total, fmtReal, fmtPct, fmtNum, type Parcela, type Serie } from './motor';
+import { parcelas, comissao, total, fmtReal, fmtPct, fmtNum, mesesEntre, seriesDaTabela, type Parcela, type Serie } from './motor';
 import { FileSpreadsheet } from 'lucide-react';
 import './proposta.css';
 
@@ -21,6 +21,8 @@ interface Venda {
   id: string; codigo: string; data: string; unidade: string; tipologia: string; final: string; area: number;
   cliente: string; imobiliaria: string; vgv: number; comissao: number; liquido: number; permuta: number;
   mensal: Map<string, { bruto: number; comissao: number; chaves: boolean }>;
+  /** fluxo esperado pela tabela da unidade (recebimento bruto, por mês) */
+  tabela: Map<string, { valor: number; fin: boolean }>;
 }
 
 const SEM = '—';
@@ -49,13 +51,21 @@ function calcularVenda(l: Linha, ctx: Contexto): Venda {
     m.bruto += p.valor; m.comissao += c;
     mensal.set(mes, m);
   }
+  // o que a tabela previa para esta unidade (mesmo preço de tabela, condição padrão)
+  const tabela = new Map<string, { valor: number; fin: boolean }>();
+  const u = ctx.unidades.find((x) => x.id === l.unidade_id);
+  if (u) for (const p of parcelas(cfg, seriesDaTabela(cfg, u, 10))) {
+    const k = `${p.data.slice(0, 7)}${p.periodicidade === 'Financiamento' ? '|f' : ''}`;
+    const a = tabela.get(k) ?? { valor: 0, fin: p.periodicidade === 'Financiamento' };
+    a.valor += p.valor; tabela.set(k, a);
+  }
   const numero = l.unidades?.numero ?? SEM;
   return {
     id: l.id, codigo: l.codigo, data: l.data_proposta, unidade: numero, tipologia: l.unidades?.tipo_preco ?? SEM,
     final: numero.replace(/\D/g, '').slice(-2) || SEM, area: Number(l.unidades?.area_privativa ?? 0),
     cliente: l.pastas?.comprador_nome ?? SEM, imobiliaria: l.imobiliarias?.nome ?? 'Venda direta',
     vgv, comissao: com.devida, liquido: vgv - com.devida - total(ps.filter((p) => p.periodicidade === 'Permuta')),
-    permuta: total(ps.filter((p) => p.periodicidade === 'Permuta')), mensal,
+    permuta: total(ps.filter((p) => p.periodicidade === 'Permuta')), mensal, tabela,
   };
 }
 
@@ -125,6 +135,42 @@ export function FluxoConsolidado() {
       return { k, ...x, liquido, acum, acumPct: liquidoTotal > 0 ? acum / liquidoTotal : 0 };
     });
   }, [filtradas, visao]);
+
+  // tabela × aprovado: recebimento bruto por período e valor presente acumulado (descontado ao mês da tabela)
+  const comparativo = useMemo(() => {
+    if (!ctx) return [];
+    const taxa = ctx.cfg.taxaVP;
+    const vazio = () => ({ tabela: 0, aprovado: 0, finTabela: 0, finAprovado: 0, pvTabela: 0, pvAprovado: 0 });
+    const mapa = new Map<string, ReturnType<typeof vazio>>();
+    // financiamento entra no valor presente, mas fica fora da curva de recebimento (é um valor muito maior, no fim)
+    const somar = (mes: string, campo: 'tabela' | 'aprovado', v: number, fin: boolean) => {
+      const k = visao === 'anual' ? mes.slice(0, 4) : mes;
+      const a = mapa.get(k) ?? vazio();
+      const pv = v / Math.pow(1 + taxa, Math.max(0, mesesEntre(ctx.cfg.mesTabela, mes)));
+      if (fin) { if (campo === 'tabela') a.finTabela += v; else a.finAprovado += v; }
+      else a[campo] += v;
+      if (campo === 'tabela') a.pvTabela += pv; else a.pvAprovado += pv;
+      mapa.set(k, a);
+    };
+    for (const v of filtradas) {
+      for (const [mes, m] of v.mensal) somar(mes, 'aprovado', m.bruto, !m.chaves);
+      for (const [k, x] of v.tabela) somar(k.slice(0, 7), 'tabela', x.valor, x.fin);
+    }
+    let ks = [...mapa.keys()].sort();
+    if (visao === 'mensal' && ks.length) {
+      const todos: string[] = [];
+      let [a, m] = ks[0].split('-').map(Number);
+      const fim = ks[ks.length - 1];
+      for (;;) { const k = `${a}-${String(m).padStart(2, '0')}`; todos.push(k); if (k >= fim) break; m++; if (m > 12) { m = 1; a++; } }
+      ks = todos;
+    }
+    let at = 0, ap = 0;
+    return ks.map((k) => {
+      const x = mapa.get(k) ?? vazio();
+      at += x.pvTabela; ap += x.pvAprovado;
+      return { k, ...x, pvTabelaAcum: at, pvAprovadoAcum: ap };
+    });
+  }, [filtradas, visao, ctx]);
 
   const tot = useMemo(() => {
     const s = (fn: (v: Venda) => number) => filtradas.reduce((t, v) => t + fn(v), 0);
@@ -208,6 +254,17 @@ export function FluxoConsolidado() {
             </div>
             <Grafico fluxo={fluxo} anual={visao === 'anual'} />
             <p className="dica">Barras: líquido do período (até as chaves e financiamento). Linha: % acumulado do líquido.</p>
+          </div>
+
+          <div className="cartao">
+            <div className="cartao-topo">
+              <h3>Tabela × aprovado</h3>
+              <div className="segmentos">
+                <button className={visao === 'mensal' ? 'ativo' : ''} onClick={() => setVisao('mensal')}>Mensal</button>
+                <button className={visao === 'anual' ? 'ativo' : ''} onClick={() => setVisao('anual')}>Anual</button>
+              </div>
+            </div>
+            <Comparativo pontos={comparativo} anual={visao === 'anual'} />
           </div>
 
           <div className="cartao">
@@ -334,6 +391,69 @@ function Grafico({ fluxo, anual }: { fluxo: { k: string; chaves: number; pos: nu
         <span><i className="linha-acum" /> % acumulado</span>
         {s && <strong>{anual ? s.k : fmtMesCurto(s.k)}: {fmtReal(s.chaves + s.pos)} · {fmtPct(s.acumPct)} acumulado</strong>}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Tabela × aprovado: recebimento por período (em cima) e valor presente acumulado (embaixo)
+// ---------------------------------------------------------------------
+type PontoComp = { k: string; tabela: number; aprovado: number; finTabela: number; finAprovado: number; pvTabela: number; pvAprovado: number; pvTabelaAcum: number; pvAprovadoAcum: number };
+function Comparativo({ pontos, anual }: { pontos: PontoComp[]; anual: boolean }) {
+  const [foco, setFoco] = useState<number | null>(null);
+  if (!pontos.length) return <p className="vazio">Sem dados.</p>;
+  const W = 880, H1 = 180, H2 = 170, ESQ = 64, DIR = 16, TOPO = 26, GAP = 52;
+  const n = pontos.length;
+  const x = (i: number) => ESQ + (n === 1 ? (W - ESQ - DIR) / 2 : (i * (W - ESQ - DIR)) / (n - 1));
+  const max1 = Math.max(1, ...pontos.map((p) => Math.max(p.tabela, p.aprovado)));
+  const max2 = Math.max(1, ...pontos.map((p) => Math.max(p.pvTabelaAcum, p.pvAprovadoAcum)));
+  const y1 = (v: number) => TOPO + H1 - (v / max1) * H1;
+  const y2 = (v: number) => TOPO + H1 + GAP + H2 - (v / max2) * H2;
+  const linha = (f: (p: PontoComp) => number, y: (v: number) => number) => pontos.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(f(p)).toFixed(1)}`).join(' ');
+  const curto = (v: number) => (v >= 1e6 ? `${fmtNum(v / 1e6, 1)} mi` : v >= 1e3 ? `${fmtNum(v / 1e3, 0)} mil` : fmtNum(v, 0));
+  const rot = (k: string) => (anual ? k : fmtMesCurto(k));
+  const passo = Math.max(1, Math.ceil(n / 12));
+  const ult = pontos[n - 1];
+  const finT = pontos.reduce((t, q) => t + q.finTabela, 0), finA = pontos.reduce((t, q) => t + q.finAprovado, 0);
+  const dif = ult.pvAprovadoAcum - ult.pvTabelaAcum;
+  const marcas = (max: number, y: (v: number) => number) => [0, 0.5, 1].map((f) => (
+    <g key={f}><line className="grade-linha" x1={ESQ} x2={W - DIR} y1={y(max * f)} y2={y(max * f)} /><text x={ESQ - 6} y={y(max * f) + 4} textAnchor="end" className="eixo">{curto(max * f)}</text></g>
+  ));
+  const p = foco != null ? pontos[foco] : null;
+  return (
+    <div className="grafico-fluxo comparativo">
+      <div className="legenda-comp">
+        <span><i className="cor-tabela" /> Tabela (esperado)</span>
+        <span><i className="cor-aprovado" /> Aprovado</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${TOPO + H1 + GAP + H2 + 24}`} role="img" aria-label="Recebimento por período e valor presente acumulado: tabela comparada ao aprovado"
+        onMouseLeave={() => setFoco(null)}
+        onMouseMove={(e) => { const b = (e.currentTarget as SVGSVGElement).getBoundingClientRect(); const px = ((e.clientX - b.left) / b.width) * W; setFoco(Math.max(0, Math.min(n - 1, Math.round(((px - ESQ) / (W - ESQ - DIR)) * (n - 1))))); }}>
+        <text x={ESQ} y={TOPO - 12} className="titulo-eixo">Recebimento {anual ? 'por ano' : 'por mês'} até as chaves (bruto, sem o financiamento)</text>
+        {marcas(max1, y1)}
+        <path d={linha((q) => q.tabela, y1)} className="serie-tabela" />
+        <path d={linha((q) => q.aprovado, y1)} className="serie-aprovado" />
+        <text x={ESQ} y={TOPO + H1 + GAP - 14} className="titulo-eixo">Valor presente acumulado (com o financiamento)</text>
+        {marcas(max2, y2)}
+        <path d={linha((q) => q.pvTabelaAcum, y2)} className="serie-tabela" />
+        <path d={linha((q) => q.pvAprovadoAcum, y2)} className="serie-aprovado" />
+        <text x={W - DIR} y={y2(ult.pvAprovadoAcum) - 6} textAnchor="end" className="valor-final">{fmtReal(ult.pvAprovadoAcum)}</text>
+        {pontos.map((q, i) => (i % passo === 0 || i === n - 1) && <text key={q.k} x={x(i)} y={TOPO + H1 + GAP + H2 + 16} textAnchor="middle" className="eixo">{rot(q.k)}</text>)}
+        {p && foco != null && <line x1={x(foco)} x2={x(foco)} y1={TOPO} y2={TOPO + H1 + GAP + H2} className="guia" />}
+      </svg>
+      {p && (
+        <div className="dica-comp" role="status">
+          <strong>{rot(p.k)}</strong>
+          <span>Tabela {fmtReal(p.tabela)} · Aprovado {fmtReal(p.aprovado)}</span>
+          {(p.finTabela > 0 || p.finAprovado > 0) && <span>Financiamento: tabela {fmtReal(p.finTabela)} · aprovado {fmtReal(p.finAprovado)}</span>}
+          <span>VP acumulado: tabela {fmtReal(p.pvTabelaAcum)} · aprovado {fmtReal(p.pvAprovadoAcum)}</span>
+        </div>
+      )}
+      <p className="dica">
+        Financiamento (fora da curva de cima): tabela {fmtReal(finT)}, aprovado {fmtReal(finA)}.{' '}
+        Valor presente acumulado no fim: tabela {fmtReal(ult.pvTabelaAcum)}, aprovado {fmtReal(ult.pvAprovadoAcum)} ({dif >= 0 ? '+' : '−'}{fmtReal(Math.abs(dif))}, {fmtPct(ult.pvTabelaAcum > 0 ? ult.pvAprovadoAcum / ult.pvTabelaAcum : 0, 2)} da tabela).
+        Tabela = a condição padrão de cada unidade aprovada, no mesmo preço; valores descontados ao mês da tabela pela taxa do empreendimento.
+      </p>
     </div>
   );
 }

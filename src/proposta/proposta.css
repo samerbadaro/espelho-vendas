@@ -204,3 +204,16 @@ select.celula { cursor: pointer; }
 .tabela-series input, .tabela-series select { font: inherit; width: 100%; min-width: 92px; padding: 4px 6px; border: 1px solid var(--borda-forte); border-radius: var(--raio); background: var(--superficie); }
 .tabela-series input.dir { text-align: right; }
 .tabela-series td { padding: 6px 8px; }
+
+/* Tabela × aprovado (fluxo consolidado) */
+.comparativo .legenda-comp { display: flex; gap: 16px; font-size: 0.8125rem; color: var(--tinta-2); margin-bottom: 4px; }
+.comparativo .legenda-comp i { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+.comparativo .cor-tabela { background: #9A9A93; }
+.comparativo .cor-aprovado { background: var(--destaque, #94874A); }
+.comparativo .serie-tabela { fill: none; stroke: #9A9A93; stroke-width: 2; stroke-dasharray: 5 4; }
+.comparativo .serie-aprovado { fill: none; stroke: var(--destaque, #94874A); stroke-width: 2.5; }
+.comparativo .eixo { font-size: 11px; fill: var(--tinta-2); }
+.comparativo .titulo-eixo { font-size: 12px; font-weight: 700; fill: var(--tinta); }
+.comparativo .valor-final { font-size: 12px; font-weight: 700; fill: var(--tinta); }
+.comparativo .guia { stroke: var(--tinta-2); stroke-width: 1; stroke-dasharray: 2 3; }
+.comparativo .dica-comp { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8125rem; padding: 6px 10px; background: var(--fundo, #F6F5F1); border-radius: var(--raio); margin-top: 4px; }
