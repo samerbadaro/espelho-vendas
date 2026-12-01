@@ -496,7 +496,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     setOcupado('confeccao');
     const { error } = await supabase.rpc('iniciar_confeccao', { p_proposta: prop.id });
     setOcupado('');
-    if (error) { avisar(traduzirErro(error.message), 'erro'); return; }
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
     avisar(`Unidade ${prop.unidades?.numero} em Confecção de contrato.`);
     carregar();
   };

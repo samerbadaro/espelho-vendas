@@ -72,7 +72,7 @@ export function TabelasVenda() {
     setSalvando(true);
     const { error } = await supabase.from('comercial').update({ mes_tabela: `${mesTabela}-01`, mes_entrega: `${mesEntrega}-01` }).eq('id', 1);
     setSalvando(false);
-    setMsg(error ? { ok: false, t: traduzirErro(error.message) } : { ok: true, t: 'Meses salvos. Valem para as próximas propostas abertas.' });
+    setMsg(error ? { ok: false, t: traduzirErro(error.message, error.hint) } : { ok: true, t: 'Meses salvos. Valem para as próximas propostas abertas.' });
   };
 
   const salvarTabela = async () => {
@@ -86,7 +86,7 @@ export function TabelasVenda() {
     fin.percentual = Math.round((fin.percentual + dif) * 1e8) / 1e8;
     const { error } = await supabase.rpc('salvar_tabela_venda', { p_tabela: atual, p_series: series });
     setSalvando(false);
-    if (error) { setMsg({ ok: false, t: traduzirErro(error.message) }); return; }
+    if (error) { setMsg({ ok: false, t: traduzirErro(error.message, error.hint) }); return; }
     setMsg({ ok: true, t: `${atual} salva. Vale para as próximas propostas abertas e para o PV calculado no envio.` });
     carregar();
   };

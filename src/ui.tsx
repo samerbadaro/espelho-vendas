@@ -26,6 +26,8 @@ export interface Marca {
   modulo_cadastro: boolean;
   modulo_espelho_parceiros: boolean;
   publico_ativo: boolean;
+  /** máximo de unidades por pasta (vazio = sem limite); existe depois da migração 063 */
+  limite_unidades_pasta?: number | null;
 }
 
 const PADRAO: Marca = {
