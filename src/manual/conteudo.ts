@@ -45,9 +45,175 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '21/11/2026';
+export const REVISAO_MANUAL = '01/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '01/12/2026', titulo: 'Novidades do Duo Haus em todos os empreendimentos', papeis: EQUIPE,
+    itens: [
+      'Proposta conjunta, contraproposta, nome da proposta, novos status do espelho, contrato e envelope por unidade e comissão com coordenação de vendas valem em todos os empreendimentos.',
+      'A proposta (inclusive a conjunta) usa a tabela de vendas vigente do empreendimento; tabela encerrada pede “Atualizar para a tabela vigente” antes de enviar.',
+      'A tela inicial passa a ser “Início”; os gráficos por empreendimento ficam no menu “Painéis”.',
+      'Em “Parâmetros da proposta”, preços e captações não são editados: eles ficam em Tabela de vendas.',
+    ],
+  },
+  {
+    data: '29/11/2026', titulo: 'PDF gerado a partir do Word', papeis: EQUIPE,
+    itens: [
+      'Contratos: ao enviar um ajuste só em Word, o sistema gera o PDF da nova versão sozinho. Assim dá para conferir, baixar tudo em um PDF e montar o envelope sem precisar salvar o PDF à mão.',
+      'Documentos emitidos com modelo próprio em Word também ganham o PDF na emissão.',
+      'Se a conversão falhar, o aviso diz qual documento ficou sem PDF; nesse caso, envie o PDF junto com o Word no ajuste.',
+    ],
+  },
+  {
+    data: '29/11/2026', titulo: 'Novos status no espelho', papeis: EQUIPE,
+    itens: [
+      'Ordem dos status: Disponível, Bloqueada, Permuta, Reservada, Proposta enviada, Proposta aprovada, Confecção de contrato, Contrato em assinatura e Vendida.',
+      'Ao enviar a proposta, a unidade já vai para “Proposta enviada” (laranja claro) e fica nela em análise, devolução, contraproposta ou recusa. Outra pasta não consegue enviar proposta para a mesma unidade.',
+      'Aprovada, vai para “Proposta aprovada” (laranja escuro, antiga “Proposta recebida”) e fica até a Sec. Vendas iniciar o contrato.',
+      'Contratos: botão “Iniciar confecção” na página do contrato. Conferir o pagamento ou emitir o primeiro documento também leva a unidade para “Confecção de contrato”.',
+      'Envelope cancelado: a unidade volta para “Confecção de contrato”.',
+      'Funil de vendas com as colunas Proposta enviada, Proposta aprovada e Confecção de contrato.',
+    ],
+  },
+  {
+    data: '29/11/2026', titulo: 'Premissas do espelho, contratos e relatórios', papeis: ['admin', 'vendas'],
+    itens: [
+      'Espelho: a unidade com proposta em análise, devolvida ou aprovada, contrato emitido ou envelope na D4Sign não volta para disponível, bloqueada ou permutante. A tela mostra o que impede; cancele antes a proposta ou o contrato.',
+      'Cancelar proposta ou contrato não libera a unidade sozinho: quem libera é sempre o administrador ou a Sec. Vendas, pelo espelho.',
+      'Contratos: botão “Cancelar contrato” (cliente desistiu) e filtro pela situação do contrato, incluindo os cancelados.',
+      'Espelho: botão “Relatório de unidades” (planilha com status, pasta, proposta e etapa do contrato de cada unidade).',
+      'Assinaturas: aba “Relatório de assinaturas”, com filtro por imobiliária, unidades e situação, e exportação.',
+      'Fluxo consolidado: gráfico “Tabela × aprovado”, com o recebimento por período e o valor presente acumulado.',
+      'Na proposta, a reserva mostra a pasta e avisa se não for a pasta escolhida; também aparecem outras propostas da unidade.',
+      'A pasta aparece com os dois números nas listas: o da aprovação e o da criação, por exemplo “PA-004 (P-006)”.',
+    ],
+  },
+  {
+    data: '27/11/2026', titulo: 'Ajustes na proposta',
+    itens: [
+      'Proposta conjunta com unidades de tabelas diferentes: as séries iguais agora são somadas (antes apareciam repetidas).',
+      'Campo “Nome da proposta”, que aparece na lista e entra na busca.',
+      'A grade fica em ordem de data, com o financiamento sempre por último.',
+      'Erro quando a série tem mais parcelas do que cabem até a entrega.',
+      'Funil: a coluna da proposta aprovada passa a se chamar “Proposta aprovada”.',
+      'Parâmetros da proposta: o administrador edita as tabelas de venda (séries, percentuais e início) e os meses da tabela e da entrega, e baixa a tabela de vendas em PDF.',
+      'Análise: se a documentação da pasta não estiver aprovada, o quadro avisa e o botão “Aprovar” fica desligado até a pasta ser aprovada.',
+    ],
+  },
+  {
+    data: '26/11/2026', titulo: 'Intermediação Imobiliária no contrato', papeis: ['admin', 'vendas'],
+    itens: [
+      'Em Contratos, a Intermediação Imobiliária é emitida com os demais documentos e entra no envelope logo depois da Carta Proposta.',
+      'Contratadas (imobiliária e coordenação), valores e parcelas saem da proposta aprovada; pela imobiliária assina o gestor.',
+      'O Word dos documentos emitidos agora traz todos os quadros do PDF (unidade, pagamento e comissão).',
+      'Contratos: botão “Baixar tudo em um PDF” junta os documentos e anexos na ordem do envelope, para conferir antes de assinar.',
+    ],
+  },
+  {
+    data: '26/11/2026', titulo: 'Contraproposta',
+    itens: [
+      'Na análise, “Devolver com contraproposta” libera a grade para a equipe alterar a proposta antes de devolver.',
+      'O corretor vê a proposta original e a contraproposta (abas e quadro “O que mudou”) e pode aceitar com um clique: a proposta é aprovada na hora.',
+    ],
+  },
+  {
+    data: '26/11/2026', titulo: 'Proposta conjunta: várias unidades numa simulação só',
+    itens: [
+      'Na proposta, “Adicionar unidade” junta mais unidades para o mesmo cliente: a simulação é feita sobre o total.',
+      'Ao salvar, cada unidade vira a sua proposta, com as parcelas divididas pelo preço de tabela de cada uma.',
+      'As propostas do conjunto são enviadas e analisadas juntas; as abas mostram a visão conjunta ou cada unidade sozinha.',
+    ],
+  },
+  {
+    data: '25/11/2026', titulo: 'Espelho em 3D',
+    itens: [
+      'No Espelho, o botão “3D” mostra o prédio em três dimensões — o modelo real da fachada do Duo Haus —, com cada apartamento na cor do status, em tempo real. Arraste para girar, use a roda (ou dois dedos) para aproximar, passe o mouse para ver os dados e clique para abrir a unidade. “Fachada” volta para a visão de antes; o navegador lembra a escolha.',
+      'Na legenda, clique num status para destacar só essas unidades.',
+    ],
+  },
+  {
+    data: '25/11/2026', titulo: 'Contrato na minuta r02 do jurídico', papeis: EQUIPE,
+    itens: [
+      'Quadro Resumo e Normas Contratuais seguem a revisão r02: cláusulas novas (índices, tributação, LGPD, assinatura eletrônica, declarações do comprador), vaga rotativa no item 3 e aceites do comprador depois das cláusulas 6, 7 e 10.6 do Quadro Resumo e da cláusula 3 das Normas, com as assinaturas da D4Sign nas linhas.',
+    ],
+  },
+  {
+    data: '23/11/2026', titulo: 'Contrato por unidade', papeis: EQUIPE,
+    itens: [
+      'Cliente com mais de uma unidade na mesma pasta: cada unidade tem sua própria situação, conferência do fluxo de pagamento e comissão, documentos e envelope de assinatura. A conferência das partes (comprador e cônjuge) vale para todas as unidades da pasta.',
+      'Dá para emitir com dados do empreendimento pendentes: eles saem em branco no documento, para completar no Word.',
+      'Carta Proposta como o contrato: o sinal aparece líquido para a vendedora e a intermediação vem separada, com preço do imóvel + intermediação = total da proposta.',
+      'Envelope: a assinatura da VENDEDORA cai na linha da SPE, e as assinaturas ficam logo acima da linha, sem cobrir o nome impresso.',
+    ],
+  },
+  {
+    data: '23/11/2026', titulo: 'Comissão com coordenação de vendas e contrato na minuta final',
+    itens: [
+      'A comissão passa a ter duas partes: imobiliária (5%) e coordenação de vendas (0,5%), pagas com 70% de cada parcela do sinal. A coordenação recebe primeiro, em 2 parcelas (0,25% + 0,25%); a equipe pode mudar para 1 ou 3 parcelas na proposta.',
+      'O sinal mínimo para cobrir a comissão passa a ser 7,86% do valor.',
+      'Quadro Resumo e Normas Contratuais seguem a minuta final do Duo Haus, com a qualificação do comprador em quadro e a comissão com as duas partes no item 9.3 (forma: conforme contrato de intermediação).',
+      'No contrato, o sinal sai líquido para a vendedora (já sem a comissão, que o comprador paga direto aos intermediários) e o preço do item 4 também é líquido.',
+      'A data base da correção (item 4.3.4) é sempre o dia 01 do mês da data do contrato. Para uma exceção, baixe o Word e ajuste.',
+      'O item 3 traz unidade, área total e área privativa; o 3.1 descreve o direito de uso de uma vaga rotativa na garagem coletiva.',
+      'Coordenação de vendas em Dados para contrato (razão social, CNPJ e quem assina): a empresa entra na linha da comissão do item 9.3 e quem assina entra sozinho no envelope, como “Coordenação de vendas”, para assinar a intermediação.',
+    ],
+  },
+  {
+    data: '23/11/2026', titulo: 'Espelho acompanha o envelope de assinatura', papeis: EQUIPE,
+    itens: [
+      'Ao enviar o envelope, a unidade passa sozinha para “Contrato em assinatura” no espelho; quando todos assinam, vira “Vendida”; se o envelope for cancelado, volta para “Proposta recebida”.',
+      'Na lista de Contratos, a situação mostra “Envelope montado”, “Contrato enviado” e “Contrato assinado”.',
+      'Botão “Atualizar status” no painel de Assinaturas: consulta a D4Sign para todos os envelopes em assinatura de uma vez.',
+    ],
+  },
+  {
+    data: '23/11/2026', titulo: 'Painel de assinaturas', papeis: ['admin', 'vendas'],
+    itens: ['Menu “Assinaturas”: todos os envelopes em colunas por etapa (comprador, imobiliária, incorporadora, testemunhas, assinado), com quem falta e há quantos dias está parado.'],
+  },
+  {
+    data: '23/11/2026', titulo: 'Assinaturas no lugar certo', papeis: ['admin', 'vendas'],
+    itens: [
+      'Na D4Sign, cada assinatura vai para a linha com o nome do assinante no Quadro Resumo, nas Normas e na Carta Proposta.',
+      'Envelope num PDF só, na ordem Carta Proposta, Intermediação, Quadro Resumo, Normas e demais, com o nome “unidade - empreendimento - cliente”.',
+    ],
+  },
+  {
+    data: '22/11/2026', titulo: 'Cliente desistiu e devolução de Pix',
+    itens: [
+      'Botão “Cliente desistiu” na pasta, com motivo.',
+      'Com Pix cadastrado, a pasta vai para “Devolução de Pix”; sem Pix, fica “Cliente cancelado”.',
+    ],
+  },
+  {
+    data: '22/11/2026', titulo: 'Fluxo consolidado', papeis: ['admin'],
+    itens: ['Fluxo mensal das propostas aprovadas, com a comissão abatida, filtros, estatísticas e exportação.'],
+  },
+  {
+    data: '21/11/2026', titulo: 'Pastas de empresa: 2º representante e estado civil',
+    itens: [
+      'Pasta de pessoa jurídica pede o comprovante de estado civil do representante.',
+      'Botão “+ Adicionar 2º representante”, com dados e documentos próprios.',
+      'Os dois representantes entram na leitura com IA, no Quadro Resumo, na Carta Proposta e no envelope de assinatura.',
+    ],
+  },
+  {
+    data: '21/11/2026', titulo: 'Propostas: busca, ajuste nominal e resumo',
+    itens: [
+      'Busca na lista de propostas por unidade, cliente, imobiliária, corretor ou código.',
+      '“Ajustar para”: zerar o PV ou zerar o valor nominal da tabela.',
+      'Comparativo com diferença em R$, desconto nominal e em valor presente, e captação até as chaves (tabela × proposta).',
+      'Resumo da proposta em PDF ou Word, sem campos em branco e sem assinaturas.',
+    ],
+  },
+  {
+    data: '21/11/2026', titulo: 'Reserva, parâmetros e data do contrato', papeis: ['admin', 'vendas'],
+    itens: [
+      'Espelho: “Reservar e simular proposta” reserva e abre a proposta com a unidade e a pasta.',
+      'Administrador: “Parâmetros da proposta” para dias de vencimento e alçadas de aprovação.',
+      'Contratos: data do contrato (hoje ou outra) aplicada a todos os documentos; Carta Proposta também em Word.',
+    ],
+  },
   {
     data: '21/11/2026', titulo: 'Vários empreendimentos',
     itens: [
@@ -195,12 +361,14 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Status das unidades', papeis: EQUIPE,
         itens: [
           'Disponível: livre para venda.',
-          'Reservada: segurada para um cliente com pasta de documentação aprovada.',
-          'Proposta recebida: proposta aprovada, com valor e PV registrados.',
-          'Contrato em assinatura: contrato emitido e enviado para assinatura.',
-          'Vendida: contrato assinado.',
           'Bloqueada: fora de venda (decisão da incorporadora).',
-          'Permutante: unidade dada em permuta (por exemplo, ao dono do terreno).',
+          'Permuta: unidade dada em permuta (por exemplo, ao dono do terreno).',
+          'Reservada: segurada para um cliente com pasta de documentação aprovada.',
+          'Proposta enviada (laranja claro): a proposta foi enviada e está em análise, devolvida para ajuste, com contraproposta ou recusada. O sistema muda sozinho no envio.',
+          'Proposta aprovada (laranja escuro): proposta aprovada, com valor e PV registrados. Fica assim até a Sec. Vendas iniciar o contrato.',
+          'Confecção de contrato: a Sec. Vendas iniciou o contrato (botão “Iniciar confecção”, conferência do pagamento ou primeira emissão).',
+          'Contrato em assinatura: envelope enviado para assinatura na D4Sign (o sistema muda sozinho ao enviar; ao assinarem todos, vira Vendida).',
+          'Vendida: contrato assinado.',
         ],
       },
       {
@@ -209,12 +377,14 @@ export const CAPITULOS: Capitulo[] = [
           'Clique (ou toque) na unidade. Aparecem área, tipologia, status atual e, se houver, a negociação (imobiliária, corretor, cliente, valor e PV).',
           'Escolha o novo status.',
           'Para reservar, proposta, contrato ou vendida, escolha a pasta do cliente. Só aparecem pastas com documentação aprovada.',
-          'Para “Proposta recebida”, informe o valor da venda e o PV aprovado.',
-          'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório.',
+          'Para “Proposta aprovada”, informe o valor da venda e o PV aprovado.',
+          'Ao reservar, você pode clicar em “Reservar e simular proposta”: a unidade fica reservada e a proposta abre já com a unidade e a pasta escolhida (aparece quando o módulo de Propostas está liberado).',
+          'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório. Se a unidade tiver proposta em análise, devolvida ou aprovada, contrato emitido ou envelope na D4Sign, a tela mostra o que impede e não deixa salvar: cancele antes a proposta (em Propostas) ou o contrato (em Contratos › “Cancelar contrato”). Cancelar não libera a unidade sozinho: depois, volte aqui e libere.',
+          'Para tirar a planilha de todas as unidades (status, pasta, cliente, imobiliária, proposta e etapa do contrato), clique em “Relatório de unidades”, no topo do espelho.',
           'Confirme. A mudança aparece na hora para todos e fica no histórico da unidade.',
         ],
         atencao: 'Se outra pessoa alterou a mesma unidade enquanto a janela estava aberta, o sistema avisa e não salva. Feche, confira o status atual e faça de novo.',
-        dica: 'Quando a proposta é aprovada pelo módulo de Propostas, a unidade vai sozinha para “Proposta recebida”.',
+        dica: 'Com o módulo de Propostas, o espelho anda sozinho: envio → “Proposta enviada”; aprovação → “Proposta aprovada”; início do contrato → “Confecção de contrato”; envelope enviado → “Contrato em assinatura”; todos assinaram → “Vendida”.',
       },
       {
         titulo: 'Regras de vínculo', papeis: EQUIPE,
@@ -285,7 +455,8 @@ export const CAPITULOS: Capitulo[] = [
           'Em Pastas, clique em “Nova pasta”.',
           'Escolha se o comprador é pessoa física ou pessoa jurídica (empresa).',
           'Pessoa física: nome completo, CPF, nascimento, telefone, e-mail, profissão e estado civil. Se casado ou em união estável, informe o regime de bens.',
-          'Pessoa jurídica: razão social, CNPJ e os dados do representante legal (quem assina pela empresa).',
+          'Pessoa jurídica: razão social, CNPJ e os dados do representante legal (quem assina pela empresa), com o estado civil dele.',
+          'Se a empresa assina com dois representantes, clique em “+ Adicionar 2º representante” e preencha nome, CPF, profissão e estado civil (telefone e e-mail são opcionais). Para tirar, use “Remover” e salve.',
           'Clique em “Criar pasta e seguir para os documentos”.',
         ],
         dica: 'Pasta criada a partir de um lead (módulo Leads) já vem com nome, telefone e e-mail preenchidos.',
@@ -296,12 +467,14 @@ export const CAPITULOS: Capitulo[] = [
           'Casado ou em união estável: em regra, o cônjuge também assina e precisa dos dados e documentos dele.',
           'Separação total ou obrigatória de bens: o sistema pergunta se o cônjuge também assina. Respondendo “Não, só o comprador”, os documentos do cônjuge deixam de ser obrigatórios.',
           'Sem o regime de bens informado, a pasta não pode ser submetida.',
+          'Pessoa jurídica: o cônjuge do representante não é informado nem assina. Basta o “Comprovante de estado civil” de cada representante (certidão de nascimento, casamento, averbação de divórcio ou óbito, ou escritura de união estável), que serve só para qualificá-lo no contrato.',
         ],
       },
       {
         titulo: 'Documentos',
         passos: [
           'Na pasta, cada documento aparece com a etiqueta Obrigatório ou Opcional (a lista muda conforme estado civil e tipo de comprador).',
+          'Pessoa jurídica: aparecem os documentos da empresa e do representante e, se houver 2º representante, o bloco “Documentos do 2º representante” (RG ou CNH, comprovante de endereço e comprovante de estado civil).',
           'Clique em “Enviar arquivo” e escolha o arquivo: PDF, JPG, PNG ou HEIC, até 15 MB.',
           'Documento recusado mostra o motivo. Envie um arquivo novo no lugar.',
         ],
@@ -322,6 +495,24 @@ export const CAPITULOS: Capitulo[] = [
           'A pasta recebe o código de aprovação (PA) e vai para a análise da equipe.',
         ],
         atencao: 'Depois de submetida, a imobiliária e o corretor não editam mais os dados do comprador; só substituem documentos recusados. Para corrigir um dado, fale com a Sec. Vendas.',
+      },
+      {
+        titulo: 'Cliente desistiu', papeis: [...PARCEIROS, ...EQUIPE],
+        passos: [
+          'Abra a pasta e clique em “Cliente desistiu”.',
+          'Escreva o motivo da desistência e clique em “Registrar desistência”. Confirme.',
+          'Se a pasta tinha Pix cadastrado (comprovante anexado ou Pix pago pelo sistema), ela vai para “Devolução de Pix”. Sem Pix, fica como “Cliente cancelado”.',
+          'A pasta deixa de receber documentos e sai do funil.',
+        ],
+        atencao: 'Se a pasta tem unidade em negociação no espelho, libere a unidade primeiro. O Pix é devolvido em até 48 horas depois da desistência.',
+      },
+      {
+        titulo: 'Devolução de Pix', papeis: EQUIPE,
+        passos: [
+          'Em Pastas, filtre o status “Devolução de Pix” (o Início mostra quantas estão na fila).',
+          'Devolva o Pix ao cliente pelo banco.',
+          'Abra a pasta, escreva uma observação se quiser (por exemplo, a data da devolução) e clique em “Pix devolvido: mover para Cliente cancelado”.',
+        ],
       },
       {
         titulo: 'Corretor responsável', papeis: ['imobiliaria', ...EQUIPE],
@@ -363,8 +554,10 @@ export const CAPITULOS: Capitulo[] = [
         itens: [
           'Pasta aprovada: documentação aprovada, ainda sem unidade.',
           'Reserva: unidade reservada (espelho: Reservada).',
-          'Contrato em confecção: proposta aprovada, contrato sendo preparado (espelho: Proposta recebida).',
-          'Enviado para assinatura (espelho: Contrato em assinatura).',
+          'Proposta enviada: proposta em análise, devolvida ou com contraproposta (espelho: Proposta enviada).',
+          'Proposta aprovada: aguardando a Sec. Vendas iniciar o contrato (espelho: Proposta aprovada).',
+          'Confecção de contrato: contrato sendo preparado (espelho: Confecção de contrato).',
+          'Contrato em assinatura (espelho: Contrato em assinatura).',
           'Assinado / Vendido (espelho: Vendida).',
         ],
       },
@@ -387,22 +580,27 @@ export const CAPITULOS: Capitulo[] = [
   // =========================================================================
   {
     id: 'propostas', modulo: 'propostas', titulo: 'Propostas', papeis: TODOS,
-    resumo: 'A proposta montada sobre a tabela de vendas, com PV, comissão, aprovação por alçada e carta proposta em PDF.',
+    resumo: 'A proposta montada sobre a tabela de vendas, com PV, comissão, aprovação por alçada e resumo da proposta em PDF ou Word.',
     responsabilidades: {
-      corretor: ['Montar a proposta com o fluxo combinado com o cliente, vincular a pasta e enviar para análise.', 'Ajustar e reenviar as propostas devolvidas.'],
+      corretor: ['Montar a proposta com o fluxo combinado com o cliente, vincular a pasta e enviar para análise.', 'Ajustar e reenviar as propostas devolvidas; levar as contrapropostas ao cliente e aceitar só com o ok dele.'],
       imobiliaria: ['Acompanhar as propostas dos seus corretores e montar propostas quando necessário.'],
       vendas: ['Analisar as propostas na sua alçada: aprovar, devolver para ajuste ou recusar, sempre com o motivo.'],
-      admin: ['Analisar as propostas abaixo da alçada da Sec. Vendas e acompanhar os descontos concedidos.'],
+      admin: ['Analisar as propostas abaixo da alçada da Sec. Vendas e acompanhar os descontos concedidos.', 'Manter os parâmetros da proposta: dias de vencimento e alçadas de aprovação.'],
     },
     blocos: [
       {
         titulo: 'Montar uma proposta', papeis: TODOS,
         passos: [
           'Em Propostas, clique em “Nova proposta” e escolha a unidade.',
-          'O fluxo da tabela já vem montado. Use “Modelo da tabela”, “Mensais até a entrega”, “Semestrais”, “Anuais” ou “Até as chaves” para trocar o modelo, ou edite as séries (quantidade, periodicidade, 1º vencimento e valor).',
-          'Use “⟲ ajustar” em uma série para ela absorver a diferença e voltar o PV ao alvo.',
-          'Acompanhe o comparativo tabela × proposta: valor total, preço do m², PV (valor presente) e captação acumulada.',
-          'Confira a comissão e a parte do sinal que vai para a imobiliária. Se o sinal não cobre a comissão, use “Aumentar o ato para cobrir a comissão”.',
+          'Dê um nome à proposta no campo “Nome da proposta” (ex.: “Samer – Lote do Parque do Cerrado”). Ele aparece na lista e entra na busca, para achar rascunhos e saber de qual tratativa é.',
+          'O fluxo da tabela já vem montado. Use “Modelo da tabela”, “Mensais até a entrega”, “Semestrais”, “Anuais” ou “Até as chaves” para trocar o modelo, ou edite as séries (quantidade, periodicidade, 1º vencimento e valor). A grade se reorganiza sozinha em ordem de data (ao sair do campo de data, ao trocar a periodicidade e ao incluir série), com o financiamento sempre por último.',
+          'Toda parcela antes das chaves precisa vencer até o mês da entrega. Se a série tiver parcelas demais, a linha fica vermelha e o sistema diz quantas cabem (ex.: “Cabem 7 parcelas semestrais até a entrega (out/2030); a série tem 8”). Com erro, a proposta não pode ser enviada.',
+          'Em “Ajustar para”, escolha “Zerar PV” (o valor presente fica igual ao da tabela) ou “Zerar nominal” (o valor total fica igual ao da tabela; o PV pode ficar abaixo). Depois clique em “⟲ ajustar” na série que vai absorver a diferença. O preço nunca passa do preço de tabela: se zerar o PV exigir isso, a série para no preço de tabela e o sistema avisa que, com essa condição, não dá para chegar ao PV 0 (antecipe parcelas para melhorar). Se por qualquer motivo o preço passar da tabela (por exemplo, depois de “Aumentar o ato”), a proposta mostra um erro e não pode ser enviada até voltar ao preço de tabela.',
+          'Acompanhe o comparativo tabela × proposta: valor total, PV (valor presente), preço do m² e captação até as chaves, cada um com a variação em % e a diferença em R$. Logo abaixo aparecem o desconto nominal e o desconto em valor presente, em R$.',
+          'A tabela “Captação acumulada” mostra o % recebido em cada marco (3, 6, 12... meses e até a entrega).',
+          'Confira a comissão. Ela sai das parcelas do sinal: de cada parcela, 70% vai para a comissão e 30% para o incorporador. Dentro da comissão, a coordenação de vendas (0,5%) recebe primeiro, dividida em 2 parcelas (0,25% + 0,25%), e o restante vai para a imobiliária (5%), até completar 5,5%. A tabela mostra quanto vai para cada um em cada parcela.',
+          'Se o sinal cobre a comissão inteira numa parcela só, a coordenação recebe os 0,5% nela. A equipe pode mudar, numa proposta, em quantas parcelas a coordenação recebe (1, 2 ou 3).',
+          'O sinal precisa ser de pelo menos 7,86% do valor (5,5% ÷ 70%). Se não cobrir, use “Aumentar o ato para cobrir a comissão”.',
           'Vincule a pasta do comprador (só pastas da sua imobiliária) e escreva as observações (saem na carta).',
           'Clique em “Salvar rascunho” ou “Enviar para análise”.',
         ],
@@ -411,10 +609,47 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Quem aprova (alçada)', papeis: TODOS,
         itens: [
-          'Aprovação automática: PV dentro da tabela e sinal cobrindo a comissão. A proposta é aprovada na hora e a unidade vai para “Proposta recebida”.',
+          'Aprovação automática: PV dentro da tabela e sinal cobrindo a comissão. A proposta é aprovada na hora e a unidade vai para “Proposta aprovada”.',
           'Sec. Vendas: PV um pouco abaixo da tabela (dentro do limite definido pela incorporadora).',
           'Administrador: descontos maiores.',
           'A tela mostra antes do envio quem vai aprovar a proposta.',
+          'A proposta pode ser enviada mesmo com PV abaixo da tabela: ela não é aprovada sozinha e fica “Enviada, aguardando” a Sec. Vendas ou o Administrador, conforme o desconto. Vale para propostas feitas por corretor, imobiliária ou gerente.',
+          'O que bloqueia o envio são só os erros da grade (vencimento, parcelas, valor) e a permuta sem descrição.',
+        ],
+      },
+      {
+        titulo: 'Proposta conjunta (várias unidades para o mesmo cliente)', papeis: TODOS,
+        passos: [
+          'Na proposta, depois de escolher a primeira unidade, clique em “Adicionar unidade” para cada unidade a mais. Para tirar uma, clique no “×” ao lado dela.',
+          'A simulação passa a ser do conjunto: área, preço de tabela e fluxo da tabela somados. Monte o fluxo sobre 100% do total, como numa proposta comum (modelos, “⟲ ajustar”, comissão).',
+          'Abaixo das unidades aparece a divisão: o peso de cada uma é o preço de tabela dela dividido pela soma. Ex.: unidades de R$ 400 mil, R$ 400 mil e R$ 200 mil ficam com 40%, 40% e 20%.',
+          'Ao clicar em “Salvar rascunho” ou “Enviar para análise”, cada unidade vira uma proposta própria, com as mesmas datas e quantidades e cada parcela dividida pelo peso. Os centavos do arredondamento ficam na última unidade, para a soma bater com a simulação.',
+          'Na proposta salva, use as abas no topo: “Conjunta” mostra tudo junto (e é onde se edita); cada aba com código e unidade mostra a proposta daquela unidade sozinha.',
+          'O “Resumo da proposta” sai do que está na tela: na aba “Conjunta”, com todas as unidades e o fluxo total; na aba de uma unidade, só com ela.',
+          'Na lista de Propostas, o conjunto aparece numa linha só, marcada “conjunta”, com as unidades, o valor somado e o PV do conjunto.',
+        ],
+        atencao: 'As propostas de um conjunto são enviadas e analisadas juntas: a alçada é calculada pelo PV do conjunto, e aprovar, devolver ou recusar vale para todas as unidades. Depois de aprovadas, cada unidade segue sozinha para contrato e assinatura.',
+      },
+      {
+        titulo: 'Analisar uma proposta conjunta', papeis: ['vendas', 'admin'],
+        passos: [
+          'Abra a proposta e fique na aba “Conjunta”. O quadro “Análise da proposta conjunta” vale para todas as unidades.',
+          'Clique em “Aprovar”, “Devolver com contraproposta” ou “Recusar” (com o motivo). A contraproposta é feita sobre o total, na aba “Conjunta”, e dividida entre as unidades pelo preço de tabela. Se uma unidade não puder ser aprovada (por exemplo, já negociada no espelho), nenhuma é aprovada e o sistema avisa o motivo.',
+          'Para cancelar uma unidade só depois da aprovação (desistência de uma delas), abra a aba da unidade e clique em “Cancelar só esta unidade”. “Cancelar a proposta conjunta”, na aba “Conjunta”, cancela todas.',
+        ],
+      },
+      {
+        titulo: 'Buscar propostas', papeis: TODOS,
+        texto: 'Na lista de Propostas, use o campo de busca para encontrar pelo nome da proposta, unidade, nome do cliente, imobiliária, corretor ou código. A busca não diferencia acentos nem maiúsculas e funciona junto com o filtro de status.',
+      },
+      {
+        titulo: 'Parâmetros da proposta', papeis: ['admin'],
+        passos: [
+          'Em Propostas, clique em “Parâmetros da proposta”.',
+          'Dias de vencimento: marque os dias do mês permitidos nas parcelas (o ato, na data da proposta, fica de fora). Esses dias aparecem como opção em “Vencimento” no editor.',
+          'Alçadas: ligue ou desligue a aprovação automática e defina o PV mínimo (em % do VPL da tabela) para aprovação automática e para a Sec. Vendas. Abaixo do percentual da Sec. Vendas, só o administrador aprova.',
+          'Clique em “Salvar parâmetros”. Vale para as próximas propostas abertas.',
+          'Preços, captações (séries e percentuais), vigência e o PDF da tabela ficam no menu Tabela de vendas; o mês da entrega, em Empreendimento.',
         ],
       },
       {
@@ -422,18 +657,56 @@ export const CAPITULOS: Capitulo[] = [
         texto: 'A proposta devolvida volta a ser editável e mostra o motivo no topo: ajuste e envie de novo. Proposta recusada ou cancelada fica só para consulta.',
       },
       {
-        titulo: 'Carta proposta', papeis: TODOS,
-        texto: 'O botão “Carta proposta” gera o PDF com os dados do imóvel, dos proponentes, o fluxo de pagamento, a intermediação e as condições gerais, pronto para o cliente assinar.',
+        titulo: 'Contraproposta recebida', papeis: PARCEIROS,
+        passos: [
+          'Quando a equipe devolve com contraproposta, a proposta aparece como “Devolvida para ajuste” com a marca “com contraproposta” na lista.',
+          'No quadro “Contraproposta”, veja quem fez, quando e o motivo. A tabela “O que mudou” compara a proposta original com a contraproposta: valor total, PV sobre a tabela, sinal e comissão. Abaixo, as séries que saíram aparecem riscadas e as que entraram, em negrito.',
+          'Use as abas “Contraproposta” e “Proposta original” para ver cada versão completa na grade, com o comparativo e a captação.',
+          'Se o cliente aceitar, clique em “Aceitar contraproposta”: a proposta é aprovada na hora e a unidade vai para “Proposta aprovada”. Vincule a pasta antes.',
+          'Se o cliente pedir outra condição, altere a grade e clique em “Enviar para análise”: ela volta para a equipe, com a alçada calculada de novo.',
+        ],
+        atencao: 'Depois de alterar a grade, o botão “Aceitar contraproposta” fica desligado: o que foi alterado precisa passar pela análise.',
+      },
+      {
+        titulo: 'Resumo da proposta', papeis: TODOS,
+        texto: 'O botão “Resumo da proposta” gera um PDF (e o botão “Word”, o mesmo em .docx) com o imóvel, os proponentes, o fluxo de pagamento, a intermediação e as condições gerais. É um resumo para o cliente conferir: sai só com os campos preenchidos e sem assinaturas. A carta para assinatura, com os dados conferidos pela IA, é emitida em Contratos.',
       },
       {
         titulo: 'Analisar propostas', papeis: EQUIPE,
         passos: [
           'Abra a proposta enviada. Confira o PV, o fluxo e a comissão (a equipe pode ajustar a comissão).',
-          'Aprovar: a unidade vai para “Proposta recebida” no espelho, com valor e PV.',
-          'Devolver para ajuste: escreva o que o corretor deve mudar.',
+          'Aprovar: a unidade vai para “Proposta aprovada” no espelho, com valor e PV. A documentação da pasta precisa estar aprovada.',
+          'Devolver com contraproposta: a grade fica liberada para você. Altere séries, valores, vencimentos e, se precisar, a comissão; escreva o motivo e clique em “Devolver com contraproposta”. O corretor verá a original e a sua versão lado a lado, e pode aceitar com um clique (aprovação na hora).',
+          'Se você não alterar a grade, o botão só devolve a proposta para ajuste, com o motivo. “Desistir” descarta as alterações.',
+          'A Sec. Vendas só faz contraproposta dentro da sua alçada (PV a partir do limite dela); abaixo disso, só o administrador.',
           'Recusar ou cancelar: o motivo é obrigatório.',
         ],
-        dica: 'Com o módulo desligado, só o administrador vê Propostas (para testar). Os parâmetros comerciais (tabela, taxa, comissão e alçadas) são configurados pela Launch.',
+        dica: 'Com o módulo desligado, só o administrador vê Propostas (para testar). Tabela e taxa são configuradas pela Launch; dias de vencimento, alçadas, comissão da imobiliária, coordenação de vendas (percentual e em quantas parcelas) e a parte do sinal para a comissão, pelo administrador em “Parâmetros da proposta”.',
+      },
+    ],
+  },
+
+  // =========================================================================
+  {
+    id: 'fluxo', modulo: 'propostas', titulo: 'Fluxo consolidado', papeis: ['admin'],
+    resumo: 'O fluxo de recebimento do incorporador com todas as propostas aprovadas, mês a mês, já sem a comissão.',
+    responsabilidades: { admin: ['Acompanhar a curva de recebimento e exportar o fluxo para as análises de caixa.'] },
+    blocos: [
+      {
+        titulo: 'O que entra no fluxo',
+        texto: 'Entram as propostas aprovadas (a mais recente de cada unidade). Ficam de fora as pastas de clientes que desistiram. Os valores são nominais, sem correção pelo INCC. A comissão sai do sinal; o que o sinal não cobre sai das parcelas seguintes. Permutas não entram no caixa.',
+      },
+      {
+        titulo: 'Usar a tela',
+        passos: [
+          'No menu, abra “Fluxo consolidado”.',
+          'Filtre por Unidade, Imobiliária, Cliente, Tipologia ou Final. O botão “Consolidado” limpa os filtros.',
+          'Os quadros mostram unidades, VGV aprovado, comissão, líquido do incorporador, quanto entra até as chaves e quanto vem do financiamento.',
+          'Na “Curva de recebimento”, escolha “Mensal” ou “Anual”. As barras são o líquido do período; a linha é o % acumulado.',
+          'Em “Tabela × aprovado”, compare o que a tabela previa para as unidades aprovadas (linha tracejada) com o fluxo aprovado (linha cheia): em cima, o recebimento por período até as chaves (o financiamento aparece à parte, abaixo do gráfico); embaixo, o valor presente acumulado, já com o financiamento. Passe o mouse para ver os valores de cada período; no fim, a diferença de valor presente entre o aprovado e a tabela.',
+          'A tabela mostra bruto, comissão, líquido, acumulado e % acumulado de cada período. “Exportar CSV” baixa essa tabela para o Excel.',
+          'Em “Estatísticas”, agrupe por imobiliária, tipologia ou final para ver unidades, VGV, ticket médio, R$/m², comissão e líquido.',
+        ],
       },
     ],
   },
@@ -458,9 +731,17 @@ export const CAPITULOS: Capitulo[] = [
         texto: 'Em Contratos aparecem as propostas aprovadas cuja pasta está com a documentação aprovada. Abra a venda para seguir as etapas.',
       },
       {
+        titulo: 'Iniciar a confecção do contrato',
+        passos: [
+          'Abra a venda. Enquanto a unidade estiver em “Proposta aprovada” no espelho, aparece no topo o quadro “Iniciar a confecção do contrato”.',
+          'Clique em “Iniciar confecção”. A unidade passa para “Confecção de contrato” no espelho e no funil.',
+        ],
+        dica: 'Se você conferir o fluxo de pagamento ou emitir o primeiro documento sem clicar no botão, o sistema inicia a confecção sozinho.',
+      },
+      {
         titulo: '1. Partes do contrato (leitura com IA)',
         passos: [
-          'Clique em ler os documentos com IA. Ela lê RG, CNH, certidões, comprovantes e, para empresas, contrato social e cartão CNPJ.',
+          'Clique em ler os documentos com IA. Ela lê RG, CNH, certidões, comprovantes e, para empresas, contrato social e cartão CNPJ. Com 2º representante, os dados dele aparecem em um quadro próprio para conferir.',
           'Confira cada campo sugerido (nome, nacionalidade, profissão, documento, endereço, regime de bens). Corrija o que for preciso.',
           'Marque como conferido. Só dados conferidos vão para os documentos.',
         ],
@@ -470,29 +751,66 @@ export const CAPITULOS: Capitulo[] = [
         titulo: '2. Unidade e 3. Pagamento',
         itens: [
           'A unidade usa o quadro de áreas importado pelo administrador (área privativa, comum, fração ideal, vagas e escaninho).',
-          'Confira as séries do fluxo aprovado e os beneficiários da comissão (nome, documento, valor e forma), e marque o fluxo como conferido.',
+          'Confira as séries do fluxo aprovado e os beneficiários da comissão (nome, documento, valor e forma), e marque o fluxo como conferido. A comissão já vem com duas linhas: a imobiliária da proposta (5%) e a coordenação de vendas (0,5%). Elas saem no item 9.3 do Quadro Resumo como pagas diretamente pelo comprador. Por isso o sinal do contrato (item 4.1, alínea a) e o preço já saem sem a comissão: de cada parcela de sinal sai até 70% para a comissão, na ordem, e o restante é o que fica no contrato. A data base da correção (4.3.4) é o dia 01 do mês da data do contrato.',
         ],
       },
       {
         titulo: '4. Emissão',
         passos: [
-          'Marque o que emitir: Quadro Resumo, Normas e Carta Proposta. O sistema sugere só o que ainda não foi emitido.',
+          'Marque o que emitir: Intermediação Imobiliária, Quadro Resumo, Normas e Carta Proposta. O sistema sugere só o que ainda não foi emitido.',
+          'A Intermediação Imobiliária sai pronta: contratante(s) da pasta conferida; imobiliária (nome, CNPJ, CRECI-J) e coordenação de vendas com percentual e valor; valor total da negociação dividido em preço do imóvel + intermediação; e uma linha por parcela do sinal com a parte da imobiliária e da coordenação, tiradas da proposta aprovada. O pagamento é descrito como cobrança mensal única pela Imobitech, que distribui para cada parte.',
+          'Pela imobiliária assina sempre o gestor, nunca o corretor. Se a proposta foi feita pelo próprio gestor, é ele; senão, o gestor da imobiliária da proposta. A vendedora não assina a intermediação.',
           'Use “Pré-visualizar” para conferir antes.',
-          'Clique em “Emitir documentos”. Cada um ganha um número e fica aguardando validação.',
-          'Precisa ajustar a formatação? Baixe o Word, edite e use “Enviar ajuste”. A versão sobe e a validação volta para pendente.',
+          'Em “Data do contrato”, escolha “Hoje” ou “Outra data” e informe a data. Ela sai no local e data de todos os documentos (Intermediação, Quadro Resumo, Normas e Carta Proposta).',
+          'Clique em “Emitir documentos” e confira a data na confirmação. Cada documento ganha um número e fica aguardando validação. Todos saem em PDF e em Word, com os mesmos quadros. Com modelo próprio em Word, o PDF é gerado a partir do Word preenchido.',
+          'Precisa ajustar a formatação? Baixe o Word, edite e use “Enviar ajuste”. Pode enviar só o Word: o sistema gera o PDF dele sozinho. A versão sobe e a validação volta para pendente.',
+          'Para conferir tudo de uma vez, clique em “Baixar tudo em um PDF”: os documentos ativos e os anexos fixos saem num arquivo só, na mesma ordem do envelope da D4Sign. Documento que só existe em Word fica de fora, e o sistema avisa qual.',
           'Confira e clique em “Validar” em cada documento.',
         ],
       },
       {
         titulo: '5. Envelope de assinatura (D4Sign)',
         passos: [
-          'Com todos os documentos validados, clique em “Montar envelope na D4Sign”. O Quadro Resumo é o principal; Normas, Carta Proposta e documentos fixos vão como anexos.',
-          'Confira a prévia (PDF do principal ou o pacote completo em ZIP). Se algo estiver errado, use “Descartar e ajustar”.',
-          'Revise os assinantes e a ordem: cliente e cônjuge, imobiliária, incorporadora e testemunhas. Cada um pode receber por e-mail ou WhatsApp.',
-          'Clique em “Enviar para assinatura”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
-          'Quando todos assinarem, baixe o pacote assinado (ZIP).',
+          'Com todos os documentos validados, clique em “Montar envelope na D4Sign”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
+          'Confira a prévia (PDF do envelope ou o pacote completo em ZIP). Se algo estiver errado, use “Descartar e ajustar”.',
+          'Revise os assinantes e a ordem: cliente e cônjuge, imobiliária (o gestor), coordenação de vendas, incorporadora e testemunhas. Cada um pode receber por e-mail ou WhatsApp.',
+          'A assinatura de cada pessoa vai para a linha com o nome dela nos documentos gerados pelo sistema. Por isso, o nome do assinante tem que ser o mesmo que aparece embaixo da linha. Quem não tiver linha com o nome assina na folha de assinaturas da D4Sign.',
+          'Clique em “Enviar para assinatura”. A unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
+          'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',
+          'Se cancelar o envelope (aqui ou na D4Sign), a unidade volta para “Confecção de contrato”. Uma unidade já vendida não muda sozinha.',
         ],
+        dica: 'Para acompanhar todos os envelopes de uma vez, use o menu “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar. A D4Sign limita as chamadas por hora da chave de API; se aparecer o aviso de limite, aguarde e tente de novo.',
         atencao: 'Enquanto o envelope estiver montado ou em assinatura, os documentos ficam travados. Para mudar algo, descarte (antes do envio) ou cancele o envelope.',
+      },
+      {
+        titulo: 'Painel de assinaturas', papeis: EQUIPE,
+        passos: [
+          'No menu, abra “Assinaturas”.',
+          'Os quadros mostram quantos contratos estão em assinatura, quantos estão parados há 2 dias ou mais, quantos já foram assinados (com o tempo médio) e quantos estão montados sem envio.',
+          'As colunas mostram em quem cada contrato está parado: Comprador (inclui cônjuge e representantes), Imobiliária, Incorporadora, Testemunhas e Assinado.',
+          'Cada cartão mostra a unidade, o cliente, a imobiliária, uma barrinha por assinante (verde: assinou; laranja: é a vez dele), quem falta e há quantos dias está parado. Em vermelho, os parados há 2 dias ou mais.',
+          'O painel se atualiza sozinho com o aviso da D4Sign. Se alguma assinatura demorar a aparecer, clique em “Atualizar status” no topo: o sistema consulta a D4Sign para todos os envelopes em assinatura (uma consulta por envelope; a D4Sign limita as consultas por hora).',
+          'Clique no cartão para abrir o contrato e usar “Reenviar” ou “Atualizar status”. Use a busca para achar por cliente, unidade, imobiliária ou proposta, e “Mostrar cancelados” para ver os envelopes cancelados.',
+        ],
+        dica: 'O painel usa o retorno automático da D4Sign e não gasta chamadas da API ao abrir.',
+      },
+      {
+        titulo: 'Relatório de assinaturas', papeis: EQUIPE,
+        passos: [
+          'Em “Assinaturas”, abra a aba “Relatório de assinaturas”.',
+          'Filtre a imobiliária, clique nas unidades que quer ver (sem nenhuma marcada, entram todas) e escolha a situação: todas, só quem assinou ou só quem falta assinar.',
+          'Cada linha é um assinante: imobiliária, unidade, cliente, situação do envelope (com quantos já assinaram), papel, nome e e-mail, e se assinou (com data e hora) ou falta assinar.',
+          'Clique em “Exportar CSV” para levar a tabela filtrada para o Excel.',
+        ],
+      },
+      {
+        titulo: 'Cancelar contrato (cliente desistiu)', papeis: EQUIPE,
+        passos: [
+          'Abra o contrato em Contratos e, no fim da tela, clique em “Cancelar contrato”.',
+          'Escreva o motivo e confirme. Se houver envelope em assinatura, ele é cancelado na D4Sign (os assinantes são avisados); envelope montado e não enviado é descartado.',
+          'Os documentos emitidos e a proposta da unidade ficam cancelados. A unidade continua como está no espelho: para liberá-la, mude o status no espelho.',
+          'Na lista de Contratos, use os filtros de situação (Em andamento, A iniciar, Em conferência, Emitido, Envelope montado, Contrato enviado, Contrato assinado, Cancelado, Todos) para encontrar cada contrato.',
+        ],
       },
       {
         titulo: 'Configuração (Empreendimento)', papeis: ['admin'],

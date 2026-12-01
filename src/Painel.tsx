@@ -5,17 +5,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { Session } from '@supabase/supabase-js';
 import {
   Home, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap,
-  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen,
+  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
   type Unidade, type Status,
 } from './dados';
 import { Predio, Resumo } from './Predio';
+import { lazy, Suspense } from 'react';
+const Espelho3D = lazy(() => import('./Espelho3D'));
 import { Aviso, StatusConexao, useTitulo } from './Publico';
 import { ListaPastas, DetalhePasta } from './Pastas';
 import { Imobiliarias, Corretores } from './Imobiliarias';
 import { Paineis } from './Paineis';
+import { Inicio } from './Inicio';
 import { TabelaVendas } from './TabelaVendas';
 import { useEmpreendimentos } from './Empreendimentos';
 import { Vitrine } from './Vitrine';
@@ -28,6 +31,8 @@ import { MeetingCorretor, MeetingPainel } from './Meeting';
 import { Treinamentos } from './Treinamentos';
 import { Portal } from './Portal';
 import { ListaPropostas, PaginaProposta } from './proposta/Propostas';
+import { FluxoConsolidado } from './proposta/Fluxo';
+import { PainelAssinaturas } from './contrato/Assinaturas';
 import { ListaContratos, PaginaContrato } from './contrato/Contratos';
 import { useRota, ir, CAMPOS_PERFIL, formatarCPF, formatarCNPJ, cpfValido, cnpjValido, nomeCompleto, ERROS_CADASTRO, type Perfil } from './util';
 import { Logo, useMarca, useDialogos, useSaidaPorInatividade } from './ui';
@@ -381,7 +386,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
     ? (meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} /> }] : [])
     : equipe
     ? [
-      { c: '/painel', r: 'Painéis', i: <BarChart3 size={18} /> },
+      { c: '/painel', r: 'Início', i: <Home size={18} /> },
+      { c: '/painel/paineis', r: 'Painéis', i: <BarChart3 size={18} /> },
       { c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} /> },
       ...(pastasAtivas ? [{ c: '/painel/pastas', r: 'Pastas', i: <FolderOpen size={18} /> }] : []),
       ...(leadsVisiveis ? [{ c: '/painel/leads', r: 'Leads', i: <Megaphone size={18} /> }] : []),
@@ -390,6 +396,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(propostasVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} /> }] : []),
       { c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> },
       ...(pastasAtivas ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} /> }] : []),
+      ...(propostasVisiveis && equipe ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
+      ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} /> }] : []),
       ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} /> }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} /> }] : []),
       ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} /> }] : []),
@@ -434,8 +442,10 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/tabela') pagina = <TabelaVendas perfil={perfil} />;
   else if (idProposta && propostasVisiveis) pagina = <PaginaProposta key={idProposta} id={idProposta} perfil={perfil} />;
   else if (atual === '/painel/propostas' && propostasVisiveis) pagina = <ListaPropostas perfil={perfil} />;
+  else if (atual === '/painel/fluxo' && propostasVisiveis && admin) pagina = <FluxoConsolidado />;
   else if (idContrato && equipe && propostasVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
   else if (atual === '/painel/contratos' && equipe && propostasVisiveis) pagina = <ListaContratos />;
+  else if (atual === '/painel/assinaturas' && equipe && propostasVisiveis) pagina = <PainelAssinaturas />;
   else if (catPortal && portalAtivo) pagina = <Portal key={catPortal[1] ?? 'inicio'} perfil={perfil} categoria={catPortal[1]} />;
   else if ((atual === '/painel/meeting' || atual === '/painel/recepcao') && equipe && meetingAtivo) pagina = <MeetingPainel perfil={perfil} />;
   else if (atual === '/painel/meeting' && meetingAtivo) pagina = <MeetingCorretor perfil={perfil} />;
@@ -449,9 +459,10 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/imobiliarias' && admin) pagina = <Imobiliarias perfil={perfil} />;
   else if (atual === '/painel/empreendimento' && admin) pagina = <Empreendimento />;
   else if (atual === '/painel/corretores' && gestor) pagina = <Corretores perfil={perfil} />;
-  else if (atual === '/painel/espelho' && (equipe || espelhoParceiros)) pagina = equipe ? <EspelhoEquipe perfil={perfil} /> : <EspelhoSomenteLeitura />;
-  else if (atual === '/painel' && equipe) pagina = <Paineis perfil={perfil} />;
-  else if (equipe) pagina = <Paineis perfil={perfil} />;
+  else if (atual === '/painel/espelho' && (equipe || espelhoParceiros)) pagina = equipe ? <EspelhoEquipe perfil={perfil} comPropostas={propostasVisiveis} /> : <EspelhoSomenteLeitura />;
+  else if (atual === '/painel/paineis' && equipe) pagina = <Paineis perfil={perfil} />;
+  else if (atual === '/painel' && equipe) pagina = <Inicio perfil={perfil} />;
+  else if (equipe) pagina = <Inicio perfil={perfil} />;
   else if (pastasAtivas) pagina = <ListaPastas perfil={perfil} />;
   else if (portalAtivo) pagina = <Portal key="inicio" perfil={perfil} />;
   else if (rodadasAtivas) pagina = <Rodadas perfil={perfil} />;
@@ -523,6 +534,23 @@ function Casca({ perfil }: { perfil: Perfil }) {
 /** Imobiliária e corretor veem só disponível ou vendida, como na TV. O andamento fica no funil. */
 const paraParceiro = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : { ...u, status: 'vendida' });
 
+/** Alterna o espelho entre a tabela (fachada) e o prédio em 3D; a escolha fica neste navegador. */
+function VistaEspelho({ unidades, recentes, aoSelecionar }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void }) {
+  const [vista, setVista] = useState<'tabela' | '3d'>(() => { try { return localStorage.getItem('espelho.vista') === '3d' ? '3d' : 'tabela'; } catch { return 'tabela'; } });
+  const trocar = (v: 'tabela' | '3d') => { setVista(v); try { localStorage.setItem('espelho.vista', v); } catch { /* sem armazenamento */ } };
+  return (
+    <>
+      <div className="espelho-vista" role="tablist" aria-label="Forma de ver o espelho">
+        <button type="button" role="tab" aria-selected={vista === 'tabela'} className={vista === 'tabela' ? 'ativo' : ''} onClick={() => trocar('tabela')}>Fachada</button>
+        <button type="button" role="tab" aria-selected={vista === '3d'} className={vista === '3d' ? 'ativo' : ''} onClick={() => trocar('3d')}>3D</button>
+      </div>
+      {vista === '3d'
+        ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} /></Suspense>
+        : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />}
+    </>
+  );
+}
+
 function EspelhoSomenteLeitura() {
   const real = useEspelho();
   const unidades = useMemo(() => real.unidades.map(paraParceiro), [real.unidades]);
@@ -547,13 +575,13 @@ function EspelhoSomenteLeitura() {
       </div>
       <div className="cartao espelho-cartao">
         <Resumo unidades={esp.unidades} apenas={['disponivel', 'vendida']} />
-        <Predio unidades={esp.unidades} recentes={esp.recentes} />
+        <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} />
       </div>
     </section>
   );
 }
 
-function EspelhoEquipe({ perfil }: { perfil: Perfil }) {
+function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPropostas?: boolean }) {
   const esp = useEspelho();
   const { confirmar, avisar } = useDialogos();
   const [selecionada, setSelecionada] = useState<Unidade | null>(null);
@@ -574,12 +602,20 @@ function EspelhoEquipe({ perfil }: { perfil: Perfil }) {
     <section className="secao larga">
       <div className="secao-topo">
         <div><h2>Espelho de unidades</h2><p className="sub">Toque em uma unidade para alterar o status.</p></div>
-        <StatusConexao conectado={esp.conectado} />
+        <div className="botoes-linha">
+          {(perfil.papel === 'admin' || perfil.papel === 'vendas') && (
+            <button type="button" className="botao" title="Todas as unidades com status, pasta, proposta e etapa do contrato (abre no Excel)"
+              onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho(); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
+              <FileSpreadsheet size={16} /> Relatório de unidades
+            </button>
+          )}
+          <StatusConexao conectado={esp.conectado} />
+        </div>
       </div>
       <div className="painel-corpo">
         <div className="cartao espelho-cartao">
           <Resumo unidades={esp.unidades} />
-          <Predio unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} />
+          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} />
         </div>
 
         <aside className="painel-lateral">
@@ -607,13 +643,14 @@ function EspelhoEquipe({ perfil }: { perfil: Perfil }) {
           aoFechar={() => setSelecionada(null)}
           aoSalvar={(u) => { esp.atualizarLocal(u); setSelecionada(null); carregarHistorico(); avisar(`Unidade ${u.numero}: ${rotuloStatus(u.status).toLowerCase()}.`); }}
           aoConflito={() => esp.recarregar()}
+          comPropostas={comPropostas}
         />
       )}
     </section>
   );
 }
 
-const EM_NEGOCIACAO: Status[] = ['reservada', 'proposta', 'contrato', 'vendida'];
+const EM_NEGOCIACAO: Status[] = ['reservada', 'proposta_enviada', 'proposta', 'confeccao', 'contrato', 'vendida'];
 const EXIGE_MOTIVO = (de: Status, para: Status) =>
   EM_NEGOCIACAO.includes(de) && (para === 'disponivel' || para === 'bloqueada' || para === 'permutante');
 
@@ -639,13 +676,14 @@ const ERROS: Record<string, string> = {
   VALOR_INVALIDO: 'O valor da venda precisa ser maior que zero.',
   PV_INVALIDO: 'O PV aprovado não pode ser negativo.',
   SEM_PERMISSAO: 'Seu usuário não tem permissão para alterar unidades.',
+  UNIDADE_COM_PROCESSO: 'Esta unidade tem proposta ou contrato em andamento. Cancele antes para poder liberar.',
 };
 
 const formatarPV = (v: number | null | undefined) =>
   v == null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 
-function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
-  unidade: Unidade; aoFechar: () => void; aoSalvar: (u: Unidade) => void; aoConflito: () => void;
+function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas = false }: {
+  unidade: Unidade; aoFechar: () => void; aoSalvar: (u: Unidade) => void; aoConflito: () => void; comPropostas?: boolean;
 }) {
   const [novo, setNovo] = useState<Status | null>(null);
   const [motivo, setMotivo] = useState('');
@@ -677,6 +715,32 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
       });
   }, [unidade.id, unidade.versao]);
 
+  // propostas em andamento da unidade: são canceladas se a unidade for liberada
+  // processos em andamento da unidade (proposta, contrato emitido, envelope): enquanto houver, ela não pode ser liberada
+  const [processos, setProcessos] = useState<string[]>([]);
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from('propostas').select('id, codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)').eq('unidade_id', unidade.id);
+      const ps = (data ?? []) as unknown as { id: string; codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[];
+      const ids = ps.map((x) => x.id);
+      const [{ data: ev }, { data: ct }] = ids.length ? await Promise.all([
+        supabase.from('envelopes').select('proposta_id, status').in('proposta_id', ids).in('status', ['preparado', 'enviado']),
+        supabase.from('contratos').select('proposta_id').in('proposta_id', ids).is('cancelado_em', null),
+      ]) : [{ data: [] }, { data: [] }];
+      const codigo = (id: string) => ps.find((x) => x.id === id)?.codigo ?? '';
+      const lista: string[] = [];
+      for (const x of ps.filter((y) => ['enviada', 'devolvida', 'aprovada'].includes(y.status))) {
+        const pasta = x.pastas ? (x.pastas.codigo_aprovacao ? `${x.pastas.codigo_aprovacao} (${x.pastas.codigo})` : x.pastas.codigo) : 'sem pasta';
+        const data = x.status === 'aprovada' ? x.analisada_em : x.enviada_em;
+        lista.push(`Proposta ${x.codigo} ${x.status === 'aprovada' ? 'aprovada' : x.status === 'devolvida' ? 'devolvida para ajuste' : 'em análise'}, pasta ${pasta}${data ? `, ${x.status === 'aprovada' ? 'aprovada' : 'enviada'} em ${new Date(data).toLocaleDateString('pt-BR')}` : ''}`);
+      }
+      for (const e of (ev ?? []) as { proposta_id: string; status: string }[]) lista.push(`Envelope ${e.status === 'enviado' ? 'em assinatura' : 'montado na D4Sign'} (proposta ${codigo(e.proposta_id)})`);
+      const comContrato = [...new Set(((ct ?? []) as { proposta_id: string }[]).map((c) => c.proposta_id))];
+      for (const id of comContrato) lista.push(`Contrato emitido (proposta ${codigo(id)})`);
+      setProcessos(lista);
+    })();
+  }, [unidade.id, unidade.versao]);
+
   // pastas com documentação aprovada (um cliente pode comprar mais de uma unidade)
   useEffect(() => {
     supabase.from('pastas')
@@ -692,13 +756,16 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
   }, [aoFechar]);
 
   const mudouPorOutro = unidade.versao !== versaoAberta;
+  const liberacaoTravada = novo != null && ['disponivel', 'bloqueada', 'permutante'].includes(novo) && processos.length > 0;
   const precisaMotivo = novo ? EXIGE_MOTIVO(unidade.status, novo) : false;
   // em negociação, a unidade precisa estar ligada a uma pasta aprovada
   const pedePasta = novo != null && EM_NEGOCIACAO.includes(novo) && !neg?.pasta_id;
   const pedeProposta = novo === 'proposta';
   const pastaEscolhida = pastasLivres?.find((p) => p.id === pastaId);
 
-  const salvar = async () => {
+  // "Reservar e simular proposta": reserva e abre a proposta já com a unidade e a pasta da reserva
+  const podeSimular = comPropostas && novo === 'reservada';
+  const salvar = async (simular = false) => {
     if (!novo) return;
     const valorNum = lerNumero(valor);
     const pvNum = lerNumero(pv);
@@ -719,11 +786,15 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
     setSalvando(false);
     if (error) {
       const chave = Object.keys(ERROS).find((k) => error.message.includes(k));
-      setErro(chave ? ERROS[chave] : 'Não foi possível salvar. Verifique a internet e tente novamente.');
+      setErro(chave === 'UNIDADE_COM_PROCESSO' && error.hint ? error.hint : chave ? ERROS[chave] : `Não foi possível salvar: ${error.message}`);
       if (chave === 'CONFLITO') aoConflito();
       return;
     }
     aoSalvar(data as Unidade);
+    if (simular) {
+      const pasta = pedePasta ? pastaId : neg?.pasta_id;
+      ir(`/painel/propostas/nova?unidade=${encodeURIComponent(unidade.id)}${pasta ? `&pasta=${encodeURIComponent(pasta)}` : ''}`);
+    }
   };
 
   return (
@@ -745,7 +816,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
             <div><dt>Imobiliária</dt><dd>{neg.imobiliaria || '—'}</dd></div>
             <div><dt>Corretor</dt><dd>{neg.corretor || '—'}</dd></div>
             <div><dt>Cliente</dt><dd>{neg.cliente || '—'}</dd></div>
-            <div><dt>Pasta</dt><dd>{neg.pastas ? (neg.pastas.codigo_aprovacao ?? neg.pastas.codigo) : 'Sem pasta'}</dd></div>
+            <div><dt>Pasta</dt><dd>{neg.pastas ? (neg.pastas.codigo_aprovacao ? `${neg.pastas.codigo_aprovacao} (${neg.pastas.codigo})` : neg.pastas.codigo) : 'Sem pasta'}</dd></div>
             <div><dt>Valor da venda</dt><dd>{formatarReais(neg.valor_venda)}</dd></div>
             <div><dt>PV aprovado</dt><dd>{formatarPV(neg.pv_aprovado)}</dd></div>
           </dl>
@@ -766,6 +837,14 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
           ))}
         </fieldset>
 
+        {liberacaoTravada && (
+          <div className="erro largo" role="alert">
+            <strong>Não é possível liberar esta unidade enquanto houver processo em andamento:</strong>
+            <ul className="lista-simples">{processos.map((x) => <li key={x}>{x}</li>)}</ul>
+            <span>Cancele antes: a proposta em Propostas (“Cancelar proposta”) ou o contrato em Contratos (“Cancelar contrato”). Depois disso, a unidade continua como está até você liberá-la aqui.</span>
+          </div>
+        )}
+
         {pedePasta && (
           <div className="campos">
             <label className="largo">Pasta do cliente (documentação aprovada)
@@ -773,7 +852,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
                 <option value="">{pastasLivres == null ? 'Carregando…' : pastasLivres.length ? 'Escolha a pasta' : 'Nenhuma pasta disponível'}</option>
                 {pastasLivres?.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {(p.codigo_aprovacao ?? p.codigo)} · {p.comprador_nome}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
+                    {p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo} · {p.comprador_nome}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
                   </option>
                 ))}
               </select>
@@ -816,7 +895,12 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito }: {
 
         <div className="dialogo-acoes">
           <button className="botao" onClick={aoFechar}>Cancelar</button>
-          <button className="botao principal" disabled={!novo || salvando || mudouPorOutro} onClick={salvar}>
+          {podeSimular && (
+            <button className="botao" disabled={salvando || mudouPorOutro} onClick={() => salvar(true)} title="Reserva a unidade e abre uma proposta já com esta unidade e a pasta escolhida">
+              Reservar e simular proposta
+            </button>
+          )}
+          <button className="botao principal" disabled={!novo || salvando || mudouPorOutro || liberacaoTravada} onClick={() => salvar()}>
             {salvando ? 'Salvando…' : novo ? `Marcar como ${rotuloStatus(novo).toLowerCase()}` : 'Escolha o novo status'}
           </button>
         </div>

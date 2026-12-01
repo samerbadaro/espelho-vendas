@@ -142,8 +142,8 @@ function Vendas({ d }: { d: Dados }) {
   const n = (s: string) => u[s]?.n ?? 0;
   const total = Object.values(u).reduce((t, x) => t + x.n, 0);
   const v = d.vendas ?? {};
-  const vendidas = ['proposta', 'contrato', 'vendida'].reduce((t, s) => t + (v[s]?.n ?? 0), 0);
-  const vgvVendido = ['proposta', 'contrato', 'vendida'].reduce((t, s) => t + (v[s]?.vgv ?? 0), 0);
+  const vendidas = ['proposta', 'confeccao', 'contrato', 'vendida'].reduce((t, s) => t + (v[s]?.n ?? 0), 0);
+  const vgvVendido = ['proposta', 'confeccao', 'contrato', 'vendida'].reduce((t, s) => t + (v[s]?.vgv ?? 0), 0);
   const estoqueTabela = u.disponivel?.vgv_tabela ?? 0;
 
   // meses: últimos 12, com vendas (chegou a "Proposta recebida") e VSO

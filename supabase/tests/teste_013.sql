@@ -16,7 +16,7 @@ do $$ declare p uuid := (select id from pastas where comprador_cpf='12345678901'
     and exists(select 1 from negociacoes where unidade_id=un and ativa and pasta_id=p and cliente='Maria Teste')
     and (select unidades_numeros from pastas where id=p)='1001' then 'OK    ' else 'FALHOU' end;
   perform mover_etapa(p, 'contrato_confeccao', un);
-  raise notice '%  Contrato em confecção: Proposta recebida', case when (select status from unidades where id=un)='proposta' then 'OK    ' else 'FALHOU' end;
+  raise notice '%  Confecção de contrato no funil: unidade em confecção', case when (select status from unidades where id=un)='confeccao' then 'OK    ' else 'FALHOU' end;
   perform mover_etapa(p, 'enviado_assinatura', un);
   raise notice '%  Enviado para assinatura: Contrato em assinatura', case when (select status from unidades where id=un)='contrato' then 'OK    ' else 'FALHOU' end;
   perform mover_etapa(p, 'assinado', un);

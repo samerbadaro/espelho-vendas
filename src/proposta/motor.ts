@@ -54,7 +54,8 @@ export interface ConfigEmpreendimento {
   precoM2PorTipo: Record<string, number>;
   tabelas: Record<string, SerieTabela[]>;
   unidades: Unidade[];
-  comissao: { percentual: number; parteDoSinal: number };
+  /** percentual = imobiliária; coordenacao = coordenação de vendas (ex.: Kavaná), paga em até 3 parcelas do sinal */
+  comissao: { percentual: number; parteDoSinal: number; coordenacao?: number; coordenacaoParcelas?: number };
   limiteVariacaoCaptacao: number; // ex.: -0.15
   nomesTabelas?: Record<string, string>; // nome de cada captação
 }
@@ -172,6 +173,9 @@ export function parcelas(cfg: ConfigEmpreendimento, series: Serie[]): Parcela[] 
   return lista.sort((a, b) => a.data.localeCompare(b.data));
 }
 
+/** Diferença de PV abaixo disto (centavos de arredondamento) conta como PV zerado. */
+export const TOLERANCIA_PV = 0.5;
+
 const fator = (taxa: number, mes: number) => Math.pow(1 + taxa, -mes);
 
 export function vpl(cfg: ConfigEmpreendimento, ps: Parcela[]) {
@@ -201,26 +205,45 @@ export function captacao(cfg: ConfigEmpreendimento, tab: Parcela[], prop: Parcel
 
 // ---------------------------------------------------------------------
 // Comissão: sai do sinal. De cada parcela de sinal, "parteDoSinal" (ex.: 70%)
-// vai para a imobiliária até completar a comissão; o resto é do incorporador.
+// vai para a comissão até completá-la; o resto é do incorporador.
+// A comissão tem duas partes: imobiliária (ex.: 5%) e coordenação de vendas
+// (ex.: 0,5%). Dentro da parte de cada parcela, a coordenação recebe primeiro
+// até coordenação ÷ N do valor total (N = 1 a 3 parcelas; padrão 2: 0,25% + 0,25%)
+// e o restante vai para a imobiliária. Se o sinal cobre a comissão inteira, a
+// última parcela de sinal completa o que faltar da coordenação (ex.: sinal numa
+// parcela só leva os 0,5% de uma vez).
 // ---------------------------------------------------------------------
-export interface LinhaComissao { data: string; parcela: number; comissao: number; incorporador: number }
+export interface LinhaComissao { data: string; parcela: number; comissao: number; imobiliaria: number; coordenacao: number; incorporador: number }
 
-export function comissao(prop: Parcela[], valorTotal: number, percentual: number, parteDoSinal: number) {
-  const devida = centavos(valorTotal * percentual);
-  let falta = devida;
-  const linhas: LinhaComissao[] = prop
-    .filter((p) => p.periodicidade === 'Sinal')
-    .map((p) => {
-      const c = centavos(Math.min(falta, p.valor * parteDoSinal));
-      falta = centavos(falta - c);
-      return { data: p.data, parcela: p.valor, comissao: c, incorporador: centavos(p.valor - c) };
-    });
+export function comissao(prop: Parcela[], valorTotal: number, percentual: number, parteDoSinal: number, coordenacao = 0, coordenacaoParcelas = 2) {
+  const devidaImob = centavos(valorTotal * percentual);
+  const devidaCoord = centavos(valorTotal * Math.max(0, coordenacao));
+  const devida = centavos(devidaImob + devidaCoord);
+  const n = Math.min(3, Math.max(1, Math.round(coordenacaoParcelas || 2)));
+  const porParcela = centavos(devidaCoord / n);
+  const sinais = prop.filter((p) => p.periodicidade === 'Sinal');
+  const capacidade = sinais.reduce((t, p) => t + centavos(p.valor * parteDoSinal), 0);
+  const cobre = capacidade + 0.005 >= devida;
+  let faltaI = devidaImob, faltaC = devidaCoord;
+  const linhas: LinhaComissao[] = sinais.map((p, i) => {
+    const fatia = centavos(Math.min(faltaI + faltaC, p.valor * parteDoSinal));
+    const ultima = i === sinais.length - 1;
+    // a última parcela de cada "rodada" de N completa a sobra de arredondamento
+    const teto = cobre && ultima ? faltaC : Math.min(faltaC, i === n - 1 ? faltaC : porParcela);
+    const c = centavos(Math.min(teto, fatia));
+    const im = centavos(Math.min(faltaI, fatia - c));
+    faltaC = centavos(faltaC - c); faltaI = centavos(faltaI - im);
+    const tot = centavos(c + im);
+    return { data: p.data, parcela: p.valor, comissao: tot, imobiliaria: im, coordenacao: c, incorporador: centavos(p.valor - tot) };
+  });
+  const falta = centavos(faltaI + faltaC);
   const sinal = centavos(linhas.reduce((t, l) => t + l.parcela, 0));
-  // sinal mínimo para destacar a comissão inteira: comissão ÷ parte do sinal (ex.: 5,25% ÷ 70% = 7,5%)
+  // sinal mínimo para destacar a comissão inteira: comissão ÷ parte do sinal (ex.: 5,5% ÷ 70% = 7,86%)
   const sinalNecessario = parteDoSinal > 0 ? centavosAcima(devida / parteDoSinal) : Infinity;
   return {
-    devida, linhas, naoCoberta: Math.max(0, falta),
+    devida, devidaImob, devidaCoord, linhas, naoCoberta: Math.max(0, falta),
     destacada: centavos(devida - Math.max(0, falta)),
+    destacadaImob: centavos(devidaImob - faltaI), destacadaCoord: centavos(devidaCoord - faltaC),
     sinal,
     sinalPct: valorTotal > 0 ? sinal / valorTotal : 0,
     /** % máximo do valor que dá para destacar com o sinal atual */
@@ -253,6 +276,9 @@ export interface Opcoes {
   dataMinima: string;
   comissaoPercentual?: number;
   parteDoSinal?: number;
+  /** coordenação de vendas: percentual e em quantas parcelas do sinal (1 a 3) */
+  coordenacao?: number;
+  coordenacaoParcelas?: number;
   /** Dias de vencimento permitidos (ex.: 5, 10, 15, 20). O ato que vence na data da proposta fica de fora. */
   diasVencimento?: number[];
   /** Observações da proposta: obrigatórias quando há permuta. */
@@ -266,11 +292,11 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
   const t = { parcelas: pt, total: total(pt), vpl: vpl(cfg, pt), m2: total(pt) / u.area };
   const p = { parcelas: pp, total: total(pp), vpl: vpl(cfg, pp), m2: total(pp) / u.area };
   const marcos = captacao(cfg, pt, pp);
-  const com = comissao(pp, p.total, op.comissaoPercentual ?? cfg.comissao.percentual, op.parteDoSinal ?? cfg.comissao.parteDoSinal);
+  const com = comissao(pp, p.total, op.comissaoPercentual ?? cfg.comissao.percentual, op.parteDoSinal ?? cfg.comissao.parteDoSinal,
+    op.coordenacao ?? cfg.comissao.coordenacao ?? 0, op.coordenacaoParcelas ?? cfg.comissao.coordenacaoParcelas ?? 2);
   const diferencaVPL = p.vpl - t.vpl;
 
   const avisos: Aviso[] = [];
-  const limitePreChaves = somarMeses(cfg.mesEntrega, 2);
   for (const s of series) {
     if (!s.vencimento) { avisos.push({ nivel: 'erro', texto: 'Série sem data de vencimento.', serieId: s.id }); continue; }
     if (!(s.qtd >= 1) || !Number.isInteger(s.qtd)) avisos.push({ nivel: 'erro', texto: 'Número de parcelas inválido.', serieId: s.id });
@@ -280,8 +306,13 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
     if (op.diasVencimento?.length && s.vencimento !== op.dataMinima && !op.diasVencimento.includes(diaVenc))
       avisos.push({ nivel: 'alerta', texto: `Vencimento no dia ${String(diaVenc).padStart(2, '0')}: use dia ${op.diasVencimento.map((d) => String(d).padStart(2, '0')).join(', ').replace(/, (\d+)$/, ' ou $1')}.`, serieId: s.id });
     const fim = dataDaParcela(s, Math.max(0, Math.floor(s.qtd) - 1));
-    if (s.periodicidade !== 'Financiamento' && indiceMes(fim) > indiceMes(limitePreChaves))
-      avisos.push({ nivel: 'alerta', texto: 'Parcela no período do financiamento (depois da entrega).', serieId: s.id });
+    // parcelas antes das chaves têm de caber até o mês da entrega
+    if (s.periodicidade !== 'Financiamento' && s.periodicidade !== 'Permuta' && indiceMes(fim) > indiceMes(cfg.mesEntrega)) {
+      const cabem = Math.max(0, Math.floor((indiceMes(cfg.mesEntrega) - indiceMes(s.vencimento.slice(0, 7))) / PASSO[s.periodicidade]) + 1);
+      avisos.push({ nivel: 'erro', serieId: s.id, texto: s.qtd > 1 && cabem > 0
+        ? `Cabem ${cabem} parcela${cabem > 1 ? 's' : ''} ${rotuloPeriodicidade(s.periodicidade).toLowerCase()} até a entrega (${fmtMes(cfg.mesEntrega)}); a série tem ${s.qtd}.`
+        : `Parcela depois da entrega (${fmtMes(cfg.mesEntrega)}): só o financiamento vence depois das chaves.` });
+    }
     if (s.periodicidade === 'Financiamento' && indiceMes(s.vencimento) < indiceMes(cfg.mesEntrega))
       avisos.push({ nivel: 'alerta', texto: 'Financiamento antes da entrega.', serieId: s.id });
   }
@@ -289,7 +320,9 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
   if (permuta && op.observacoes !== undefined && !(op.observacoes ?? '').trim())
     avisos.push({ nivel: 'erro', texto: 'Permuta: descreva nas observações o que entra na permuta (imóvel, carro, serviços...).', serieId: permuta.id });
   // PV abaixo da tabela não bloqueia: a proposta vai para a alçada de aprovação
-  if (diferencaVPL < -0.005) avisos.push({ nivel: 'alerta', texto: `PV negativo: faltam ${fmtReal(-diferencaVPL)} em valor presente. Precisa de aprovação.` });
+  if (p.total > t.total + 0.005)
+    avisos.push({ nivel: 'erro', texto: `Preço ${fmtReal(p.total - t.total)} acima da tabela. O preço da unidade não pode passar do preço de tabela: use "⟲ ajustar" numa série para voltar.` });
+  if (diferencaVPL < -TOLERANCIA_PV) avisos.push({ nivel: 'alerta', texto: `PV negativo: faltam ${fmtReal(-diferencaVPL)} em valor presente. Precisa de aprovação.` });
   for (const m of marcos)
     if (m.variacao !== null && m.variacao < cfg.limiteVariacaoCaptacao)
       avisos.push({ nivel: 'alerta', texto: `Captação em ${m.rotulo.toLowerCase()} ${fmtPct(m.variacao)} abaixo da tabela.` });
@@ -310,9 +343,18 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
 // Redistribuir ("atingir meta"): calcula o valor da parcela de uma série
 // para que o VPL da proposta fique igual ao da tabela (PV zero).
 // ---------------------------------------------------------------------
-export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[], serieId: string): Serie[] | { erro: string } {
+export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[], serieId: string, meta: 'pv' | 'nominal' = 'pv'): Serie[] | { erro: string } | { series: Serie[]; aviso: string } {
   const alvo = series.find((s) => s.id === serieId);
   if (!alvo) return { erro: 'Série não encontrada.' };
+  if (meta === 'nominal') {
+    // valor nominal da proposta igual ao valor total da tabela (sem desconto nominal; o PV pode ficar abaixo)
+    const totalTabela = total(parcelas(cfg, seriesDaTabela(cfg, u)));
+    const outras = series.filter((s) => s.id !== serieId).reduce((t, s) => t + s.valor * s.qtd, 0);
+    if (!(alvo.qtd >= 1)) return { erro: 'A série precisa ter número de parcelas.' };
+    const valor = Math.floor(((totalTabela - outras) / alvo.qtd) * 100) / 100; // para baixo: nunca acima da tabela
+    if (valor <= 0) return { erro: 'As outras séries já somam o valor da tabela; não sobra valor para esta série.' };
+    return series.map((s) => (s.id === serieId ? { ...s, valor } : s));
+  }
   const vplTabela = vpl(cfg, parcelas(cfg, seriesDaTabela(cfg, u)));
   const outras = vpl(cfg, parcelas(cfg, series.filter((s) => s.id !== serieId)));
   // VPL da série-alvo com parcela de R$ 1,00
@@ -320,7 +362,32 @@ export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Seri
   if (!(unitario > 0)) return { erro: 'A série precisa ter vencimento e número de parcelas.' };
   const valor = Math.ceil(((vplTabela - outras) / unitario) * 100) / 100; // arredonda para cima: PV nunca fica negativo
   if (valor <= 0) return { erro: 'As outras séries já cobrem o PV da tabela; não sobra valor para esta série.' };
+  // Trava: o preço (valor nominal) da proposta nunca passa do preço de tabela. Se zerar o PV exigir isso,
+  // a série fica no valor que leva o total ao preço de tabela e o PV continua negativo.
+  const totalTabela = total(parcelas(cfg, seriesDaTabela(cfg, u)));
+  const outrasNominal = series.filter((s) => s.id !== serieId).reduce((t, s) => t + s.valor * s.qtd, 0);
+  if (outrasNominal + valor * alvo.qtd > totalTabela + 0.005) {
+    const teto = Math.floor(((totalTabela - outrasNominal) / alvo.qtd) * 100) / 100;
+    if (teto <= 0) return { erro: 'As outras séries já somam o preço de tabela. Com esta condição não é possível chegar ao PV 0 sem passar do preço de tabela.' };
+    return {
+      series: series.map((s) => (s.id === serieId ? { ...s, valor: teto } : s)),
+      aviso: 'Ajustado até o preço de tabela. Com esta condição de pagamento não é possível chegar ao PV 0 sem o preço passar do preço de tabela: antecipe parcelas (mais sinal ou parcelas mais cedo) para melhorar o PV.',
+    };
+  }
   return series.map((s) => (s.id === serieId ? { ...s, valor } : s));
+}
+
+/** Preço nunca acima da tabela: se o arredondamento das parcelas (para cima) passar do preço de tabela,
+ *  tira o excedente da última série (financiamento, se houver). A diferença no PV fica em centavos. */
+export function limitarAoPreco(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[]): Serie[] {
+  const tabela = total(parcelas(cfg, seriesDaTabela(cfg, u)));
+  const excesso = series.reduce((t, s) => t + s.valor * s.qtd, 0) - tabela;
+  if (excesso <= 0.005) return series;
+  const alvo = series.find((s) => s.periodicidade === 'Financiamento' && s.qtd >= 1) ?? [...series].reverse().find((s) => s.qtd >= 1);
+  if (!alvo) return series;
+  const corte = Math.ceil((excesso / alvo.qtd) * 100) / 100;
+  if (corte >= alvo.valor) return series;
+  return series.map((s) => (s.id === alvo.id ? { ...s, valor: centavos(s.valor - corte) } : s));
 }
 
 /** Soma ao ato (primeira série de sinal) o que falta para o sinal cobrir a comissão inteira. */
@@ -374,7 +441,7 @@ export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Mod
   }));
 
   const limpar = (l: (Serie & { _ref?: SerieTabela })[]): Serie[] => l.map(({ _ref, ...s }) => s);
-  if (modelo === 'tabela') return limpar(daTabela);
+  if (modelo === 'tabela') return limitarAoPreco(cfg, u, limpar(daTabela));
 
   const sinais = daTabela.filter((s) => s._ref.periodicidade === 'Sinal');
   const totalSinal = sinais.reduce((s, x) => s + x.valor * x.qtd, 0);
@@ -408,7 +475,7 @@ export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Mod
       vencimento: fin?.vencimento ?? dataNoMes(somarMeses(cfg.mesEntrega, 1), op.dia), valor: centavosAcima(restoFin),
     });
   const pvZero = redistribuir(cfg, u, lista, principal.id);
-  return 'erro' in pvZero ? lista : pvZero;
+  return limitarAoPreco(cfg, u, 'erro' in pvZero ? lista : 'aviso' in pvZero ? pvZero.series : pvZero);
 }
 
 // ---------------------------------------------------------------------
@@ -422,3 +489,79 @@ export const fmtMes = (mes: string) => {
   const nomes = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   return `${nomes[mesNum(mes) - 1]}/${mes.slice(0, 4)}`;
 };
+
+// ---------------------------------------------------------------------
+// Proposta conjunta (várias unidades numa simulação só)
+// ---------------------------------------------------------------------
+/**
+ * Junta as unidades numa "unidade conjunta" para o editor: preço = soma dos preços,
+ * área = soma das áreas e tabela = soma dos fluxos de tabela de cada uma.
+ */
+export function unidadeConjunta(cfg: ConfigEmpreendimento, us: Unidade[]): { cfg: ConfigEmpreendimento; unidade: Unidade } {
+  const precos = us.map((u) => precoUnidade(cfg, u));
+  const soma = precos.reduce((s, p) => s + p, 0);
+  const area = us.reduce((s, u) => s + u.area, 0);
+  const mesmaTabela = us.every((u) => u.tabela === us[0].tabela);
+  const tabela = mesmaTabela ? us[0].tabela : '__conjunta';
+  // tabelas diferentes: soma as séries iguais (mesma periodicidade, quantidade e início), ponderadas pelo preço;
+  // série que só existe numa das tabelas entra sozinha
+  const somadas = new Map<string, SerieTabela>();
+  us.forEach((u, i) => cfg.tabelas[u.tabela].forEach((s) => {
+    const k = `${s.periodicidade}|${s.qtd}|${s.inicio.base}|${s.inicio.meses}`;
+    const parte = (s.percentual * precos[i]) / soma;
+    const ja = somadas.get(k);
+    if (ja) ja.percentual += parte; else somadas.set(k, { ...s, percentual: parte });
+  }));
+  const tabelas = mesmaTabela ? cfg.tabelas : { ...cfg.tabelas, __conjunta: [...somadas.values()] };
+  const unidade: Unidade = { numero: us.map((u) => u.numero).join(' + '), area, tipo: '__conjunta', peso: 1, tabela, preco: soma };
+  return {
+    cfg: { ...cfg, tabelas, precoM2PorTipo: { ...cfg.precoM2PorTipo, __conjunta: soma / area }, unidades: [...cfg.unidades, unidade] },
+    unidade,
+  };
+}
+
+/** Peso de cada unidade no conjunto: o preço de tabela dela ÷ a soma dos preços. */
+export function pesosPorPreco(cfg: ConfigEmpreendimento, us: Unidade[]) {
+  const precos = us.map((u) => precoUnidade(cfg, u));
+  const soma = precos.reduce((s, p) => s + p, 0);
+  return precos.map((p) => p / soma);
+}
+
+/**
+ * Divide as séries da simulação conjunta entre as unidades, pelo peso de cada uma.
+ * Mesmas datas, quantidades e periodicidades; cada parcela arredondada em centavos,
+ * com a sobra do arredondamento na última unidade (a soma bate com a simulação).
+ */
+export function distribuir(series: Serie[], pesos: number[]): Serie[][] {
+  const c2 = (v: number) => Math.round(v * 100) / 100;
+  return pesos.map((w, i) => series.map((s) => {
+    const base = c2(s.valor);
+    const valor = i < pesos.length - 1 ? c2(base * w) : c2(base - pesos.slice(0, -1).reduce((t, x) => t + c2(base * x), 0));
+    return { ...s, id: novoId(), valor };
+  }));
+}
+
+/** Soma, parcela a parcela, as séries das propostas de um grupo (mesma estrutura em todas). */
+export function somarSeries(lista: Serie[][]): Serie[] {
+  const [primeira, ...resto] = lista;
+  if (!primeira) return [];
+  const iguais = resto.every((l) => l.length === primeira.length && l.every((s, i) => s.periodicidade === primeira[i].periodicidade && s.vencimento === primeira[i].vencimento && s.qtd === primeira[i].qtd));
+  if (!iguais) return primeira.map((s) => ({ ...s, id: novoId() }));
+  return primeira.map((s, i) => ({ ...s, id: novoId(), valor: Math.round(lista.reduce((t, l) => t + l[i].valor, 0) * 100) / 100 }));
+}
+
+export const rotuloPeriodicidade = (p: Periodicidade) => PERIODICIDADES.find((x) => x.valor === p)?.rotulo ?? p;
+
+/** Mesmas séries (estrutura e valores, ao centavo). */
+export function mesmasSeries(a0: Serie[], b0: Serie[]) {
+  const a = ordenarSeries(a0), b = ordenarSeries(b0);
+  return a.length === b.length && a.every((s, i) => s.qtd === b[i].qtd && s.periodicidade === b[i].periodicidade && s.vencimento === b[i].vencimento && Math.abs(s.valor - b[i].valor) < 0.005);
+}
+
+/** Ordem cronológica das séries (pelo 1º vencimento), com o financiamento sempre por último. */
+export function ordenarSeries(series: Serie[]): Serie[] {
+  return series.map((s, i) => ({ s, i })).sort((a, b) => {
+    const fa = a.s.periodicidade === 'Financiamento' ? 1 : 0, fb = b.s.periodicidade === 'Financiamento' ? 1 : 0;
+    return fa - fb || (a.s.vencimento || '9999').localeCompare(b.s.vencimento || '9999') || a.i - b.i;
+  }).map((x) => x.s);
+}

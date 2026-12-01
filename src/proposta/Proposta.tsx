@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  aplicarModelo, calcular, dataDaParcela, fmtData, fmtMes, fmtNum, fmtPct, fmtReal, mesesEntre, novoId,
-  PERIODICIDADES, aumentarSinal, redistribuir, somarMeses, type ConfigEmpreendimento, type Modelo, type Periodicidade, type Resultado,
+  aplicarModelo, calcular, dataDaParcela, fmtData, fmtMes, fmtNum, fmtPct, fmtReal, mesesEntre, novoId, ordenarSeries,
+  PERIODICIDADES, TOLERANCIA_PV, aumentarSinal, redistribuir, somarMeses, type ConfigEmpreendimento, type Modelo, type Periodicidade, type Resultado,
   type Serie, type Unidade,
 } from './motor';
 import './proposta.css';
@@ -34,14 +34,15 @@ function CelulaNumero({ valor, casas = 2, aoMudar, rotulo }: { valor: number; ca
   );
 }
 
-export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal: number; resultado: Resultado }
+export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal: number; coordenacaoPct: number; coordenacaoParcelas: number; resultado: Resultado }
 
 export function EditorProposta({
-  cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial,
+  cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial, coordPctInicial, coordParcelasInicial, nomeCoordenacao,
   somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes,
 }: {
   cfg: ConfigEmpreendimento; unidade: Unidade; hoje: string; dataMinima: string; dias: number[];
   seriesIniciais?: Serie[]; comissaoInicial?: number | null; parteInicial?: number | null;
+  coordPctInicial?: number | null; coordParcelasInicial?: number | null; nomeCoordenacao?: string | null;
   somenteLeitura?: boolean; podeEditarComissao?: boolean; aoMudar?: (e: EstadoEditor) => void;
   /** Texto das observações da proposta (a permuta exige descrição). */
   observacoes?: string;
@@ -50,17 +51,25 @@ export function EditorProposta({
   const preChavesTabela = CFG.tabelas[unidade.tabela].filter((s) => s.periodicidade !== 'Financiamento').reduce((s, x) => s + x.percentual, 0);
   const [dia, setDia] = useState(dias.includes(10) ? 10 : dias[0] ?? 10);
   const [preChaves, setPreChaves] = useState<number | null>(null); // null = o da tabela
-  const [series, setSeries] = useState<Serie[]>(() => seriesIniciais ?? aplicarModelo(CFG, unidade, 'tabela', { dia, hoje }));
+  const [series, setSeries] = useState<Serie[]>(() => ordenarSeries(seriesIniciais ?? aplicarModelo(CFG, unidade, 'tabela', { dia, hoje })));
   const [comissaoPct, setComissaoPct] = useState(comissaoInicial ?? CFG.comissao.percentual);
   const [parteSinal, setParteSinal] = useState(parteInicial ?? CFG.comissao.parteDoSinal);
+  // coordenação de vendas: percentual fixo do parâmetro (o da proposta salva, se houver); parcelas de 1 a 3 (exceção por proposta)
+  const nomeCoord = nomeCoordenacao?.trim() || 'Coordenação';
+  const coordPct = coordPctInicial != null ? Number(coordPctInicial) : (CFG.comissao.coordenacao ?? 0);
+  const [coordParcelas, setCoordParcelas] = useState(Number(coordParcelasInicial ?? CFG.comissao.coordenacaoParcelas ?? 2));
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [verFluxo, setVerFluxo] = useState(false);
+  // "⟲ ajustar": iguala o PV (valor presente) ou o valor nominal ao da tabela
+  const [meta, setMeta] = useState<'pv' | 'nominal'>('pv');
 
   const r = useMemo(
-    () => calcular(CFG, unidade, series, { dataMinima, comissaoPercentual: comissaoPct, parteDoSinal: parteSinal, diasVencimento: dias, observacoes }),
-    [CFG, unidade, series, dataMinima, comissaoPct, parteSinal, dias, observacoes],
+    () => calcular(CFG, unidade, series, {
+      dataMinima, comissaoPercentual: comissaoPct, parteDoSinal: parteSinal, coordenacao: coordPct, coordenacaoParcelas: coordParcelas, diasVencimento: dias, observacoes,
+    }),
+    [CFG, unidade, series, dataMinima, comissaoPct, parteSinal, coordPct, coordParcelas, dias, observacoes],
   );
-  useEffect(() => { aoMudar?.({ series, comissaoPct, parteSinal, resultado: r }); }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { aoMudar?.({ series, comissaoPct, parteSinal, coordenacaoPct: coordPct, coordenacaoParcelas: coordParcelas, resultado: r }); }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const modelo = (m: Modelo) => {
     setSeries(aplicarModelo(CFG, unidade, m, { dia, hoje, preChaves: preChaves ?? preChavesTabela }));
@@ -68,20 +77,29 @@ export function EditorProposta({
   };
   const mudar = (id: string, campo: Partial<Serie>) => setSeries((l) => l.map((s) => (s.id === id ? { ...s, ...campo } : s)));
   const remover = (id: string) => setSeries((l) => l.filter((s) => s.id !== id));
+  /** Reordena por data (financiamento sempre por último): ao sair do campo de data, ao trocar a periodicidade e ao incluir. */
+  const ordenar = () => setSeries((l) => { const o = ordenarSeries(l); return o.every((x, i) => x === l[i]) ? l : o; });
   const adicionar = () => {
-    const ultima = series[series.length - 1];
+    // a nova série entra depois da última parcela antes das chaves (não depois do financiamento)
+    const antes = series.filter((x) => x.periodicidade !== 'Financiamento');
+    const ultima = antes[antes.length - 1];
     const venc = ultima ? dataDaParcela(ultima, ultima.qtd) : hoje;
-    setSeries((l) => [...l, { id: novoId(), qtd: 1, periodicidade: 'Mensais', vencimento: venc < dataMinima ? dataMinima : venc, valor: 0 }]);
+    setSeries((l) => ordenarSeries([...l, { id: novoId(), qtd: 1, periodicidade: 'Mensais', vencimento: venc < dataMinima ? dataMinima : venc, valor: 0 }]));
   };
   const pvZero = (id: string) => {
-    const res = redistribuir(CFG, unidade, series, id);
+    const res = redistribuir(CFG, unidade, series, id, meta);
     if ('erro' in res) setMensagem(res.erro);
+    else if ('aviso' in res) { setSeries(res.series); setMensagem(res.aviso); }
     else { setSeries(res); setMensagem(null); }
   };
 
   const avisosDa = (id: string) => r.avisos.filter((a) => a.serieId === id);
+  const difNominal = r.proposta.total - r.tabela.total;
+  const sinalR = (v: number) => `${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${fmtReal(Math.abs(v))}`;
+  const chaves = r.marcos.find((m) => m.rotulo === 'Até a entrega');
+  const capDif = chaves ? chaves.proposta * r.proposta.total - chaves.tabela * r.tabela.total : 0;
   const avisosGerais = r.avisos.filter((a) => !a.serieId);
-  const positivo = r.diferencaVPL >= -0.005;
+  const positivo = r.diferencaVPL >= -TOLERANCIA_PV;
   const outrosErros = r.avisos.some((a) => a.nivel === 'erro');
   const estado = !positivo ? 'ruim' : outrosErros ? 'pendente' : 'bom';
   const ro = somenteLeitura;
@@ -108,6 +126,13 @@ export function EditorProposta({
             </div>
           </div>
           <div className="grupo">
+            <span title="O que o botão ⟲ ajustar de cada série iguala ao da tabela">Ajustar para</span>
+            <div className="segmentos">
+              <button className={meta === 'pv' ? 'ativo' : ''} onClick={() => setMeta('pv')} title="Sem desconto em valor presente">Zerar PV</button>
+              <button className={meta === 'nominal' ? 'ativo' : ''} onClick={() => setMeta('nominal')} title="Mesmo valor total da tabela; o PV pode ficar abaixo">Zerar nominal</button>
+            </div>
+          </div>
+          <div className="grupo">
             <span title="Quanto do preço é pago direto até as chaves (sinal incluso). O resto vai para o financiamento. Vale para Mensais, Semestrais e Anuais.">Até as chaves</span>
             <div className="pct">
               <CelulaNumero rotulo="Percentual até as chaves" valor={(preChaves ?? preChavesTabela) * 100} casas={1}
@@ -125,7 +150,7 @@ export function EditorProposta({
             <thead>
               <tr>
                 <th>Nº parc.</th><th>Periodicidade</th><th>1º vencimento</th><th className="dir">Valor da parcela</th>
-                <th className="dir">Total da série</th><th>Último venc.</th><th className="dir">% do total</th>{!ro && <><th>PV zero</th><th /></>}
+                <th className="dir">Total da série</th><th>Último venc.</th><th className="dir">% do total</th>{!ro && <><th title={meta === 'pv' ? 'Ajusta a parcela para o PV ficar igual ao da tabela' : 'Ajusta a parcela para o valor total ficar igual ao da tabela'}>{meta === 'pv' ? 'Zerar PV' : 'Zerar nominal'}</th><th /></>}
               </tr>
             </thead>
             <tbody>
@@ -145,11 +170,11 @@ export function EditorProposta({
                       <>
                         <td className="estreita"><CelulaNumero rotulo="Número de parcelas" valor={s.qtd} casas={0} aoMudar={(n) => mudar(s.id, { qtd: Math.max(1, Math.round(n)) })} /></td>
                         <td>
-                          <select className="celula" value={s.periodicidade} onChange={(e) => mudar(s.id, { periodicidade: e.target.value as Periodicidade })}>
+                          <select className="celula" value={s.periodicidade} onChange={(e) => { mudar(s.id, { periodicidade: e.target.value as Periodicidade }); ordenar(); }}>
                             {PERIODICIDADES.map((p) => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
                           </select>
                         </td>
-                        <td><input className="celula" type="date" min={dataMinima} value={s.vencimento} onChange={(e) => mudar(s.id, { vencimento: e.target.value })} /></td>
+                        <td><input className="celula" type="date" min={dataMinima} value={s.vencimento} onChange={(e) => mudar(s.id, { vencimento: e.target.value })} onBlur={ordenar} /></td>
                         <td><CelulaNumero rotulo="Valor da parcela" valor={s.valor} aoMudar={(n) => mudar(s.id, { valor: Math.max(0, n) })} /></td>
                       </>
                     )}
@@ -157,7 +182,7 @@ export function EditorProposta({
                     <td className="mono">{s.vencimento ? fmtData(dataDaParcela(s, s.qtd - 1)) : '—'}</td>
                     <td className="dir mono">{r.proposta.total > 0 ? fmtPct(totalSerie / r.proposta.total) : '—'}</td>
                     {!ro && <>
-                      <td><button className="mini" onClick={() => pvZero(s.id)} title="Recalcula a parcela desta série para o PV ficar igual ao da tabela">⟲ ajustar</button></td>
+                      <td><button className="mini" onClick={() => pvZero(s.id)} title={meta === 'pv' ? 'Recalcula a parcela desta série para o PV ficar igual ao da tabela' : 'Recalcula a parcela desta série para o valor total ficar igual ao da tabela'}>⟲ ajustar</button></td>
                       <td><button className="mini x" onClick={() => remover(s.id)} aria-label="Remover série">✕</button></td>
                     </>}
                   </tr>
@@ -188,13 +213,24 @@ export function EditorProposta({
             <em>{fmtPct(r.variacaoVPL, 2)} sobre o VPL da tabela</em>
           </div>
           <table className="comp">
-            <thead><tr><th /><th className="dir">Tabela</th><th className="dir">Proposta</th><th className="dir">Variação</th></tr></thead>
+            <thead><tr><th /><th className="dir">Tabela</th><th className="dir">Proposta</th><th className="dir">Variação</th><th className="dir">Diferença (R$)</th></tr></thead>
             <tbody>
-              <tr><td>Valor total</td><td className="dir mono">{fmtReal(r.tabela.total)}</td><td className="dir mono">{fmtReal(r.proposta.total)}</td><td className="dir mono">{fmtPct(r.proposta.total / r.tabela.total - 1, 2)}</td></tr>
-              <tr><td>VPL ({fmtPct(CFG.taxaVP, 2)} a.m.)</td><td className="dir mono">{fmtReal(r.tabela.vpl)}</td><td className="dir mono">{fmtReal(r.proposta.vpl)}</td><td className="dir mono">{fmtPct(r.variacaoVPL, 2)}</td></tr>
-              <tr><td>Preço do m²</td><td className="dir mono">{fmtReal(r.tabela.m2)}</td><td className="dir mono">{fmtReal(r.proposta.m2)}</td><td className="dir mono">{fmtPct(r.proposta.m2 / r.tabela.m2 - 1, 2)}</td></tr>
+              <tr><td>Valor total</td><td className="dir mono">{fmtReal(r.tabela.total)}</td><td className="dir mono">{fmtReal(r.proposta.total)}</td><td className="dir mono">{fmtPct(r.proposta.total / r.tabela.total - 1, 2)}</td><td className={`dir mono ${difNominal < -0.005 ? 'texto-ruim' : ''}`}>{sinalR(difNominal)}</td></tr>
+              <tr><td>VPL ({fmtPct(CFG.taxaVP, 2)} a.m.)</td><td className="dir mono">{fmtReal(r.tabela.vpl)}</td><td className="dir mono">{fmtReal(r.proposta.vpl)}</td><td className="dir mono">{fmtPct(r.variacaoVPL, 2)}</td><td className={`dir mono ${r.diferencaVPL < -0.005 ? 'texto-ruim' : ''}`}>{sinalR(r.diferencaVPL)}</td></tr>
+              <tr><td>Preço do m²</td><td className="dir mono">{fmtReal(r.tabela.m2)}</td><td className="dir mono">{fmtReal(r.proposta.m2)}</td><td className="dir mono">{fmtPct(r.proposta.m2 / r.tabela.m2 - 1, 2)}</td><td className="dir mono">{sinalR(r.proposta.m2 - r.tabela.m2)}</td></tr>
+              {chaves && (
+                <tr><td>Captação até as chaves</td>
+                  <td className="dir mono">{fmtPct(chaves.tabela)}<br /><small>{fmtReal(chaves.tabela * r.tabela.total)}</small></td>
+                  <td className="dir mono">{fmtPct(chaves.proposta)}<br /><small>{fmtReal(chaves.proposta * r.proposta.total)}</small></td>
+                  <td className="dir mono">{chaves.variacao === null ? '—' : fmtPct(chaves.variacao, 2)}</td>
+                  <td className={`dir mono ${capDif < -0.005 ? 'texto-ruim' : ''}`}>{sinalR(capDif)}</td></tr>
+              )}
             </tbody>
           </table>
+          <p className="dica">
+            {difNominal < -0.005 ? <>Desconto nominal de <strong>{fmtReal(-difNominal)}</strong> sobre o valor de tabela. </> : difNominal > 0.005 ? <>Valor nominal <strong>{fmtReal(difNominal)}</strong> acima da tabela. </> : <>Valor nominal igual ao da tabela. </>}
+            {r.diferencaVPL < -0.005 ? <>Desconto em valor presente de <strong>{fmtReal(-r.diferencaVPL)}</strong>.</> : <>Sem desconto em valor presente.</>}
+          </p>
           {avisosGerais.length > 0 && (
             <ul className="prop-avisos">
               {avisosGerais.map((a, i) => <li key={i} className={a.nivel}>{a.texto}</li>)}
@@ -238,27 +274,34 @@ export function EditorProposta({
           <div className="params">
             {podeEditarComissao && !ro ? (
               <>
-                <label>Comissão <span className="pct"><CelulaNumero rotulo="Percentual de comissão" valor={comissaoPct * 100} aoMudar={(n) => setComissaoPct(Math.max(0, n) / 100)} /><em>%</em></span></label>
-                <label>Do sinal para a imobiliária <span className="pct"><CelulaNumero rotulo="Parte do sinal para comissão" valor={parteSinal * 100} casas={0} aoMudar={(n) => setParteSinal(Math.min(100, Math.max(0, n)) / 100)} /><em>%</em></span></label>
+                <label>Imobiliária <span className="pct"><CelulaNumero rotulo="Comissão da imobiliária" valor={comissaoPct * 100} aoMudar={(n) => setComissaoPct(Math.max(0, n) / 100)} /><em>%</em></span></label>
+                {coordPct > 0 && (
+                  <label>{nomeCoord} {fmtPct(coordPct, 2)} em
+                    <select value={coordParcelas} onChange={(e) => setCoordParcelas(Number(e.target.value))} aria-label="Parcelas da coordenação">
+                      <option value={1}>1 parcela</option><option value={2}>2 parcelas</option><option value={3}>3 parcelas</option>
+                    </select>
+                  </label>
+                )}
+                <label>Do sinal para a comissão <span className="pct"><CelulaNumero rotulo="Parte do sinal para comissão" valor={parteSinal * 100} casas={0} aoMudar={(n) => setParteSinal(Math.min(100, Math.max(0, n)) / 100)} /><em>%</em></span></label>
               </>
             ) : (
-              <span>{fmtPct(comissaoPct, 2)} · {fmtPct(parteSinal, 0)} do sinal para a imobiliária</span>
+              <span>Imobiliária {fmtPct(comissaoPct, 2)}{coordPct > 0 ? ` · ${nomeCoord} ${fmtPct(coordPct, 2)} em ${coordParcelas} parcela${coordParcelas > 1 ? 's' : ''}` : ''} · {fmtPct(parteSinal, 0)} do sinal para a comissão</span>
             )}
           </div>
         </div>
         {r.comissao.naoCoberta > 0.005 && (
           <div className="comissao-falta">
-            <strong>Sinal insuficiente para destacar {fmtPct(comissaoPct, 2)} de comissão.</strong>
+            <strong>Sinal insuficiente para destacar {fmtPct(comissaoPct + coordPct, 2)} de comissão.</strong>
             <span>
-              Com sinal de {fmtPct(r.comissao.sinalPct, 2)} ({fmtReal(r.comissao.sinal)}) e {fmtPct(parteSinal, 0)} para a imobiliária,
+              Com sinal de {fmtPct(r.comissao.sinalPct, 2)} ({fmtReal(r.comissao.sinal)}) e {fmtPct(parteSinal, 0)} para a comissão,
               {' '}o máximo destacável é <strong>{fmtPct(r.comissao.maximoPct, 2)}</strong> ({fmtReal(r.comissao.destacada)}).
-              {' '}Para destacar {fmtPct(comissaoPct, 2)}, o sinal precisa ser de pelo menos <strong>{fmtPct(r.comissao.sinalNecessarioPct, 2)}</strong> ({fmtReal(r.comissao.sinalNecessario)}):
+              {' '}Para destacar {fmtPct(comissaoPct + coordPct, 2)}, o sinal precisa ser de pelo menos <strong>{fmtPct(r.comissao.sinalNecessarioPct, 2)}</strong> ({fmtReal(r.comissao.sinalNecessario)}):
               {' '}aumente o sinal em <strong>{fmtReal(r.comissao.faltaSinal)}</strong> e reduza outra série.
             </span>
             {!ro && (
               <button className="mini" onClick={() => {
                 // aumenta o ato o bastante para cobrir a comissão mesmo com o valor total subindo junto
-                const T = r.proposta.total, S = r.comissao.sinal, c = comissaoPct, p = parteSinal;
+                const T = r.proposta.total, S = r.comissao.sinal, c = comissaoPct + coordPct, p = parteSinal;
                 const extra = p > c ? Math.max(0, (c * T - p * S) / (p - c)) : r.comissao.faltaSinal;
                 setSeries((l) => aumentarSinal(l, extra));
                 setMensagem('Sinal aumentado. Use "⟲ ajustar" em outra série (mensais, semestrais...) para voltar o PV e o valor total.');
@@ -268,15 +311,16 @@ export function EditorProposta({
         )}
         <p className="dica">
           Sinal de <strong>{fmtPct(r.comissao.sinalPct, 2)}</strong> ({fmtReal(r.comissao.sinal)}) · máximo destacável {fmtPct(r.comissao.maximoPct, 2)}.
-          {' '}Comissão de <strong>{fmtReal(r.comissao.devida)}</strong> sobre o valor total, paga com {fmtPct(parteSinal, 0)} de cada parcela de sinal até completar.
+          {' '}Comissão de <strong>{fmtReal(r.comissao.devida)}</strong> sobre o valor total
+          {coordPct > 0 && <> (imobiliária {fmtReal(r.comissao.devidaImob)} + {nomeCoord} {fmtReal(r.comissao.devidaCoord)})</>}, paga com {fmtPct(parteSinal, 0)} de cada parcela de sinal até completar.
           {' '}Para o incorporador no sinal: <strong>{fmtReal(r.comissao.linhas.reduce((s, l) => s + l.incorporador, 0))}</strong>.
         </p>
         <div className="tabela-rolagem">
-          <table className="comp">
-            <thead><tr><th>Vencimento</th><th className="dir">Parcela de sinal</th><th className="dir">Comissão</th><th className="dir">Incorporador</th></tr></thead>
+          <table className="comp comp-centro">
+            <thead><tr><th>Vencimento</th><th className="dir">Parcela de sinal</th>{coordPct > 0 && <th className="dir">{nomeCoord}</th>}<th className="dir">Imobiliária</th><th className="dir">Incorporador</th></tr></thead>
             <tbody>
               {r.comissao.linhas.map((l, i) => (
-                <tr key={i}><td className="mono">{fmtData(l.data)}</td><td className="dir mono">{fmtNum(l.parcela)}</td><td className="dir mono destaque">{fmtNum(l.comissao)}</td><td className="dir mono">{fmtNum(l.incorporador)}</td></tr>
+                <tr key={i}><td className="mono">{fmtData(l.data)}</td><td className="dir mono">{fmtNum(l.parcela)}</td>{coordPct > 0 && <td className="dir mono destaque">{fmtNum(l.coordenacao)}</td>}<td className="dir mono destaque">{fmtNum(l.imobiliaria)}</td><td className="dir mono">{fmtNum(l.incorporador)}</td></tr>
               ))}
             </tbody>
           </table>

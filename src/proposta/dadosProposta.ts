@@ -9,6 +9,7 @@ export interface Comercial {
   cidade_carta: string | null; forma_sinal: string; forma_parcelas: string; validade_dias: number;
   texto_abertura: string; texto_condicoes: string;
   vaga?: string; escaninho?: string; coordenacao_comercial?: string | null;
+  coordenacao_pct?: number; coordenacao_parcelas?: number; coordenacao_documento?: string | null;
   alcada_automatica?: boolean; alcada_auto_pv?: number; alcada_vendas_pv?: number;
 }
 
@@ -112,7 +113,10 @@ export async function carregarContexto(op: { tabelaId?: string | null; data?: st
     tabelas,
     nomesTabelas,
     unidades,
-    comissao: { percentual: Number(comercial.comissao_pct), parteDoSinal: Number(comercial.parte_sinal) },
+    comissao: {
+      percentual: Number(comercial.comissao_pct), parteDoSinal: Number(comercial.parte_sinal),
+      coordenacao: Number(comercial.coordenacao_pct ?? 0), coordenacaoParcelas: Number(comercial.coordenacao_parcelas ?? 2),
+    },
     limiteVariacaoCaptacao: Number(comercial.limite_captacao),
   };
   return { cfg, comercial, unidades, nome, logoUrl: marca?.logo_url ?? null, corDestaque: marca?.cor_destaque ?? '#94874A', tabela, vigente, proxima, mesVenda };
@@ -132,9 +136,13 @@ export const rotuloProposta = (s: StatusProposta) => STATUS_PROPOSTA.find((x) =>
 export interface PropostaSalva {
   id: string; codigo: string; unidade_id: string; pasta_id: string | null; imobiliaria_id: string | null;
   criado_por_id: string | null; criado_por: string | null; criado_por_nome?: string | null; data_proposta: string; status: StatusProposta;
-  series: Omit<Serie, 'id'>[]; resumo: Resumo; tabela_id?: string | null; observacoes: string | null; comissao_pct: number | null; parte_sinal: number | null;
+  series: Omit<Serie, 'id'>[]; resumo: Resumo; tabela_id?: string | null; observacoes: string | null; nome?: string | null; comissao_pct: number | null; parte_sinal: number | null;
+  coordenacao_pct?: number | null; coordenacao_parcelas?: number | null;
   motivo_analise: string | null; analisada_por: string | null; analisada_em: string | null; enviada_em: string | null;
-  versao: number; criada_em: string; atualizada_em: string; alcada?: Alcada | null;
+  versao: number; criada_em: string; atualizada_em: string; alcada?: Alcada | null; grupo_id?: string | null;
+  /** versão enviada pelo corretor, guardada quando a equipe faz uma contraproposta */
+  proposta_original?: { series: Omit<Serie, 'id'>[]; resumo: Resumo; comissao_pct: number | null; parte_sinal: number | null; coordenacao_pct?: number | null; coordenacao_parcelas?: number | null } | null;
+  contraproposta?: { series: Omit<Serie, 'id'>[]; por: string | null; em: string; motivo: string | null } | null;
 }
 
 export type Alcada = 'automatica' | 'vendas' | 'admin';
@@ -149,7 +157,7 @@ export function alcadaPrevista(c: Comercial, pvPct: number, comissaoCoberta: boo
 
 export interface Resumo {
   total?: number; preco_tabela?: number; vpl_tabela?: number; vpl_proposta?: number; pv_pct?: number;
-  diferenca_vpl?: number; comissao?: number; avisos?: string[];
+  diferenca_vpl?: number; pv_pct_grupo?: number; comissao?: number; comissao_imobiliaria?: number; comissao_coordenacao?: number; avisos?: string[];
 }
 
 export function resumoDe(r: Resultado): Resumo {
@@ -157,7 +165,7 @@ export function resumoDe(r: Resultado): Resumo {
   return {
     total: c2(r.proposta.total), preco_tabela: c2(r.preco), vpl_tabela: c2(r.tabela.vpl), vpl_proposta: c2(r.proposta.vpl),
     pv_pct: Math.round((r.proposta.vpl / r.tabela.vpl) * 10000) / 100, diferenca_vpl: c2(r.diferencaVPL),
-    comissao: r.comissao.devida, avisos: r.avisos.map((a) => a.texto),
+    comissao: r.comissao.devida, comissao_imobiliaria: r.comissao.devidaImob, comissao_coordenacao: r.comissao.devidaCoord, avisos: r.avisos.map((a) => a.texto),
   };
 }
 
@@ -177,8 +185,8 @@ const ERROS: Record<string, string> = {
   MOTIVO_OBRIGATORIO: 'Informe o motivo.',
   PROPOSTA_NAO_ENVIADA: 'A proposta não está em análise.',
   UNIDADE_COM_PROPOSTA_APROVADA: 'Esta unidade já tem outra proposta aprovada.',
-  UNIDADE_INDISPONIVEL: 'A unidade está em outra etapa no espelho (contrato ou vendida).',
-  UNIDADE_COM_OUTRA_PASTA: 'A unidade está negociada com outra pasta no espelho.',
+  UNIDADE_INDISPONIVEL: 'A unidade não está livre no espelho para esta proposta (já tem proposta aprovada, contrato em andamento, venda, bloqueio ou permuta).',
+  UNIDADE_COM_OUTRA_PASTA: 'A unidade está reservada ou com proposta enviada de outra pasta no espelho.',
   SEM_PERMISSAO: 'Sem permissão para esta ação.',
   ALCADA_ADMIN: 'PV abaixo do limite da Sec. Vendas: só o administrador aprova esta proposta.',
   UNIDADE_SEM_PRECO: 'A unidade não tem preço de tabela configurado (tipo, peso e tabela).',
@@ -202,6 +210,16 @@ const ERROS: Record<string, string> = {
   REAJUSTE_INVALIDO: 'Percentual de reajuste inválido.',
   PRECO_INVALIDO: 'Preço inválido.',
   ARQUIVO_VAZIO: 'O arquivo não tem linhas.',
+  TABELA_SOMA_INVALIDA: 'Os percentuais da tabela precisam somar 100%.',
+  TABELA_FINANCIAMENTO_DUPLICADO: 'A tabela só pode ter uma série de financiamento.',
+  TABELA_NAO_ENCONTRADA: 'Tabela de venda não encontrada.',
+  ENVELOPE_ATIVO: 'Há envelope montado ou em assinatura nesta proposta: use “Cancelar contrato” em Contratos.',
+  CONTRATO_SEM_PROPOSTA_APROVADA: 'Só dá para cancelar o contrato de uma proposta aprovada.',
+  UNIDADE_COM_PROCESSO: 'A unidade tem proposta ou contrato em andamento: cancele antes para poder liberá-la.',
+  PROPOSTA_EM_GRUPO: 'Esta proposta faz parte de uma proposta conjunta: envie e analise pela visão conjunta.',
+  SEM_CONTRAPROPOSTA: 'Esta proposta não tem contraproposta para aceitar.',
+  CONTRAPROPOSTA_ALTERADA: 'A proposta foi alterada depois da contraproposta: envie para análise.',
+  GRUPO_INCOMPLETO: 'A contraproposta precisa trazer todas as unidades da proposta conjunta.',
   PERMUTA_SEM_OBSERVACAO: 'Descreva a permuta nas observações da proposta antes de enviar.',
 };
 export const traduzirErro = (msg: string) => ERROS[Object.keys(ERROS).find((k) => msg.includes(k)) ?? ''] ?? msg;

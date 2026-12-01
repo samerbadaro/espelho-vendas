@@ -23,6 +23,7 @@ interface Env {
   D4SIGN_AMBIENTE?: string;
   D4SIGN_HMAC?: string;
   BREVO_API_KEY?: string;
+  CLOUDCONVERT_API_KEY?: string;
 }
 
 const json = (dados: unknown, status = 200) =>
@@ -98,6 +99,55 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     const { data: link, error: eLink } = await adm.storage.from('documentos').createSignedUrl(String(arquivo), 60);
     if (eLink || !link) return erro('Não foi possível gerar o link do documento.', 500);
     return json({ ok: true, url: link.signedUrl });
+  }
+
+  // Word (.docx) do contrato → PDF pela CloudConvert (somente equipe). O PDF fica ao lado do Word, com o mesmo nome.
+  if (caminho === '/api/contrato/pdf') {
+    if (!env.CLOUDCONVERT_API_KEY) return erro('Conversão para PDF não configurada.', 501);
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token) return erro('Faça login novamente.', 401);
+    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: equipe } = await comoUsuario.rpc('eh_equipe');
+    if (equipe !== true) return erro('Somente a equipe de vendas converte documentos.', 403);
+    const docx = String(corpo.caminho_docx || '');
+    if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.docx$/i.test(docx)) return erro('Arquivo inválido.');
+    const { data: link, error: eLink } = await adm.storage.from('contratos').createSignedUrl(docx, 300);
+    if (eLink || !link) return erro('Arquivo não encontrado.', 404);
+    let pdf: ArrayBuffer;
+    try {
+      const resp = await fetch('https://sync.api.cloudconvert.com/v2/jobs', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.CLOUDCONVERT_API_KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          tasks: {
+            importar: { operation: 'import/url', url: link.signedUrl, filename: 'contrato.docx' },
+            converter: { operation: 'convert', input: 'importar', input_format: 'docx', output_format: 'pdf' },
+            exportar: { operation: 'export/url', input: 'converter' },
+          },
+        }),
+      });
+      const job = await resp.json().catch(() => null) as { data?: { status?: string; tasks?: { name: string; status: string; message?: string; code?: string; result?: { files?: { url?: string }[] } }[] }; message?: string; code?: string } | null;
+      const tarefas = job?.data?.tasks ?? [];
+      const url = tarefas.find((t) => t.name === 'exportar')?.result?.files?.[0]?.url;
+      if (!resp.ok || !url) {
+        const falha = tarefas.find((t) => t.status === 'error');
+        const motivo = falha ? `${falha.name}: ${falha.code ?? ''} ${falha.message ?? ''}` : `${resp.status} ${job?.code ?? ''} ${job?.message ?? ''}`;
+        console.log('cloudconvert', motivo);
+        return erro(`A conversão para PDF falhou (${motivo.trim()}).`, 502);
+      }
+      const arq = await fetch(url);
+      pdf = await arq.arrayBuffer();
+      if (!arq.ok || new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-') return erro(`A conversão para PDF falhou (arquivo ${arq.status}).`, 502);
+    } catch (e) {
+      return erro(`A conversão para PDF falhou (${(e as Error).message}).`, 502);
+    }
+    const destino = docx.replace(/\.docx$/i, '.pdf');
+    const { error: eUp } = await adm.storage.from('contratos').upload(destino, pdf, { contentType: 'application/pdf', upsert: true });
+    if (eUp) return erro('Não foi possível guardar o PDF.', 500);
+    return json({ ok: true, caminho: destino });
   }
 
   // Todos os documentos de uma pasta, com nomes padronizados, para baixar num único .zip (somente equipe)

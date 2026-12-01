@@ -34,7 +34,7 @@ insert into r(teste, ok) select 'Tabela inicial vigente com as 173 unidades e 2 
 insert into r(teste, ok) select 'Preço da tabela inicial = R$/m² × peso (unidade 1704)',
   (select abs(preco_tabela_unidade(id) - 448429.59) < 0.01 from unidades where numero = '1704');
 insert into r(teste, ok) select 'VPL da tabela igual ao da planilha (1704 = 344.568,65)',
-  (select (pv_proposta(id, '[]') ->> 'vpl_tabela')::numeric = 344568.65 from unidades where numero = '1704');
+  (select (pv_proposta(id, '[]', null, null, '2026-11-21') ->> 'vpl_tabela')::numeric = 344568.65 from unidades where numero = '1704');
 insert into r(teste, ok) select 'Mensais automáticas: 44 em nov/26, 41 em fev/27',
   (select (series_tabela(tabela_vigente(), id, '2026-11-20') -> 2 ->> 'qtd')::int = 44
       and (series_tabela(tabela_vigente(), id, '2027-02-03') -> 2 ->> 'qtd')::int = 41 from unidades where numero = '1704');

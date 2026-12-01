@@ -1,7 +1,8 @@
-// Envelope único de assinatura da pasta (D4Sign): Quadro Resumo como principal,
-// Normas, Carta Proposta e documentos fixos como anexos. Montar → conferir prévia →
+// Envelope único de assinatura da pasta (D4Sign): um PDF só, na ordem Carta Proposta,
+// Contrato de Intermediação, Quadro Resumo, Normas e documentos fixos. Montar → conferir prévia →
 // assinantes e ordem → enviar → acompanhar → pacote assinado.
-import { useCallback, useEffect, useState } from 'react';
+import { gestorDaProposta } from './intermediacao';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CheckCircle2, Clock, Download, Eye, FileArchive, Package, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { supabase, formatarDataHora } from '../dados';
 import { useDialogos } from '../ui';
@@ -11,12 +12,12 @@ import type { DadosContrato as Dados } from './leitura';
 export interface DocEmitido { id: string; numero: number; documento: string; nome: string; versao: number; validacao: string; assinatura: string; cancelado_em: string | null }
 interface Fixo { id: string; nome: string; arquivo: string | null; ordem: number }
 interface EnvelopeRow {
-  id: string; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado'; documentos: { tipo: string; id: string; nome: string; versao?: number; arquivo: string }[];
+  id: string; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado'; documentos: { tipo: string; id: string; nome: string; versao?: number; arquivo: string; pagina_inicial?: number }[];
   criado_em: string; criado_por: string | null; enviado_em: string | null; assinado_em: string | null; caminho_assinado: string | null; cancelado_em: string | null;
 }
 interface Assinante { id?: number; ordem: number; papel: string; nome: string; email: string; whatsapp: string; canal: 'email' | 'whatsapp'; testemunha?: boolean; assinado?: boolean; assinado_em?: string | null }
 
-async function d4(corpo: Record<string, unknown>): Promise<{ erro?: string; url?: string; configurado?: boolean; ambiente?: string; assinados?: number; total?: number }> {
+export async function d4(corpo: Record<string, unknown>): Promise<{ erro?: string; url?: string; configurado?: boolean; ambiente?: string; assinados?: number; total?: number }> {
   const { data } = await supabase.auth.getSession();
   try {
     const r = await fetch('/api/d4sign', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` }, body: JSON.stringify(corpo) });
@@ -28,11 +29,11 @@ const SITUACAO: Record<string, [string, string]> = {
   preparado: ['Montado na D4Sign — conferir prévia', 'sp-em_analise'], enviado: ['Aguardando assinaturas', 'sp-aguardando_analise'],
   assinado: ['Assinado por todos', 'sp-aprovada'], cancelado: ['Cancelado', 'sp-pendente_correcao'],
 };
-const ORDEM_DOC: Record<string, number> = { quadro_resumo: 0, normas: 1, carta_proposta: 2 };
-const NOME_ESPERADO: Record<string, string> = { quadro_resumo: 'Quadro Resumo', normas: 'Normas Contratuais', carta_proposta: 'Carta Proposta' };
+const ORDEM_DOC: Record<string, number> = { carta_proposta: 0, intermediacao: 1, quadro_resumo: 2, normas: 3 };
+const NOME_ESPERADO: Record<string, string> = { carta_proposta: 'Carta Proposta', intermediacao: 'Intermediação Imobiliária', quadro_resumo: 'Quadro Resumo', normas: 'Normas Contratuais' };
 
-export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj, emp, imobiliariaId, aoMudar }: {
-  pastaId: string; documentos: DocEmitido[]; dados: Dados; temConjuge: boolean; pj: boolean; emp: Record<string, string>; imobiliariaId: string | null; aoMudar: () => void;
+export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, temConjuge, pj, emp, imobiliariaId, aoMudar }: {
+  pastaId: string; propostaId: string; documentos: DocEmitido[]; dados: Dados; temConjuge: boolean; pj: boolean; emp: Record<string, string>; imobiliariaId: string | null; aoMudar: () => void;
 }) {
   const { avisar, confirmar } = useDialogos();
   const [sit, setSit] = useState<{ configurado: boolean; ambiente?: string } | null>(null);
@@ -55,7 +56,7 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
 
   const carregar = useCallback(async () => {
     const [{ data: e }, { data: f }] = await Promise.all([
-      supabase.from('envelopes').select('*').eq('pasta_id', pastaId).order('criado_em', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('envelopes').select('*').eq('proposta_id', propostaId).order('criado_em', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('contrato_anexos_fixos').select('id, nome, arquivo, ordem').eq('ativo', true).order('ordem'),
     ]);
     const envelope = (e as EnvelopeRow) ?? null;
@@ -66,7 +67,7 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
       const { data } = await supabase.from('envelope_assinantes').select('*').eq('envelope_id', envelope.id).order('ordem').order('id');
       setLista(((data as Assinante[]) ?? []).map((a) => ({ ...a, whatsapp: a.whatsapp ?? '' })));
     }
-  }, [pastaId]);
+  }, [propostaId]);
   useEffect(() => { carregar(); }, [carregar]);
 
   // sugestão de assinantes ao montar o envelope
@@ -74,21 +75,31 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
     const c = dados.comprador ?? {}, j = dados.conjuge ?? {};
     type Gestor = { nome: string | null; email: string };
     let gestor: Gestor | null = null;
-    if (imobiliariaId) {
-      const { data } = await supabase.from('perfis').select('nome, email').eq('imobiliaria_id', imobiliariaId).eq('papel', 'imobiliaria').order('email').limit(1).maybeSingle();
-      gestor = (data as Gestor | null) ?? null;
+    if (imobiliariaId || propostaId) {
+      // sempre o gestor da imobiliária (o próprio, se foi ele quem fez a proposta), nunca o corretor
+      const { data: pr } = propostaId ? await supabase.from('propostas').select('criado_por_id, imobiliaria_id').eq('id', propostaId).maybeSingle() : { data: null };
+      const p0 = pr as { criado_por_id: string | null; imobiliaria_id: string | null } | null;
+      gestor = await gestorDaProposta({ criado_por_id: p0?.criado_por_id, imobiliaria_id: p0?.imobiliaria_id ?? imobiliariaId });
     }
     const tel = (t?: string) => (t ? formatarTelefone(t) : '');
-    setLista([
+    setLista(([
       { ordem: 1, papel: pj ? `Comprador (representante de ${dados.empresa?.razao_social ?? 'empresa'})` : 'Comprador', nome: c.nome ?? '', email: c.email ?? '', whatsapp: tel(c.telefone), canal: 'email' },
+      ...(pj && dados.representante2?.nome ? [{ ordem: 2, papel: `2º representante de ${dados.empresa?.razao_social ?? 'empresa'}`, nome: dados.representante2.nome ?? '', email: dados.representante2.email ?? '', whatsapp: tel(dados.representante2.telefone), canal: 'email' as const }] : []),
       ...(temConjuge && !pj ? [{ ordem: 2, papel: 'Cônjuge', nome: j.nome ?? '', email: j.email ?? '', whatsapp: tel(j.telefone), canal: 'email' as const }] : []),
       { ordem: 3, papel: 'Imobiliária', nome: gestor?.nome ?? '', email: gestor?.email ?? '', whatsapp: '', canal: 'email' },
+      ...(emp['coordenacao.signatario_email'] ? [{ ordem: 4, papel: 'Coordenação de vendas', nome: emp['coordenacao.signatario_nome'] || emp['coordenacao.razao_social'] || '', email: emp['coordenacao.signatario_email'], whatsapp: '', canal: 'email' as const }] : []),
       { ordem: 4, papel: 'Incorporadora', nome: emp['vendedora.signatario_nome'] ?? '', email: emp['vendedora.signatario_email'] ?? '', whatsapp: '', canal: 'email' },
       { ordem: 5, papel: 'Testemunha', nome: emp['testemunha1.nome'] ?? '', email: emp['testemunha1.email'] ?? '', whatsapp: '', canal: 'email', testemunha: true },
       { ordem: 6, papel: 'Testemunha', nome: emp['testemunha2.nome'] ?? '', email: emp['testemunha2.email'] ?? '', whatsapp: '', canal: 'email', testemunha: true },
-    ]);
-  }, [dados, temConjuge, pj, emp, imobiliariaId]);
-  useEffect(() => { if (env?.status === 'preparado') sugerir(); }, [env?.status, env?.id, sugerir]);
+    ] as Assinante[]).map((a, i) => ({ ...a, ordem: i + 1 })));
+  }, [dados, temConjuge, pj, emp, imobiliariaId, propostaId]);
+  // sugere uma vez por envelope montado; depois, o que a pessoa digitar não é sobrescrito
+  const sugeridoPara = useRef<string | null>(null);
+  useEffect(() => {
+    if (env?.status !== 'preparado' || sugeridoPara.current === env.id) return;
+    sugeridoPara.current = env.id;
+    sugerir();
+  }, [env?.status, env?.id, sugerir]);
 
   const executar = async (rotulo: string, corpo: Record<string, unknown>, ok?: string) => {
     setOcupado(rotulo);
@@ -111,7 +122,7 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
   const montar = async () => {
     const fx = fixos.filter((f) => usarFixo[f.id]);
     if (!(await confirmar({ titulo: 'Montar o envelope na D4Sign?', texto: `${incluidos.length + fx.length} documento(s) sobem num único envelope, nesta ordem: ${[...incluidos.map((d) => d.nome), ...fx.map((f) => f.nome)].join(' · ')}. Enquanto o envelope estiver ativo, os documentos ficam travados.`, confirmar: 'Montar envelope' }))) return;
-    await executar('Subindo os documentos…', { acao: 'criar', pasta: pastaId, contratos: incluidos.map((d) => d.id), fixos: fx.map((f) => f.id) }, 'Envelope montado. Confira a prévia.');
+    await executar('Subindo os documentos…', { acao: 'criar', pasta: pastaId, proposta: propostaId, contratos: incluidos.map((d) => d.id), fixos: fx.map((f) => f.id) }, 'Envelope montado. Confira a prévia.');
   };
 
   const enviar = async () => {
@@ -139,12 +150,13 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
       <div className="cartao-topo">
         <div>
           <h3>Envelope de assinatura</h3>
-          <p className="sub">Um único envelope por venda na D4Sign{sit?.ambiente ? ` (${sit.ambiente})` : ''}: o Quadro Resumo é o documento principal e os demais vão como anexos.
+          <p className="sub">Um único envelope por venda na D4Sign{sit?.ambiente ? ` (${sit.ambiente})` : ''}: os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Contrato de Intermediação (quando houver), Quadro Resumo, Normas e os demais.
             {ativo?.enviado_em && <> Enviado em {formatarDataHora(ativo.enviado_em)}.</>}{ativo?.assinado_em && <> Concluído em {formatarDataHora(ativo.assinado_em)}.</>}</p>
         </div>
         {ativo ? <span className={`selo ${SITUACAO[ativo.status][1]}`}>{SITUACAO[ativo.status][0]}</span> : <span className="selo sp-incompleta">Não montado</span>}
       </div>
 
+      <p className="dica"><button type="button" className="mini" onClick={async () => { const r = await d4({ acao: 'diagnostico' }) as Record<string, unknown>; alert(JSON.stringify(r, null, 2)); }}>Testar conexão com a D4Sign</button></p>
       {sit && !sit.configurado && <p className="erro">A D4Sign ainda não foi configurada no servidor (chaves D4SIGN_TOKEN e D4SIGN_CRYPTKEY no Cloudflare). Dá para conferir a composição; o envio fica liberado quando as chaves forem cadastradas.</p>}
 
       {/* composição */}
@@ -155,7 +167,7 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
             {atuais.map((d) => (
               <li key={d.id}>
                 <label><input type="checkbox" disabled={d.documento === 'quadro_resumo'} checked={usarDoc[d.id] ?? true} onChange={(e) => setUsarDoc({ ...usarDoc, [d.id]: e.target.checked })} />
-                  <strong>{d.nome}</strong> <span className="sub">nº {d.numero} · v{d.versao}{d.documento === 'quadro_resumo' && ' · principal'}</span></label>
+                  <strong>{d.nome}</strong> <span className="sub">nº {d.numero} · v{d.versao}</span></label>
                 {d.validacao === 'validado' ? <span className="selo sp-aprovada">Validado</span> : <span className="selo sp-pendente_correcao">Falta validar</span>}
               </li>
             ))}
@@ -180,13 +192,13 @@ export function EnvelopeAssinatura({ pastaId, documentos, dados, temConjuge, pj,
         </>
       ) : (
         <ul className="env-docs">
-          {ativo.documentos.map((d, i) => <li key={`${d.tipo}-${d.id}`}><span><strong>{d.nome}</strong> <span className="sub">{d.arquivo}{i === 0 && ' · principal'}</span></span></li>)}
+          {ativo.documentos.map((d) => <li key={`${d.tipo}-${d.id}`}><span><strong>{d.nome}</strong> <span className="sub">{d.pagina_inicial ? `a partir da página ${d.pagina_inicial}` : d.arquivo}</span></span></li>)}
         </ul>
       )}
 
       {editavel && (
         <div className="acoes env-topo">
-          <button type="button" className="botao" disabled={!!ocupado} onClick={() => abrir(false)}><Eye size={16} /> Prévia do principal (PDF)</button>
+          <button type="button" className="botao" disabled={!!ocupado} onClick={() => abrir(false)}><Eye size={16} /> Prévia do envelope (PDF)</button>
           <button type="button" className="botao" disabled={!!ocupado} onClick={() => abrir(true)}><FileArchive size={16} /> Pacote completo (ZIP)</button>
           <button type="button" className="botao" disabled={!!ocupado} onClick={async () => {
             if (await confirmar({ titulo: 'Descartar o envelope?', texto: 'Use quando a prévia mostrar algo a ajustar: os documentos voltam para edição e você monta de novo depois.', confirmar: 'Descartar' }))

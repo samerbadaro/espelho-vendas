@@ -19,15 +19,47 @@ export interface ContextoContrato {
   empresa?: Empresa | null;
   comprador: Pessoa;
   conjuge?: Pessoa | null;
+  /** 2º representante legal (só PJ) */
+  representante2?: Pessoa | null;
   unidade: string;
   areas: Areas | null;
   series: SerieContrato[];
   comissao: Comissao[];
   data: string;        // AAAA-MM-DD
   referencia: string;  // aparece no rodapé
+  /** parte de cada parcela do sinal que paga a comissão (ex.: 0,7); o contrato mostra o sinal líquido */
+  parteSinal?: number;
+  /** dados do instrumento de intermediação (contratadas e parcelas da comissão, da proposta aprovada) */
+  intermediacao?: DadosIntermediacao | null;
 }
-export type TipoDocumento = 'quadro_resumo' | 'normas';
-export const NOME_DOCUMENTO: Record<TipoDocumento, string> = { quadro_resumo: 'Quadro Resumo', normas: 'Normas Contratuais' };
+export interface DadosIntermediacao {
+  imobiliaria: { nome: string; cnpj: string; creci: string };
+  gestor: { nome: string; email: string };
+  /** parcelas do sinal que pagam a comissão, com a parte de cada contratada */
+  linhas: { data: string; imobiliaria: number; coordenacao: number }[];
+  totalNegociacao: number;
+}
+export type TipoDocumento = 'intermediacao' | 'quadro_resumo' | 'normas';
+export const NOME_DOCUMENTO: Record<TipoDocumento, string> = { intermediacao: 'Intermediação Imobiliária', quadro_resumo: 'Quadro Resumo', normas: 'Normas Contratuais' };
+/** Documentos que aceitam modelo próprio em Word (a intermediação sai sempre do texto do sistema). */
+export const DOCUMENTOS_COM_MODELO: TipoDocumento[] = ['quadro_resumo', 'normas'];
+
+/** Valores que o texto da intermediação usa como {{campo}}. */
+export function camposIntermediacao(d: DadosIntermediacao | null | undefined, unidade: string): Record<string, string> {
+  const base: Record<string, string> = { 'unidade.numero': unidade };
+  if (!d) return base;
+  const imob = d.linhas.reduce((t, l) => t + l.imobiliaria, 0), coord = d.linhas.reduce((t, l) => t + l.coordenacao, 0);
+  const total = Math.round((imob + coord) * 100) / 100;
+  const pct = d.totalNegociacao > 0 ? (total / d.totalNegociacao) * 100 : 0;
+  const v = (x: number) => (x > 0 ? valorExt(x) : '');
+  return {
+    ...base,
+    'negociacao.total': v(d.totalNegociacao), 'negociacao.preco_imovel': v(Math.round((d.totalNegociacao - total) * 100) / 100),
+    'intermediacao.total': v(total), 'intermediacao.pct': total > 0 ? `${fmtNum(pct, 2)}%` : '',
+    'intermediacao.imobiliaria': d.imobiliaria.nome, 'intermediacao.imobiliaria_cnpj': d.imobiliaria.cnpj ? formatarCNPJ(d.imobiliaria.cnpj) : '',
+    'intermediacao.imobiliaria_creci': d.imobiliaria.creci, 'intermediacao.gestor_nome': d.gestor.nome, 'intermediacao.gestor_email': d.gestor.email,
+  };
+}
 
 // ---------- formatação ----------
 export const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -64,8 +96,10 @@ class Escritor {
   constructor(public ctx: ContextoContrato) {}
   campo(t: string) {
     return t.replace(/\{\{([\w.]+)\}\}/g, (_, k: string) => {
+      // data base da correção: dia 01 do mês da data do contrato (Quadro Resumo 4.3.4)
+      if (k === 'contrato.data_base') { const [a, m] = (this.ctx.data || '').split('-'); return a && m ? `01/${m}/${a}` : `[${k}]`; }
       const v = this.ctx.campos[k];
-      if (v == null || v === '') { this.faltando.add(k); return `[${k}]`; }
+      if (v == null || v === '') { this.faltando.add(k); return '________________'; }
       return v;
     });
   }
@@ -81,9 +115,13 @@ class Escritor {
   }
 }
 
+/** Onde fica cada linha de assinatura no PDF (mm, origem no canto superior esquerdo, página A4). */
+export interface PosicaoAssinatura { pagina: number; x: number; y: number; largura: number; nomes: string[] }
+
 /** Desenha o conteúdo em PDF (jsPDF). */
 class EscritorPdf {
   y = TOPO;
+  posicoes: PosicaoAssinatura[] = [];
   constructor(public doc: JsPDF, public tabela: AutoTable) {
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(20);
   }
@@ -139,6 +177,7 @@ class EscritorPdf {
         const x = M + k * (w + 10);
         doc.setDrawColor(60); doc.setLineWidth(0.2);
         doc.line(x, this.y + 10, x + w, this.y + 10);
+        this.posicoes.push({ pagina: doc.getNumberOfPages(), x: Math.round(x * 10) / 10, y: Math.round((this.y + 10) * 10) / 10, largura: Math.round(w * 10) / 10, nomes: linhas.filter(Boolean) });
         linhas.forEach((t, j) => {
           doc.setFont('helvetica', j === 0 ? 'bold' : 'normal'); doc.setFontSize(8.3);
           doc.text(doc.splitTextToSize(t, w)[0], x + w / 2, this.y + 14 + j * 4, { align: 'center' });
@@ -152,7 +191,7 @@ class EscritorPdf {
 
 // ---------- blocos ----------
 export function nomesCompradores(c: ContextoContrato): string[][] {
-  if (c.tipoPessoa === 'pj') return [[up(c.empresa?.razao_social), `p.p. ${up(c.comprador.nome)}`]];
+  if (c.tipoPessoa === 'pj') return [[up(c.empresa?.razao_social), `p.p. ${up(c.comprador.nome)}${c.representante2?.nome ? ` e ${up(c.representante2.nome)}` : ''}`]];
   return [[up(c.comprador.nome), 'COMPRADOR(A)'], ...(c.conjuge?.nome ? [[up(c.conjuge.nome), 'COMPRADOR(A)']] : [])];
 }
 
@@ -183,6 +222,7 @@ function blocoPartes(e: Escritor) {
     ]);
     e.para('QUALIFICAÇÃO DO(S) REPRESENTANTE(S) LEGAL(IS):', { negrito: true });
     tabelaPessoa(e, c.comprador);
+    if (c.representante2?.nome) tabelaPessoa(e, c.representante2);
     return;
   }
   tabelaPessoa(e, c.comprador);
@@ -315,7 +355,159 @@ function blocoAssinaturasFinais(e: Escritor) {
   ]);
 }
 
+// ---------- blocos do modelo Duo Haus (minuta final, 23/11/2026) ----------
+
+/** Item 3: unidade, área total e área privativa (no Duo Haus não há vaga vinculada: ver o 3.1 do modelo). */
+function blocoUnidadeQuadro(e: Escritor) {
+  const a = e.ctx.areas ?? {};
+  const m2 = (k: keyof Areas) => (a[k] == null || a[k] === '' || Number(a[k]) === 0 ? '-' : `${fmtNum(Number(a[k]), 2)} m2`);
+  e.tabelaDados([
+    ['Unidade Autônoma', e.ctx.unidade],
+    ['Área Total', m2('area_total')],
+    ['Área Privativa', m2('area_privativa')],
+    ['Vaga de Garagem', '01 (uma) vaga de uso rotativo – vaga não exclusiva – dependente da ocupação'],
+  ]);
+}
+
+const PER: Record<string, { adj: string; periodo: string }> = {
+  Mensais: { adj: 'mensais', periodo: 'meses' }, Bimestrais: { adj: 'bimestrais', periodo: 'bimestres' },
+  Trimestrais: { adj: 'trimestrais', periodo: 'trimestres' }, Semestrais: { adj: 'semestrais', periodo: 'semestres' },
+  Anuais: { adj: 'anuais', periodo: 'anos' },
+};
+const CORRECAO = 'que serão devidamente acrescidas da correção prevista no item 4.3.1 abaixo';
+
+/** Texto de uma série das parcelas intermediárias (alínea "b"), conforme a periodicidade. */
+export function textoSerieIntermediaria(x: SerieContrato): string {
+  const unit = valorExt(x.valor), tot = valorExt(x.qtd * x.valor), venc = fmtData(x.vencimento);
+  if (x.periodicidade === 'Permuta')
+    return `${qtdExtenso(x.qtd)} parcela${x.qtd > 1 ? 's' : ''} no valor unitário de ${unit}${x.qtd > 1 ? `, totalizando ${tot}` : ''}, a ser${x.qtd > 1 ? 'em' : ''} quitada${x.qtd > 1 ? 's' : ''} por meio de permuta, com vencimento na data de ${venc}, conforme instrumento próprio.`;
+  if (x.qtd === 1 || !PER[x.periodicidade])
+    return x.qtd === 1
+      ? `01 (uma) prestação única, no valor de ${unit}, com vencimento na data de ${venc}, que será devidamente acrescida da correção prevista no item 4.3.1 abaixo.`
+      : `${qtdExtenso(x.qtd)} prestações, no valor unitário de ${unit} cada uma, totalizando ${tot}, com vencimento da primeira na data de ${venc}, ${CORRECAO}.`;
+  const p = PER[x.periodicidade];
+  return `${qtdExtenso(x.qtd)} prestações ${p.adj} e consecutivas, no valor unitário de ${unit} cada uma, totalizando ${tot}, com vencimento da primeira na data de ${venc} e as demais na mesma data dos ${p.periodo} subsequentes, ${CORRECAO}.`;
+}
+
+/** Itens 4 e 4.1: preço; a) sinal (a.1, a.2…); b) intermediárias (b.1, b.2… uma por série); c) habite-se.
+ *  A comissão é paga pelo comprador direto aos intermediários (item 9.3) e não integra o preço: o contrato
+ *  traz o sinal líquido para a VENDEDORA. Cada parcela de sinal paga a comissão com até "parteSinal" do seu
+ *  valor (ex.: 70%), na ordem, até completá-la; o restante é o que entra no contrato. */
+function blocoPagamentoQuadro(e: Escritor) {
+  const s = e.ctx.series.filter((x) => x.qtd > 0 && x.valor > 0);
+  const parte = e.ctx.parteSinal ?? 0.7;
+  let falta = Math.round(e.ctx.comissao.reduce((t, c) => t + Number(c.valor || 0), 0) * 100) / 100;
+  const parcSinal = s.filter((x) => x.periodicidade === 'Sinal')
+    .flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ bruto: x.valor, venc: dataDaParcela(x, k) })))
+    .sort((a, b) => a.venc.localeCompare(b.venc))
+    .map((p) => {
+      const c = Math.min(falta, Math.round(p.bruto * parte * 100) / 100);
+      falta = Math.round((falta - c) * 100) / 100;
+      return { valor: Math.round((p.bruto - c) * 100) / 100, venc: p.venc };
+    })
+    .filter((p) => p.valor > 0);
+  const totalSinal = parcSinal.reduce((t, p) => t + p.valor, 0);
+  const soma = (l: SerieContrato[]) => l.reduce((t, x) => t + x.qtd * x.valor, 0);
+  const total = totalSinal + soma(s.filter((x) => x.periodicidade !== 'Sinal'));
+  const pct = (v: number) => `${fmtNum((v * 100) / (total || 1), 2)}%`;
+  const fins = s.filter((x) => x.periodicidade === 'Financiamento');
+  const meio = s.filter((x) => x.periodicidade !== 'Sinal' && x.periodicidade !== 'Financiamento');
+
+  e.para(`O preço ajustado para aquisição da unidade autônoma objeto deste contrato é de ${valorExt(total)} e deverá ser pago pelo COMPRADOR conforme previsto no item 4.1 abaixo.`);
+  e.para('4.1 – FORMA DE PAGAMENTO DO PREÇO', { negrito: true, secao: true });
+
+  if (parcSinal.length) {
+    e.para(`a) Sinal (${pct(totalSinal)} do valor do contrato): o valor de ${valorExt(totalSinal)}, a ser pago da forma abaixo:`, { recuo: 8 });
+    parcSinal.forEach((p, i) => e.para(`a.${i + 1}) parcela no valor de ${valorExt(p.valor)}, com vencimento na data de ${fmtData(p.venc)}${i === parcSinal.length - 1 ? '.' : ';'}`, { recuo: 8 }));
+  } else e.para('a) Sinal: sem efeito.', { recuo: 8 });
+
+  if (meio.length) {
+    e.para(`b) Parcelas intermediárias (${pct(soma(meio))} do valor do contrato): o valor de ${valorExt(soma(meio))}, a ser pago da forma abaixo:`, { recuo: 8 });
+    meio.forEach((x, i) => { const t = textoSerieIntermediaria(x); e.para(`b.${i + 1}) ${i === meio.length - 1 ? t : t.replace(/\.$/, ';')}`, { recuo: 8 }); });
+  } else e.para('b) Parcelas intermediárias: sem efeito.', { recuo: 8 });
+
+  const parcFin = fins.flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ valor: x.valor, venc: dataDaParcela(x, k) })));
+  const fimHabite = 'ou no prazo de até 30 (trinta) dias após a expedição do habite-se do empreendimento, o que ocorrer por último. O pagamento poderá ser feito com recursos próprios ou por meio de financiamento bancário obtido pelo COMPRADOR, nos termos do item 2.5 das Normas Contratuais.';
+  if (parcFin.length === 1)
+    e.para(`c) Parcela Habite-se – saldo do preço (${pct(soma(fins))} do valor do contrato): o valor de ${valorExt(soma(fins))}, que deverá ser pago em 01 (uma) parcela única, devidamente acrescida da correção prevista no item 4.3.1 abaixo, com vencimento na data de ${fmtData(parcFin[0].venc)} ${fimHabite}`, { recuo: 8 });
+  else if (parcFin.length > 1) {
+    e.para(`c) Parcelas Habite-se – saldo do preço (${pct(soma(fins))} do valor do contrato): o valor de ${valorExt(soma(fins))}, que deverá ser pago em ${qtdExtenso(parcFin.length)} parcelas, devidamente acrescidas da correção prevista no item 4.3.1 abaixo, da forma abaixo, ${fimHabite.replace('o que ocorrer', 'para cada parcela, o que ocorrer')}`, { recuo: 8 });
+    parcFin.forEach((p, i) => e.para(`c.${i + 1}) parcela no valor de ${valorExt(p.valor)}, com vencimento na data de ${fmtData(p.venc)}${i === parcFin.length - 1 ? '.' : ';'}`, { recuo: 8 }));
+  } else e.para('c) Parcela Habite-se – saldo do preço: sem efeito.', { recuo: 8 });
+}
+
+/** Item 9.3: comissão paga diretamente pelo comprador (imobiliária e coordenação de vendas). */
+function blocoComissaoQuadro(e: Escritor) {
+  const total = e.ctx.comissao.filter((c) => c.nome || c.valor).reduce((t, c) => t + Number(c.valor || 0), 0);
+  e.para('9.3 – Em atendimento ao art. 35-A, inciso III, da Lei nº 4.591/64:');
+  e.para(`(X) a) A comissão devida, no valor de ${valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
+  blocoComissao(e);
+}
+
+/** Aceite de cláusula: só as linhas de assinatura do(s) comprador(es). */
+function blocoAceiteCompradores(e: Escritor) {
+  e.assinaturas(nomesCompradores(e.ctx));
+}
+
+// ---------- blocos do instrumento de intermediação ----------
+
+const somaInt = (e: Escritor) => {
+  const ls = e.ctx.intermediacao?.linhas ?? [];
+  const imob = ls.reduce((t, l) => t + l.imobiliaria, 0), coord = ls.reduce((t, l) => t + l.coordenacao, 0);
+  return { ls, imob, coord, total: imob + coord, neg: e.ctx.intermediacao?.totalNegociacao ?? 0 };
+};
+const pctDe = (v: number, total: number) => (total > 0 ? `${fmtNum((v / total) * 100, 2)}%` : '-');
+
+/** Quadro das contratadas: imobiliária e coordenação, com CNPJ, CRECI, percentual e valor. */
+function blocoContratadas(e: Escritor) {
+  const { imob, coord, total, neg } = somaInt(e);
+  e.autoTabela({
+    head: [['Contratada', 'CNPJ', 'CRECI', 'Função', '%', 'Valor']],
+    body: [
+      [up(e.campo('{{intermediacao.imobiliaria}}')), e.campo('{{intermediacao.imobiliaria_cnpj}}'), e.campo('{{intermediacao.imobiliaria_creci}}'), 'Intermediação imobiliária', pctDe(imob, neg), real(imob)],
+      [up(e.campo('{{coordenacao.razao_social}}')), e.campo('{{coordenacao.cnpj}}'), e.campo('{{coordenacao.creci}}'), 'Coordenação de vendas', pctDe(coord, neg), real(coord)],
+      [{ content: 'TOTAL', colSpan: 4, styles: { fontStyle: 'bold' } }, { content: pctDe(total, neg), styles: { fontStyle: 'bold' } }, { content: real(total), styles: { fontStyle: 'bold' } }],
+    ],
+    columnStyles: { 4: { halign: 'right', cellWidth: 16 }, 5: { halign: 'right', cellWidth: 26 } },
+  });
+}
+
+/** Parcelas da remuneração: uma linha por parcela do sinal, com a parte de cada contratada. */
+function blocoParcelasIntermediacao(e: Escritor) {
+  const { ls, imob, coord, total } = somaInt(e);
+  const ord = (i: number) => `${i + 1}ª`;
+  e.autoTabela({
+    head: [['Parcela', 'Vencimento', 'Imobiliária', 'Coordenação', 'Total da parcela']],
+    body: [
+      ...(ls.length ? ls.map((l, i): RowInput => [ord(i), data(l.data), real(l.imobiliaria), real(l.coordenacao), real(l.imobiliaria + l.coordenacao)])
+        : [['-', '-', '-', '-', '-'] as RowInput]),
+      [{ content: 'TOTAL', colSpan: 2, styles: { fontStyle: 'bold' } }, { content: real(imob), styles: { fontStyle: 'bold' } }, { content: real(coord), styles: { fontStyle: 'bold' } }, { content: real(total), styles: { fontStyle: 'bold' } }],
+    ],
+    columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' } },
+  });
+}
+
+/** Assinaturas: contratante(s), imobiliária (pelo gestor), coordenação e testemunhas. A vendedora não assina. */
+function blocoAssinaturasIntermediacao(e: Escritor) {
+  e.espaco(4);
+  e.para('CONTRATANTE(S):', { negrito: true, secao: true });
+  e.assinaturas(nomesCompradores(e.ctx));
+  e.para('CONTRATADAS:', { negrito: true, secao: true });
+  e.assinaturas([
+    [up(e.campo('{{intermediacao.imobiliaria}}')), `p.p. ${up(e.campo('{{intermediacao.gestor_nome}}'))}`],
+    [up(e.campo('{{coordenacao.razao_social}}')), `p.p. ${up(e.campo('{{coordenacao.signatario_nome}}'))}`],
+  ]);
+  e.para('TESTEMUNHAS', { negrito: true, secao: true });
+  e.assinaturas([
+    [`NOME: ${up(e.campo('{{testemunha1.nome}}'))}`, `CPF: ${e.campo('{{testemunha1.cpf}}')}`],
+    [`NOME: ${up(e.campo('{{testemunha2.nome}}'))}`, `CPF: ${e.campo('{{testemunha2.cpf}}')}`],
+  ]);
+}
+
 const BLOCOS: Record<string, (e: Escritor) => void> = {
+  contratadas_intermediacao: blocoContratadas, parcelas_intermediacao: blocoParcelasIntermediacao, assinaturas_intermediacao: blocoAssinaturasIntermediacao,
+  unidade_quadro: blocoUnidadeQuadro, pagamento_quadro: blocoPagamentoQuadro, comissao_quadro: blocoComissaoQuadro,
+  aceite_compradores: blocoAceiteCompradores,
   partes: blocoPartes, quadro_unidade: blocoUnidade, pagamento: blocoPagamento, tabela_comissao: blocoComissao,
   rubrica_compradores: blocoRubrica, local_data: blocoLocalData, assinaturas_finais: blocoAssinaturasFinais,
 };
@@ -324,8 +516,9 @@ const BLOCOS: Record<string, (e: Escritor) => void> = {
 async function montar(tipo: TipoDocumento, ctx: ContextoContrato) {
   const modelo = tipo === 'quadro_resumo'
     ? (await import('./modelos/quadroResumo')).QUADRO_RESUMO
+    : tipo === 'intermediacao' ? (await import('./modelos/intermediacao')).INTERMEDIACAO
     : (await import('./modelos/normas')).NORMAS;
-  const e = new Escritor(ctx);
+  const e = new Escritor(tipo === 'intermediacao' ? { ...ctx, campos: { ...ctx.campos, ...camposIntermediacao(ctx.intermediacao, ctx.unidade) } } : ctx);
   for (const bruto of modelo.split(/\n\s*\n/)) {
     const p = bruto.trim();
     if (!p) continue;
@@ -342,7 +535,7 @@ async function montar(tipo: TipoDocumento, ctx: ContextoContrato) {
 const rodape = (tipo: TipoDocumento, ctx: ContextoContrato) => `${NOME_DOCUMENTO[tipo]} · Unidade ${ctx.unidade} · ${ctx.referencia}`;
 
 /** Gera o PDF. Devolve o arquivo e os campos do cadastro que estavam vazios. */
-export async function gerarDocumento(tipo: TipoDocumento, ctx: ContextoContrato): Promise<{ pdf: Blob; faltando: string[] }> {
+export async function gerarDocumento(tipo: TipoDocumento, ctx: ContextoContrato): Promise<{ pdf: Blob; faltando: string[]; assinaturas: PosicaoAssinatura[] }> {
   const [{ jsPDF }, { default: autoTable }, e] = await Promise.all([import('jspdf'), import('jspdf-autotable'), montar(tipo, ctx)]);
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const w = new EscritorPdf(doc, autoTable as unknown as AutoTable);
@@ -358,7 +551,7 @@ export async function gerarDocumento(tipo: TipoDocumento, ctx: ContextoContrato)
     doc.text(rodape(tipo, ctx), M, A4.h - 10);
     doc.text(`Página ${i} de ${n}`, A4.w - M, A4.h - 10, { align: 'right' });
   }
-  return { pdf: doc.output('blob'), faltando: [...e.faltando] };
+  return { pdf: doc.output('blob'), faltando: [...e.faltando], assinaturas: w.posicoes };
 }
 
 // ---------- Word (.docx) editável, com o mesmo conteúdo ----------
