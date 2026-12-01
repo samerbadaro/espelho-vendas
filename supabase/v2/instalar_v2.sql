@@ -11775,15 +11775,17 @@ $$;
 revoke all on function public.recalcular_pasta(uuid) from public, anon, authenticated;
 
 -- Novos status (061): "Confecção de contrato" conta como venda nos painéis e na vitrine,
--- como "Proposta aprovada" e "Contrato em assinatura"
+-- como "Proposta aprovada" e "Contrato em assinatura". A comparação é feita como texto:
+-- o valor novo do enum ainda não está gravado quando tudo roda de uma vez no SQL Editor.
 do $$
 declare f text; d text;
 begin
   foreach f in array array['public.paineis(boolean)', 'public.vitrine()'] loop
     select pg_get_functiondef(f::regprocedure) into d;
     if position('''confeccao''' in d) = 0 then
-      d := replace(d, '''proposta'', ''contrato'', ''vendida''', '''proposta'', ''confeccao'', ''contrato'', ''vendida''');
-      d := replace(d, 'in (''contrato'', ''vendida'')', 'in (''confeccao'', ''contrato'', ''vendida'')');
+      d := regexp_replace(d, '([a-z_.]+) in \(([^)]*)''proposta'', ''contrato'', ''vendida''\)',
+                             '\1::text in (\2''proposta'', ''confeccao'', ''contrato'', ''vendida'')', 'g');
+      d := regexp_replace(d, '([a-z_.]+) in \(''contrato'', ''vendida''\)', '\1::text in (''confeccao'', ''contrato'', ''vendida'')', 'g');
       execute d;
     end if;
   end loop;
