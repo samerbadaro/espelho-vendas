@@ -8,14 +8,16 @@ import { useDialogos } from '../ui';
 import { ir, conjugeNoContrato, formatarCNPJ, soDigitos, type EstadoCivil, type Perfil } from '../util';
 import { fmtData, fmtNum, fmtReal, hojeISO, type Periodicidade } from '../proposta/motor';
 import { DadosContrato } from './DadosContrato';
-import { EnvelopeAssinatura } from './Envelope';
+import { EnvelopeAssinatura, d4 } from './Envelope';
 import { padronizar, type DadosContrato as Dados } from './leitura';
 import { CAMPOS_EMPREENDIMENTO, COLUNAS_AREAS, type Areas } from './campos';
 import { NOME_DOCUMENTO, type Comissao, type DadosIntermediacao, type SerieContrato, type TipoDocumento } from './gerador';
 import { dadosIntermediacao } from './intermediacao';
+import { traduzirErro } from '../proposta/dadosProposta';
 
 interface Linha {
-  id: string; codigo: string; pasta_id: string; analisada_em: string | null; resumo: { total?: number } | null;
+  id: string; codigo: string; pasta_id: string; status: string; analisada_em: string | null; resumo: { total?: number } | null;
+  contrato_cancelado_em: string | null; contrato_cancelado_motivo: string | null;
   unidades: { numero: string } | null;
   pastas: { id: string; codigo: string; status: string; comprador_nome: string; empresa_razao_social: string | null; imobiliarias: { nome: string } | null } | null;
 }
@@ -30,6 +32,24 @@ type ComissaoUI = Omit<Comissao, 'valor'> & { valor: string };
 const paraTxt = (v: number) => fmtNum(Number(v) || 0, 2);
 const doTxt = (t: string) => Number(t.replace(/\./g, '').replace(',', '.')) || 0;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** Converte no servidor o Word já guardado em PDF (CloudConvert). Devolve o caminho do PDF, ou null se não deu. */
+let ultimoErroPdf = '';
+async function wordParaPdf(caminhoDocx: string): Promise<string | null> {
+  ultimoErroPdf = '';
+  try {
+    const { data } = await supabase.auth.getSession();
+    const r = await fetch('/api/contrato/pdf', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+      body: JSON.stringify({ caminho_docx: caminhoDocx }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.caminho) return String(j.caminho);
+    ultimoErroPdf = String(j.erro || `erro ${r.status}`);
+    return null;
+  } catch (e) { ultimoErroPdf = (e as Error).message; return null; }
+}
 const ROTULO_ASSINATURA: Record<string, [string, string]> = {
   nao_enviado: ['Não enviado', 'sp-incompleta'], preparado: ['No envelope (prévia)', 'sp-em_analise'], enviado: ['Em assinatura', 'sp-aguardando_analise'],
   assinado: ['Assinado', 'sp-aprovada'], cancelado: ['Cancelado', 'sp-pendente_correcao'],
@@ -44,13 +64,15 @@ export function ListaContratos() {
   const [emitidos, setEmitidos] = useState<Record<string, number>>({});
   const [envelopes, setEnvelopes] = useState<Record<string, string>>({});
   const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useState<string>('ativos');
 
   useEffect(() => {
     (async () => {
+      // propostas aprovadas (contratos em andamento) e as com contrato cancelado
       const { data } = await supabase.from('propostas')
-        .select('id, codigo, pasta_id, analisada_em, resumo, unidades(numero), pastas(id, codigo, status, comprador_nome, empresa_razao_social, imobiliarias(nome))')
-        .eq('status', 'aprovada').not('pasta_id', 'is', null).order('analisada_em', { ascending: false });
-      const ls = ((data as unknown as Linha[]) ?? []).filter((l) => l.pastas?.status === 'aprovada');
+        .select('id, codigo, pasta_id, status, analisada_em, resumo, contrato_cancelado_em, contrato_cancelado_motivo, unidades(numero), pastas(id, codigo, status, comprador_nome, empresa_razao_social, imobiliarias(nome))')
+        .or('status.eq.aprovada,contrato_cancelado_em.not.is.null').not('pasta_id', 'is', null).order('analisada_em', { ascending: false });
+      const ls = ((data as unknown as Linha[]) ?? []).filter((l) => l.contrato_cancelado_em || l.pastas?.status === 'aprovada');
       setLinhas(ls);
       // uma linha por unidade (proposta): cada unidade do mesmo cliente anda no seu ritmo
       const ids = ls.map((l) => l.pasta_id);
@@ -72,13 +94,8 @@ export function ListaContratos() {
     })();
   }, []);
 
-  const filtradas = useMemo(() => {
-    const t = busca.trim().toLowerCase();
-    return (linhas ?? []).filter((l) => !t || [l.codigo, l.pastas?.codigo, nomeCliente(l.pastas), l.unidades?.numero, l.pastas?.imobiliarias?.nome]
-      .some((x) => (x ?? '').toLowerCase().includes(t)));
-  }, [linhas, busca]);
-
   const etapa = (l: Linha) => {
+    if (l.contrato_cancelado_em) return ['Cancelado', 'sp-cancelada'];
     const r = regs[l.pasta_id];
     const e = envelopes[l.id];
     if (e === 'assinado') return ['Contrato assinado', 'sp-aprovada'];
@@ -90,6 +107,21 @@ export function ListaContratos() {
     return ['A iniciar', 'sp-incompleta'];
   };
 
+  const ETAPAS = ['A iniciar', 'Em conferência', 'Pronto para emitir', 'Emitido', 'Envelope montado', 'Contrato enviado', 'Contrato assinado', 'Cancelado'];
+  const contagem = useMemo(() => {
+    const c: Record<string, number> = {};
+    (linhas ?? []).forEach((l) => { const e = etapa(l)[0]; c[e] = (c[e] ?? 0) + 1; });
+    return c;
+  }, [linhas, regs, pagos, emitidos, envelopes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtradas = useMemo(() => {
+    const t = busca.trim().toLowerCase();
+    return (linhas ?? []).filter((l) => {
+      const e = etapa(l)[0];
+      if (filtro === 'ativos' ? e === 'Cancelado' : filtro !== 'todos' && e !== filtro) return false;
+      return !t || [l.codigo, l.pastas?.codigo, nomeCliente(l.pastas), l.unidades?.numero, l.pastas?.imobiliarias?.nome].some((x) => (x ?? '').toLowerCase().includes(t));
+    });
+  }, [linhas, busca, filtro, regs, pagos, emitidos, envelopes]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <section className="secao">
       <div className="secao-topo">
@@ -100,7 +132,14 @@ export function ListaContratos() {
       </div>
       <div className="cartao">
         <label className="busca-funil ct-busca"><Search size={16} /><input type="search" placeholder="Buscar por cliente, unidade, pasta, proposta ou imobiliária" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-        {!linhas ? <p className="vazio">Carregando…</p> : !filtradas.length ? <p className="vazio">Nenhuma proposta aprovada pronta para contrato.</p> : (
+        <div className="filtros-status" role="group" aria-label="Filtrar pela situação do contrato">
+          <button type="button" className={filtro === 'ativos' ? 'ativo' : ''} aria-pressed={filtro === 'ativos'} onClick={() => setFiltro('ativos')}>Em andamento ({(linhas ?? []).length - (contagem['Cancelado'] ?? 0)})</button>
+          {ETAPAS.filter((e) => contagem[e]).map((e) => (
+            <button key={e} type="button" className={filtro === e ? 'ativo' : ''} aria-pressed={filtro === e} onClick={() => setFiltro(e)}>{e} ({contagem[e]})</button>
+          ))}
+          <button type="button" className={filtro === 'todos' ? 'ativo' : ''} aria-pressed={filtro === 'todos'} onClick={() => setFiltro('todos')}>Todos ({(linhas ?? []).length})</button>
+        </div>
+        {!linhas ? <p className="vazio">Carregando…</p> : !filtradas.length ? <p className="vazio">{filtro === 'ativos' ? 'Nenhuma proposta aprovada pronta para contrato.' : 'Nenhum contrato nesta situação.'}</p> : (
           <div className="tabela-rolagem">
             <table className="tabela">
               <thead><tr><th>Cliente</th><th>Unidade</th><th>Pasta</th><th>Proposta</th><th>Imobiliária</th><th>Valor</th><th>Situação</th></tr></thead>
@@ -115,7 +154,7 @@ export function ListaContratos() {
                       <td className="mono">{l.codigo}</td>
                       <td>{l.pastas?.imobiliarias?.nome ?? '—'}</td>
                       <td>{l.resumo?.total ? fmtReal(l.resumo.total) : '—'}</td>
-                      <td><span className={`selo ${cls}`}>{rot}</span></td>
+                      <td><span className={`selo ${cls}`} title={l.contrato_cancelado_motivo ?? undefined}>{rot}</span></td>
                     </tr>
                   );
                 })}
@@ -131,8 +170,9 @@ export function ListaContratos() {
 interface Proposta {
   id: string; codigo: string; pasta_id: string; status: string; series: SerieContrato[]; parte_sinal?: number | null;
   comissao_pct?: number | null; coordenacao_pct?: number | null; coordenacao_parcelas?: number | null; imobiliaria_id?: string | null; criado_por_id?: string | null;
+  contrato_cancelado_em?: string | null; contrato_cancelado_por?: string | null; contrato_cancelado_motivo?: string | null;
   resumo: { total?: number; comissao?: number; comissao_imobiliaria?: number; comissao_coordenacao?: number } | null;
-  unidades: { numero: string } | null;
+  unidades: { numero: string; status?: string } | null;
 }
 interface PastaC {
   id: string; codigo: string; status: string; tipo_pessoa: 'pf' | 'pj'; estado_civil: EstadoCivil; regime_bens: string | null; conjuge_participa: boolean;
@@ -153,6 +193,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const [escolha, setEscolha] = useState<Record<TipoDocumento, boolean>>({ intermediacao: true, quadro_resumo: true, normas: true });
   const [intermed, setIntermed] = useState<DadosIntermediacao | null>(null);
   const [ocupado, setOcupado] = useState('');
+  const [motivoCanc, setMotivoCanc] = useState('');
+  const [abrirCanc, setAbrirCanc] = useState(false);
   const [erro, setErro] = useState('');
   const [comCarta, setComCarta] = useState(true);
   // data do contrato: vale para todos os documentos emitidos (Quadro Resumo, Normas e Carta Proposta)
@@ -161,7 +203,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const dataContrato = dataHoje || !outraData ? hojeISO() : outraData;
 
   const carregar = useCallback(async () => {
-    const { data: p } = await supabase.from('propostas').select('id, codigo, pasta_id, status, series, resumo, parte_sinal, comissao_pct, coordenacao_pct, coordenacao_parcelas, imobiliaria_id, criado_por_id, unidades(numero)').eq('id', id).maybeSingle();
+    const { data: p } = await supabase.from('propostas').select('id, codigo, pasta_id, status, series, resumo, parte_sinal, comissao_pct, coordenacao_pct, coordenacao_parcelas, imobiliaria_id, criado_por_id, contrato_cancelado_em, contrato_cancelado_por, contrato_cancelado_motivo, unidades(numero, status)').eq('id', id).maybeSingle();
     if (!p || (p as unknown as Proposta).status !== 'aprovada') { setErro('Proposta não encontrada ou não aprovada.'); return; }
     const pr = p as unknown as Proposta;
     setProp(pr);
@@ -290,6 +332,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     if (!(await confirmar({ titulo: `Emitir ${nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')}?`, texto: `Data do contrato: ${fmtData(dataContrato)}${dataHoje ? ' (hoje)' : ''}, em todos os documentos. Eles ficam registrados na pasta, com número, aguardando validação.`, confirmar: 'Emitir' }))) return;
     try {
       const { gerarDocumento } = await import('./gerador');
+      const semPdf: string[] = [];
       for (const t of tipos) {
         setOcupado(`Gerando ${NOME_DOCUMENTO[t]}…`);
         const ctx = contexto();
@@ -303,8 +346,14 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           supabase.storage.from('contratos').upload(caminhoDocx, docx, { contentType: DOCX }),
         ]);
         if (u1.error || u2.error) throw new Error('Falha ao guardar os arquivos.');
+        let caminhoPdf = caminho;
+        if (!caminhoPdf) {
+          setOcupado(`Convertendo ${NOME_DOCUMENTO[t]} para PDF…`);
+          caminhoPdf = await wordParaPdf(caminhoDocx);
+          if (!caminhoPdf) semPdf.push(NOME_DOCUMENTO[t]);
+        }
         const { error } = await supabase.rpc('registrar_contrato', {
-          p_pasta: pasta.id, p_proposta: prop.id, p_documento: t, p_nome: `${NOME_DOCUMENTO[t]} — Unidade ${ctx.unidade}`, p_caminho: caminho, p_caminho_docx: caminhoDocx,
+          p_pasta: pasta.id, p_proposta: prop.id, p_documento: t, p_nome: `${NOME_DOCUMENTO[t]} — Unidade ${ctx.unidade}`, p_caminho: caminhoPdf, p_caminho_docx: caminhoDocx,
           p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
         });
         if (error) throw new Error(error.message.includes('NAO_CONFERIDO') ? 'Confira as partes e o pagamento antes de emitir.' : 'Não foi possível registrar o documento.');
@@ -331,7 +380,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         });
         if (error) throw new Error('Não foi possível registrar a carta proposta.');
       }
-      avisar('Documentos emitidos. Confira e valide.');
+      avisar(semPdf.length ? `Documentos emitidos. Não foi possível converter para PDF: ${semPdf.join(', ')} (o PDF sai na D4Sign). ${ultimoErroPdf}` : 'Documentos emitidos. Confira e valide.');
     } catch (e) { avisar((e as Error).message, 'erro'); }
     finally { setOcupado(''); carregar(); }
   };
@@ -384,7 +433,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     const pdf = [...arquivos].find((f) => /\.pdf$/i.test(f.name));
     if (!docx && !pdf) { avisar('Envie o arquivo em Word (.docx) ou PDF.', 'erro'); return; }
     if ([docx, pdf].some((f) => f && f.size > 25 * 1024 * 1024)) { avisar('Arquivo maior que 25 MB.', 'erro'); return; }
-    if (!(await confirmar({ titulo: `Enviar versão ${c.versao + 1} do nº ${c.numero}?`, texto: `${[docx && 'Word', pdf && 'PDF'].filter(Boolean).join(' e ')} ajustado(s). A validação volta para pendente.${docx && !pdf ? ' O PDF desta versão será gerado pela D4Sign no envio para assinatura.' : ''}`, confirmar: 'Enviar versão' }))) return;
+    if (!(await confirmar({ titulo: `Enviar versão ${c.versao + 1} do nº ${c.numero}?`, texto: `${[docx && 'Word', pdf && 'PDF'].filter(Boolean).join(' e ')} ajustado(s). A validação volta para pendente.${docx && !pdf ? ' O PDF desta versão é gerado a partir do Word.' : ''}`, confirmar: 'Enviar versão' }))) return;
     setOcupado(`Enviando a versão ${c.versao + 1}…`);
     try {
       const base = `${pasta.id}/${crypto.randomUUID()}`;
@@ -394,10 +443,16 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         if (error) throw new Error('Falha ao guardar o arquivo.');
         return `${base}.${ext}`;
       };
-      const [cd, cp] = await Promise.all([sobe(docx, 'docx', DOCX), sobe(pdf, 'pdf', 'application/pdf')]);
+      const [cd, cp0] = await Promise.all([sobe(docx, 'docx', DOCX), sobe(pdf, 'pdf', 'application/pdf')]);
+      let cp = cp0, semPdf = false;
+      if (cd && !cp) {
+        setOcupado('Convertendo o Word para PDF…');
+        cp = await wordParaPdf(cd);
+        semPdf = !cp;
+      }
       const { error } = await supabase.rpc('enviar_versao_contrato', { p_id: c.id, p_caminho_docx: cd, p_caminho_pdf: cp });
       if (error) throw new Error(/JA_ENVIADO|EM_ENVELOPE/.test(error.message) ? 'Este documento está num envelope de assinatura. Descarte o envelope para ajustar.' : 'Não foi possível registrar a versão.');
-      avisar(`Versão ${c.versao + 1} registrada. Confira e valide.`);
+      avisar(semPdf ? `Versão ${c.versao + 1} registrada, mas a conversão para PDF não funcionou: o PDF sai na D4Sign. ${ultimoErroPdf}` : `Versão ${c.versao + 1} registrada. Confira e valide.`);
     } catch (e) { avisar((e as Error).message, 'erro'); }
     finally { setOcupado(''); carregar(); }
   };
@@ -411,6 +466,41 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     <span className={`ct-etapa ${feito ? 'feito' : ''}`}>{feito ? <CheckCircle2 size={16} /> : <Circle size={16} />} {titulo}</span>
   );
 
+  /** Cliente desistiu: cancela o envelope (se houver), os documentos emitidos e a proposta. A unidade não muda no espelho. */
+  const cancelarContrato = async () => {
+    if (!motivoCanc.trim()) { avisar('Informe o motivo do cancelamento.', 'erro'); return; }
+    const { data: evs } = await supabase.from('envelopes').select('id, status').eq('proposta_id', prop.id).in('status', ['preparado', 'enviado']);
+    const ativos = (evs ?? []) as { id: string; status: string }[];
+    const sobreEnvelope = ativos.some((e) => e.status === 'enviado') ? 'O envelope em assinatura será cancelado na D4Sign e os assinantes serão avisados. '
+      : ativos.length ? 'O envelope montado na D4Sign será descartado. ' : '';
+    if (!(await confirmar({
+      titulo: 'Cancelar o contrato?',
+      texto: `${sobreEnvelope}Os documentos emitidos e a proposta ${prop.codigo} ficam cancelados. A unidade ${prop.unidades?.numero ?? ''} continua como está no espelho: para liberá-la, mude o status no espelho.`,
+      confirmar: 'Cancelar contrato',
+    }))) return;
+    setOcupado('Cancelando o contrato…');
+    try {
+      for (const e of ativos) {
+        const r = await d4({ acao: e.status === 'enviado' ? 'cancelar' : 'descartar', envelope: e.id, motivo: `Contrato cancelado: ${motivoCanc.trim()}` });
+        if (r.erro) { avisar(`Não foi possível cancelar o envelope na D4Sign: ${r.erro}`, 'erro'); return; }
+      }
+      const { error } = await supabase.rpc('cancelar_contrato', { p_proposta: prop.id, p_motivo: motivoCanc.trim() });
+      if (error) { avisar(error.hint || error.message, 'erro'); return; }
+      avisar('Contrato cancelado. A unidade continua como está no espelho.');
+      setAbrirCanc(false); setMotivoCanc('');
+      carregar();
+    } finally { setOcupado(''); }
+  };
+  const contratoCancelado = !!prop.contrato_cancelado_em;
+  const iniciarConfeccao = async () => {
+    setOcupado('confeccao');
+    const { error } = await supabase.rpc('iniciar_confeccao', { p_proposta: prop.id });
+    setOcupado('');
+    if (error) { avisar(traduzirErro(error.message), 'erro'); return; }
+    avisar(`Unidade ${prop.unidades?.numero} em Confecção de contrato.`);
+    carregar();
+  };
+
   return (
     <section className="secao contrato">
       <button className="voltar" onClick={() => ir('/painel/contratos')}>‹ Contratos</button>
@@ -422,6 +512,20 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
             {pasta.imobiliarias?.nome && <> · {pasta.imobiliarias.nome}</>}{pj && <> · Pessoa jurídica</>}</p>
         </div>
       </div>
+      {contratoCancelado && (
+        <div className="cartao aviso-prop cancelada"><strong>Contrato cancelado</strong> em {new Date(prop.contrato_cancelado_em!).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{prop.contrato_cancelado_por ? ` por ${prop.contrato_cancelado_por}` : ''}: {prop.contrato_cancelado_motivo}</div>
+      )}
+      {!contratoCancelado && prop.unidades?.status === 'proposta' && (
+        <div className="cartao aviso-prop">
+          <div className="cartao-topo">
+            <div>
+              <h3>Iniciar a confecção do contrato</h3>
+              <p className="sub">A unidade {prop.unidades.numero} está em <strong>Proposta aprovada</strong> no espelho. Ao iniciar, ela passa para <strong>Confecção de contrato</strong>. Conferir o pagamento ou emitir o primeiro documento também inicia.</p>
+            </div>
+            <button type="button" className="botao primario" onClick={iniciarConfeccao} disabled={!!ocupado}>Iniciar confecção</button>
+          </div>
+        </div>
+      )}
       <div className="ct-etapas">
         <Etapa feito={ok.partes} titulo="1. Partes" /><Etapa feito={ok.unidade} titulo="2. Unidade" />
         <Etapa feito={ok.pagamento} titulo="3. Pagamento" /><Etapa feito={emit.some((c) => !c.cancelado_em)} titulo="4. Emissão" />
@@ -560,6 +664,27 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
 
       {emit.some((c) => !c.cancelado_em) && (
         <EnvelopeAssinatura pastaId={pasta.id} propostaId={prop.id} documentos={emit} dados={padronizar(reg?.dados ?? {})} temConjuge={temConj} pj={pj} emp={emp} imobiliariaId={pasta.imobiliaria_id} aoMudar={carregar} />
+      )}
+
+      {prop.status === 'aprovada' && !contratoCancelado && (
+        <div className="cartao ct-cancelar">
+          {!abrirCanc ? (
+            <div className="botoes-linha">
+              <button type="button" className="botao perigo" onClick={() => setAbrirCanc(true)} disabled={!!ocupado}>Cancelar contrato</button>
+              <span className="dica">Cliente desistiu: cancela o envelope (se houver), os documentos e a proposta desta unidade. A unidade não volta sozinha para disponível.</span>
+            </div>
+          ) : (
+            <>
+              <label className="campo-motivo">Motivo do cancelamento
+                <textarea rows={2} value={motivoCanc} onChange={(e) => setMotivoCanc(e.target.value)} placeholder="Ex.: cliente desistiu da compra." autoFocus />
+              </label>
+              <div className="botoes-linha">
+                <button type="button" className="botao" onClick={() => { setAbrirCanc(false); setMotivoCanc(''); }}>Voltar</button>
+                <button type="button" className="botao perigo" onClick={cancelarContrato} disabled={!!ocupado}>Cancelar contrato</button>
+              </div>
+            </>
+          )}
+        </div>
       )}
     </section>
   );

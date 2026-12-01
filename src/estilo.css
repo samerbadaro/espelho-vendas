@@ -21,7 +21,9 @@
 
   --disponivel: #2F8F57;
   --reservada: #2F63A8;
-  --proposta: #B0730F;
+  --proposta_enviada: #E0952F;
+  --proposta: #B4560E;
+  --confeccao: #9A7CC4;
   --contrato: #6A4A9C;
   --vendida: #B23A31;
   --bloqueada: #85877F;
@@ -169,12 +171,15 @@ textarea { resize: vertical; }
 /* ===== Cores por status (unidades) ===== */
 .s-disponivel { --cor: var(--disponivel); }
 .s-reservada  { --cor: var(--reservada); }
+.s-proposta_enviada { --cor: var(--proposta_enviada); }
 .s-proposta   { --cor: var(--proposta); }
+.s-confeccao  { --cor: var(--confeccao); }
 .s-contrato   { --cor: var(--contrato); }
 .s-vendida    { --cor: var(--vendida); }
 .s-bloqueada  { --cor: var(--bloqueada); }
 .s-permutante { --cor: var(--permutante); }
 .s-borda-disponivel { --cor: var(--disponivel); } .s-borda-reservada { --cor: var(--reservada); }
+.s-borda-proposta_enviada { --cor: var(--proposta_enviada); } .s-borda-confeccao { --cor: var(--confeccao); }
 .s-borda-proposta { --cor: var(--proposta); } .s-borda-contrato { --cor: var(--contrato); }
 .s-borda-vendida { --cor: var(--vendida); } .s-borda-bloqueada { --cor: var(--bloqueada); } .s-borda-permutante { --cor: var(--permutante); }
 .etiqueta { color: var(--cor); font-weight: 650; }
@@ -343,13 +348,13 @@ button.unidade:hover { transform: translateY(-1px) scale(1.05); position: relati
 .anteriores ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.875rem; }
 
 /* ===== Funil de vendas (kanban) ===== */
-.kanban { display: grid; grid-template-columns: repeat(5, minmax(220px, 1fr)); gap: 14px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.kanban { display: grid; grid-template-columns: repeat(7, minmax(210px, 1fr)); gap: 14px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
 .coluna { background: color-mix(in srgb, var(--apoio) 22%, #F4F4F2); border: 1px solid var(--borda); border-radius: var(--raio-g); padding: 12px; min-height: 360px; transition: background 0.12s, border-color 0.12s; }
 .coluna.sobre { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 10%, white); }
 .coluna-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 10px; border-bottom: 3px solid var(--k-cor, var(--borda-forte)); margin-bottom: 12px; }
 .coluna-topo h3 { margin: 0; font-size: 0.875rem; font-weight: 700; }
 .coluna-espelho { display: block; font-size: 0.6875rem; color: var(--tinta-3); margin-top: 2px; }
-.k-aprovada { --k-cor: var(--disponivel); } .k-reserva { --k-cor: var(--reservada); } .k-contrato_confeccao { --k-cor: var(--proposta); }
+.k-aprovada { --k-cor: var(--disponivel); } .k-reserva { --k-cor: var(--reservada); } .k-proposta_enviada { --k-cor: var(--proposta_enviada); } .k-proposta_aprovada { --k-cor: var(--proposta); } .k-contrato_confeccao { --k-cor: var(--confeccao); }
 .k-enviado_assinatura { --k-cor: var(--contrato); } .k-assinado { --k-cor: var(--vendida); }
 .coluna-cards { display: flex; flex-direction: column; gap: 10px; }
 .coluna-vazia { color: var(--tinta-3); font-size: 0.8125rem; text-align: center; padding: 18px 6px; border: 1px dashed var(--borda-forte); border-radius: 10px; margin: 0; }
@@ -1150,3 +1155,11 @@ td.ct-acoes > * + * { margin-left: 6px; }
 @media (max-width: 640px) { .espelho3d-legenda { max-width: 100%; right: 10px; top: 48px; } .espelho3d-tela { height: 62vh; } }
 .espelho3d-carregando { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 14px; background: rgba(14,22,38,.55); pointer-events: none; }
 .ct-tudo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 14px 0 8px; }
+.filtros-status { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.filtros-status button { font: inherit; font-size: 0.8125rem; padding: 4px 10px; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--superficie); color: var(--tinta-2); cursor: pointer; }
+.filtros-status button.ativo { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); }
+.as-relatorio { display: grid; gap: 12px; }
+.as-unidades { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.as-unidades button:not(.mini) { font: inherit; font-size: 0.8125rem; padding: 3px 9px; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--superficie); cursor: pointer; font-variant-numeric: tabular-nums; }
+.as-unidades button.ativo { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); }
+.as-relatorio tr.as-inicio td { border-top: 2px solid var(--borda-forte); }

@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, formatarDataHora } from '../dados';
 import { ir } from '../util';
-import { RefreshCw, Search } from 'lucide-react';
+import { FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 
 interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null }
 interface Envelope {
@@ -47,6 +47,7 @@ export function PainelAssinaturas() {
   const [atualizando, setAtualizando] = useState('');
   const [aviso, setAviso] = useState('');
   const [versao, setVersao] = useState(0);
+  const [vista, setVista] = useState<'quadro' | 'relatorio'>('quadro');
 
   /** Consulta a D4Sign para cada envelope em assinatura (uma chamada por envelope). */
   async function atualizarTodos() {
@@ -128,6 +129,12 @@ export function PainelAssinaturas() {
       </div>
       {aviso && <p className="sub">{aviso}</p>}
 
+      <div className="prop-vistas" role="tablist" aria-label="Visão">
+        <button role="tab" aria-selected={vista === 'quadro'} className={vista === 'quadro' ? 'ativa' : ''} onClick={() => setVista('quadro')}>Quadro por etapa</button>
+        <button role="tab" aria-selected={vista === 'relatorio'} className={vista === 'relatorio' ? 'ativa' : ''} onClick={() => setVista('relatorio')}>Relatório de assinaturas</button>
+      </div>
+      {vista === 'relatorio' ? <RelatorioAssinaturas linhas={linhas} /> : <>
+
       <div className="kpis as-kpis">
         <div className="kpi"><strong className="kpi-valor">{emAssinatura.length}</strong><span className="kpi-rotulo">Em assinatura</span><span className="kpi-detalhe">Enviados, faltando alguém</span></div>
         <div className="kpi"><strong className="kpi-valor">{parados}</strong><span className="kpi-rotulo">Parados há 2 dias ou mais</span><span className="kpi-detalhe">Sem nenhuma assinatura nova</span></div>
@@ -171,6 +178,91 @@ export function PainelAssinaturas() {
           );
         })}
       </div>
+      </>}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Relatório: uma linha por assinante, filtrando imobiliária, unidades e situação
+// ---------------------------------------------------------------------
+type LinhaQuadro = { e: Envelope; etapa: Etapa; lista: Assinante[]; cliente: string; unidade: string; imobiliaria: string };
+function RelatorioAssinaturas({ linhas }: { linhas: LinhaQuadro[] }) {
+  const [imob, setImob] = useState('');
+  const [unidades, setUnidades] = useState<string[]>([]);
+  const [situacao, setSituacao] = useState<'todas' | 'assinou' | 'falta'>('todas');
+  const [comCancelados, setComCancelados] = useState(false);
+  const imobs = useMemo(() => [...new Set(linhas.map((l) => l.imobiliaria))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [linhas]);
+  const daImob = linhas.filter((l) => (comCancelados || l.etapa !== 'cancelado') && (!imob || l.imobiliaria === imob));
+  const opcoesUnidade = [...new Set(daImob.map((l) => l.unidade))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const rotEnvelope: Record<string, string> = { preparado: 'Montado, não enviado', enviado: 'Em assinatura', assinado: 'Assinado por todos', cancelado: 'Cancelado' };
+  const tabela = daImob.filter((l) => !unidades.length || unidades.includes(l.unidade))
+    .sort((a, b) => a.imobiliaria.localeCompare(b.imobiliaria, 'pt-BR') || a.unidade.localeCompare(b.unidade, 'pt-BR', { numeric: true }))
+    .flatMap((l) => l.lista.map((a) => ({ l, a })))
+    .filter(({ a }) => situacao === 'todas' || (situacao === 'assinou' ? a.assinado : !a.assinado));
+  const total = tabela.length, assinados = tabela.filter((x) => x.a.assinado).length;
+
+  const exportar = () => {
+    const cab = ['Imobiliária', 'Unidade', 'Cliente', 'Proposta', 'Envelope', 'Ordem', 'Papel', 'Assinante', 'E-mail', 'Situação', 'Assinou em'];
+    const ls = tabela.map(({ l, a }) => [l.imobiliaria, l.unidade, l.cliente, l.e.propostas?.codigo ?? '', rotEnvelope[l.e.status] ?? l.e.status, a.ordem, a.papel, a.nome ?? '', a.email,
+      a.assinado ? 'Assinou' : 'Falta assinar', a.assinado_em ? formatarDataHora(a.assinado_em) : '']);
+    const csv = [cab, ...ls].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const el = document.createElement('a');
+    el.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
+    el.download = `assinaturas-${new Date().toISOString().slice(0, 10)}.csv`; el.click(); URL.revokeObjectURL(el.href);
+  };
+
+  return (
+    <div className="cartao as-relatorio">
+      <div className="grade-campos">
+        <label>Imobiliária
+          <select value={imob} onChange={(e) => { setImob(e.target.value); setUnidades([]); }}>
+            <option value="">Todas</option>
+            {imobs.map((i) => <option key={i} value={i}>{i}</option>)}
+          </select>
+        </label>
+        <label>Situação
+          <select value={situacao} onChange={(e) => setSituacao(e.target.value as typeof situacao)}>
+            <option value="todas">Todas as assinaturas</option><option value="assinou">Só quem assinou</option><option value="falta">Só quem falta assinar</option>
+          </select>
+        </label>
+        <label className="as-check"><input type="checkbox" checked={comCancelados} onChange={(e) => setComCancelados(e.target.checked)} /> Incluir envelopes cancelados</label>
+      </div>
+      <div className="as-unidades" role="group" aria-label="Unidades">
+        <span className="dica">Unidades ({unidades.length ? `${unidades.length} selecionada(s)` : 'todas'}):</span>
+        {opcoesUnidade.map((u) => (
+          <button key={u} type="button" className={unidades.includes(u) ? 'ativo' : ''} aria-pressed={unidades.includes(u)}
+            onClick={() => setUnidades((l) => (l.includes(u) ? l.filter((x) => x !== u) : [...l, u]))}>{u}</button>
+        ))}
+        {unidades.length > 0 && <button type="button" className="mini" onClick={() => setUnidades([])}>Limpar</button>}
+      </div>
+      <div className="botoes-linha">
+        <span className="sub">{assinados} de {total} assinatura(s) feita(s) · faltam {total - assinados}</span>
+        <button type="button" className="botao" onClick={exportar} disabled={!total}><FileSpreadsheet size={16} /> Exportar CSV</button>
+      </div>
+      {!total ? <p className="vazio">Nenhuma assinatura com esses filtros.</p> : (
+        <div className="tabela-rolagem">
+          <table className="tabela">
+            <thead><tr><th>Imobiliária</th><th>Unidade</th><th>Cliente</th><th>Envelope</th><th>Papel</th><th>Assinante</th><th>Situação</th></tr></thead>
+            <tbody>
+              {tabela.map(({ l, a }, i) => {
+                const primeiro = i === 0 || tabela[i - 1].l.e.id !== l.e.id;
+                return (
+                  <tr key={`${l.e.id}-${a.ordem}-${i}`} className={primeiro ? 'as-inicio' : ''}>
+                    <td>{primeiro ? l.imobiliaria : ''}</td>
+                    <td className="mono">{primeiro ? l.unidade : ''}</td>
+                    <td>{primeiro ? l.cliente : ''}</td>
+                    <td>{primeiro ? `${rotEnvelope[l.e.status] ?? l.e.status} (${l.lista.filter((x) => x.assinado).length}/${l.lista.length})` : ''}</td>
+                    <td>{a.papel}</td>
+                    <td>{a.nome || a.email}<br /><small className="dica">{a.email}</small></td>
+                    <td>{a.assinado ? <span className="selo sp-aprovada">Assinou{a.assinado_em ? ` ${formatarDataHora(a.assinado_em)}` : ''}</span> : <span className="selo sp-aguardando_analise">Falta assinar</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

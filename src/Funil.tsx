@@ -4,16 +4,19 @@ import { supabase } from './dados';
 import { ir } from './util';
 import { useDialogos } from './ui';
 
-type Etapa = 'aprovada' | 'reserva' | 'contrato_confeccao' | 'enviado_assinatura' | 'assinado';
+type Etapa = 'aprovada' | 'reserva' | 'proposta_enviada' | 'proposta_aprovada' | 'contrato_confeccao' | 'enviado_assinatura' | 'assinado';
 const ESPELHO: Record<Etapa, string> = {
-  aprovada: 'Disponível', reserva: 'Reservada', contrato_confeccao: 'Proposta recebida', enviado_assinatura: 'Contrato em assinatura', assinado: 'Vendida',
+  aprovada: 'Disponível', reserva: 'Reservada', proposta_enviada: 'Proposta enviada', proposta_aprovada: 'Proposta aprovada',
+  contrato_confeccao: 'Confecção de contrato', enviado_assinatura: 'Contrato em assinatura', assinado: 'Vendida',
 };
 
 const ETAPAS: { valor: Etapa; rotulo: string }[] = [
   { valor: 'aprovada', rotulo: 'Pasta aprovada' },
   { valor: 'reserva', rotulo: 'Reserva' },
-  { valor: 'contrato_confeccao', rotulo: 'Proposta aprovada' },
-  { valor: 'enviado_assinatura', rotulo: 'Enviado para assinatura' },
+  { valor: 'proposta_enviada', rotulo: 'Proposta enviada' },
+  { valor: 'proposta_aprovada', rotulo: 'Proposta aprovada' },
+  { valor: 'contrato_confeccao', rotulo: 'Confecção de contrato' },
+  { valor: 'enviado_assinatura', rotulo: 'Contrato em assinatura' },
   { valor: 'assinado', rotulo: 'Assinado / Vendido' },
 ];
 
@@ -33,7 +36,8 @@ interface Card {
 }
 
 const ETAPA_DO_STATUS: Record<string, Etapa> = {
-  reservada: 'reserva', proposta: 'contrato_confeccao', contrato: 'enviado_assinatura', vendida: 'assinado',
+  reservada: 'reserva', proposta_enviada: 'proposta_enviada', proposta: 'proposta_aprovada', confeccao: 'contrato_confeccao',
+  contrato: 'enviado_assinatura', vendida: 'assinado',
 };
 
 interface NegFunil {
