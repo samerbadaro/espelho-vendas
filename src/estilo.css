@@ -1172,3 +1172,8 @@ td.ct-acoes > * + * { margin-left: 6px; }
 .submissao.sem-pix { border-left-color: #E0952F; background: #FFF7EC; }
 .submissao.sem-pix label { display: grid; gap: 4px; margin-top: 8px; }
 .atalhos-unidade { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+/* cabeçalho que ordena (resumo das pastas) */
+th > button.ordenar { all: unset; cursor: pointer; display: inline; text-align: inherit; font: inherit; color: inherit; }
+th > button.ordenar:hover { text-decoration: underline; }
+th > button.ordenar:focus-visible { outline: 2px solid var(--destaque, #F07F40); outline-offset: 2px; border-radius: 2px; }
+th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--texto, #1d1d1b); }

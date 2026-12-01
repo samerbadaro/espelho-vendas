@@ -52,6 +52,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
     itens: [
       'Pasta: guias “Reservas”, “Propostas” e “Contratos” com tudo o que está ligado a ela, e botão “Abrir” para cada proposta e contrato.',
       'Espelho 3D: o número de cada unidade aparece na fachada.',
+      'Pastas: no resumo por imobiliária (ou por corretor), clique no título de uma coluna para ordenar; clique de novo para inverter.',
     ],
   },
   {

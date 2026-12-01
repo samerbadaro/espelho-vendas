@@ -1079,8 +1079,22 @@ function ResumoPastas({ pastas, chave, titulo, escopo }: {
     g[p.status] = (g[p.status] ?? 0) + 1;
     grupos.set(k, g);
   });
-  const linhas = [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
   const total = (g: Record<string, number>) => Object.values(g).reduce((a, b) => a + b, 0);
+  // ordenação pelo cabeçalho: nome (A→Z) ou qualquer coluna de números (maior primeiro); clicar de novo inverte
+  const [ordem, setOrdem] = useState<{ col: string; desc: boolean }>({ col: 'nome', desc: false });
+  const valor = (nome: string, g: Record<string, number>) => (ordem.col === 'nome' ? 0 : ordem.col === 'total' ? total(g) : g[ordem.col] ?? 0);
+  const linhas = [...grupos.entries()].sort((a, b) => {
+    const d = ordem.col === 'nome' ? a[0].localeCompare(b[0], 'pt-BR') : valor(a[0], a[1]) - valor(b[0], b[1]);
+    return (ordem.desc ? -d : d) || a[0].localeCompare(b[0], 'pt-BR');
+  });
+  const ordenar = (col: string) => setOrdem((o) => (o.col === col ? { col, desc: !o.desc } : { col, desc: col !== 'nome' }));
+  const cab = (col: string, rotulo: string) => (
+    <th key={col} aria-sort={ordem.col === col ? (ordem.desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className="ordenar" onClick={() => ordenar(col)} title="Clique para ordenar">
+        {rotulo}<span className="seta" aria-hidden="true">{ordem.col === col ? (ordem.desc ? ' ▼' : ' ▲') : ''}</span>
+      </button>
+    </th>
+  );
   const geral: Record<string, number> = {};
   linhas.forEach(([, g]) => Object.entries(g).forEach(([k, v]) => { geral[k] = (geral[k] ?? 0) + v; }));
   return (
@@ -1091,7 +1105,7 @@ function ResumoPastas({ pastas, chave, titulo, escopo }: {
         <div className="tabela-rolagem">
           <table className="tabela compacta numeros">
             <thead>
-              <tr><th>{titulo}</th>{STATUS_PASTA.map((s) => <th key={s.valor}>{s.rotulo}</th>)}<th>Total</th></tr>
+              <tr>{cab('nome', titulo)}{STATUS_PASTA.map((s) => cab(s.valor, s.rotulo))}{cab('total', 'Total')}</tr>
             </thead>
             <tbody>
               {linhas.map(([nome, g]) => (
