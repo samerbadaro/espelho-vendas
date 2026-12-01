@@ -44,9 +44,25 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '29/11/2026';
+export const REVISAO_MANUAL = '01/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '01/12/2026', titulo: 'Atalhos no espelho, vínculos na pasta e relatório gerencial',
+    itens: [
+      'Pasta: guias “Reservas”, “Propostas” e “Contratos” com tudo o que está ligado a ela, e botão “Abrir” para cada proposta e contrato.',
+      'Espelho 3D: o número de cada unidade aparece na fachada.',
+    ],
+  },
+  {
+    data: '01/12/2026', titulo: 'Novidades da equipe: limite por pasta, aprovação sem Pix e atalhos', papeis: EQUIPE,
+    itens: [
+      'Empreendimento: “Limite de unidades por pasta” (vazio = sem limite).',
+      'Pasta: o administrador pode “Aprovar sem Pix”, liberando reserva, proposta e contrato sem a submissão. A pasta aparece como “Aprovada sem Pix” até se regularizar.',
+      'Espelho: na unidade reservada, “Simular proposta”; com proposta, “Abrir proposta”; com proposta aprovada, “Abrir contrato”.',
+      'Espelho: “Relatório gerencial (PDF)” com indicadores, resumo por status, mapa por andar, imobiliárias e unidades em negociação. A planilha continua em “Planilha (CSV)”.',
+    ],
+  },
   {
     data: '29/11/2026', titulo: 'PDF gerado a partir do Word', papeis: EQUIPE,
     itens: [
@@ -326,7 +342,8 @@ export const CAPITULOS: Capitulo[] = [
           'Para “Proposta aprovada”, informe o valor da venda e o PV aprovado.',
           'Ao reservar, você pode clicar em “Reservar e simular proposta”: a unidade fica reservada e a proposta abre já com a unidade e a pasta escolhida (aparece quando o módulo de Propostas está liberado).',
           'Para desfazer uma negociação (voltar a disponível, bloquear ou permutar), o motivo é obrigatório. Se a unidade tiver proposta em análise, devolvida ou aprovada, contrato emitido ou envelope na D4Sign, a tela mostra o que impede e não deixa salvar: cancele antes a proposta (em Propostas) ou o contrato (em Contratos › “Cancelar contrato”). Cancelar não libera a unidade sozinho: depois, volte aqui e libere.',
-          'Para tirar a planilha de todas as unidades (status, pasta, cliente, imobiliária, proposta e etapa do contrato), clique em “Relatório de unidades”, no topo do espelho.',
+          'Com a unidade reservada (ou com proposta enviada) e sem proposta em andamento, o botão “Simular proposta” abre a proposta já com a unidade e a pasta da reserva. Se a unidade já tem proposta, aparece “Abrir proposta” (com o código e a situação); com a proposta aprovada, aparece também “Abrir contrato”.',
+          'No topo do espelho: “Relatório gerencial (PDF)” traz os indicadores (vendidas, em negociação, disponíveis, VGV vendido e em negociação), o resumo por status, o mapa por andar colorido, o quadro por imobiliária e a lista das unidades em negociação e vendidas. “Planilha (CSV)” traz todas as unidades com status, pasta, cliente, imobiliária, proposta e etapa do contrato, para abrir no Excel.',
           'Confirme. A mudança aparece na hora para todos e fica no histórico da unidade.',
         ],
         atencao: 'Se outra pessoa alterou a mesma unidade enquanto a janela estava aberta, o sistema avisa e não salva. Feche, confira o status atual e faça de novo.',
@@ -441,6 +458,19 @@ export const CAPITULOS: Capitulo[] = [
           'A pasta recebe o código de aprovação (PA) e vai para a análise da equipe.',
         ],
         atencao: 'Depois de submetida, a imobiliária e o corretor não editam mais os dados do comprador; só substituem documentos recusados. Para corrigir um dado, fale com a Sec. Vendas.',
+      },
+      {
+        titulo: 'Aprovar sem Pix', papeis: ['admin'],
+        passos: [
+          'Abra a pasta. No quadro “Aprovar sem Pix”, clique em “Aprovar sem Pix”.',
+          'Escreva o motivo (por exemplo, sinal pago por transferência) e clique em “Confirmar aprovação”. Confirme.',
+          'A pasta fica “Aprovada sem Pix”, recebe o código de aprovação (PA) se ainda não tinha e já pode reservar, receber proposta e seguir para o contrato, sem passar pela submissão e pela análise.',
+          'Quando o Pix e os documentos estiverem aprovados, a pasta passa a “Aprovada” sozinha. Para voltar atrás, use “Desfazer” (antes, libere as unidades da pasta).',
+        ],
+      },
+      {
+        titulo: 'Reservas, propostas e contratos da pasta', papeis: [...PARCEIROS, ...EQUIPE],
+        texto: 'No topo da pasta, as guias “Reservas”, “Propostas” e “Contratos” mostram tudo o que está ligado a ela: as unidades reservadas (e as reservas encerradas, com o motivo), as propostas com a situação e o botão “Abrir”, e, para a equipe, os documentos do contrato e a etapa da assinatura de cada proposta aprovada. O número ao lado de cada guia conta só o que está ativo.',
       },
       {
         titulo: 'Cliente desistiu', papeis: [...PARCEIROS, ...EQUIPE],
@@ -1037,6 +1067,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Identidade e módulos',
         itens: [
           'Nome do empreendimento, cidade, cores, fonte, logos e imagem do login. As mudanças aparecem no painel e na TV.',
+          'Limite de unidades por pasta: quantas unidades uma mesma pasta pode ter ao mesmo tempo (reserva, proposta, contrato ou venda). Vazio = sem limite. Quem tentar passar do limite, no espelho, no funil ou ao enviar a proposta, recebe o aviso.',
           'Módulos: ligue ou desligue cada parte do sistema. Desligar só tira do menu; nenhum dado é apagado.',
           'Propostas e Leads desligados continuam visíveis só para o administrador, para configurar e testar.',
         ],

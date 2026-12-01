@@ -6,7 +6,7 @@ import type { Session } from '@supabase/supabase-js';
 import {
   Home, FileSignature, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap, ScrollText, Megaphone, BookOpen,
   LineChart, PenLine,
-  FileSpreadsheet,
+  FileSpreadsheet, FileText,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
@@ -562,10 +562,16 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
         <div><h2>Espelho de unidades</h2><p className="sub">Toque em uma unidade para alterar o status.</p></div>
         <div className="botoes-linha">
           {(perfil.papel === 'admin' || perfil.papel === 'vendas') && (
-            <button type="button" className="botao" title="Todas as unidades com status, pasta, proposta e etapa do contrato (abre no Excel)"
-              onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho(); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
-              <FileSpreadsheet size={16} /> Relatório de unidades
-            </button>
+            <>
+              <button type="button" className="botao" title="Indicadores, resumo por status, mapa por andar, imobiliárias e unidades em negociação"
+                onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho('pdf'); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
+                <FileText size={16} /> Relatório gerencial (PDF)
+              </button>
+              <button type="button" className="botao" title="Todas as unidades com status, pasta, proposta e etapa do contrato (abre no Excel)"
+                onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho('csv'); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
+                <FileSpreadsheet size={16} /> Planilha (CSV)
+              </button>
+            </>
           )}
           <StatusConexao conectado={esp.conectado} />
         </div>
@@ -635,6 +641,7 @@ const ERROS: Record<string, string> = {
   PV_INVALIDO: 'O PV aprovado não pode ser negativo.',
   SEM_PERMISSAO: 'Seu usuário não tem permissão para alterar unidades.',
   UNIDADE_COM_PROCESSO: 'Esta unidade tem proposta ou contrato em andamento. Cancele antes para poder liberar.',
+  LIMITE_UNIDADES_PASTA: 'Esta pasta já atingiu o limite de unidades do empreendimento.',
 };
 
 const formatarPV = (v: number | null | undefined) =>
@@ -676,11 +683,14 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   // propostas em andamento da unidade: são canceladas se a unidade for liberada
   // processos em andamento da unidade (proposta, contrato emitido, envelope): enquanto houver, ela não pode ser liberada
   const [processos, setProcessos] = useState<string[]>([]);
+  /** atalhos do diálogo: propostas da unidade (para abrir) */
+  const [propsUnidade, setPropsUnidade] = useState<{ id: string; codigo: string; status: string }[]>([]);
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('propostas').select('id, codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)').eq('unidade_id', unidade.id);
       const ps = (data ?? []) as unknown as { id: string; codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[];
       const ids = ps.map((x) => x.id);
+      setPropsUnidade(ps.map((x) => ({ id: x.id, codigo: x.codigo, status: x.status })));
       const [{ data: ev }, { data: ct }] = ids.length ? await Promise.all([
         supabase.from('envelopes').select('proposta_id, status').in('proposta_id', ids).in('status', ['preparado', 'enviado']),
         supabase.from('contratos').select('proposta_id').in('proposta_id', ids).is('cancelado_em', null),
@@ -744,7 +754,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
     setSalvando(false);
     if (error) {
       const chave = Object.keys(ERROS).find((k) => error.message.includes(k));
-      setErro(chave === 'UNIDADE_COM_PROCESSO' && error.hint ? error.hint : chave ? ERROS[chave] : `Não foi possível salvar: ${error.message}`);
+      setErro(error.hint && ['UNIDADE_COM_PROCESSO', 'LIMITE_UNIDADES_PASTA'].includes(chave ?? '') ? error.hint : chave ? ERROS[chave] : `Não foi possível salvar: ${error.message}`);
       if (chave === 'CONFLITO') aoConflito();
       return;
     }
@@ -779,6 +789,33 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
             <div><dt>PV aprovado</dt><dd>{formatarPV(neg.pv_aprovado)}</dd></div>
           </dl>
         )}
+
+        {comPropostas && (() => {
+          const ativas = propsUnidade.filter((x) => ['rascunho', 'enviada', 'devolvida', 'aprovada'].includes(x.status));
+          const aprovada = ativas.find((x) => x.status === 'aprovada');
+          const simular = !ativas.some((x) => x.status !== 'rascunho') && ['reservada', 'proposta_enviada'].includes(unidade.status) && neg?.pasta_id;
+          if (!ativas.length && !simular) return null;
+          const rot: Record<string, string> = { rascunho: 'rascunho', enviada: 'em análise', devolvida: 'devolvida', aprovada: 'aprovada' };
+          return (
+            <div className="atalhos-unidade">
+              {simular && (
+                <button type="button" className="botao principal" onClick={() => ir(`/painel/propostas/nova?unidade=${encodeURIComponent(unidade.id)}&pasta=${encodeURIComponent(neg!.pasta_id!)}`)}>
+                  <FileSignature size={16} /> Simular proposta
+                </button>
+              )}
+              {ativas.map((x) => (
+                <button key={x.id} type="button" className="botao" onClick={() => ir(`/painel/propostas/${x.id}`)}>
+                  <FileSignature size={16} /> Abrir proposta {x.codigo} ({rot[x.status]})
+                </button>
+              ))}
+              {aprovada && (
+                <button type="button" className="botao" onClick={() => ir(`/painel/contratos/${aprovada.id}`)}>
+                  <ScrollText size={16} /> Abrir contrato
+                </button>
+              )}
+            </div>
+          );
+        })()}
 
         {mudouPorOutro && <p className="erro" role="alert">Esta unidade acabou de ser alterada por outra pessoa. Feche e abra de novo antes de mudar.</p>}
 

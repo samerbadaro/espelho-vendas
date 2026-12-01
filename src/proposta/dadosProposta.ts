@@ -140,10 +140,15 @@ const ERROS: Record<string, string> = {
   ENVELOPE_ATIVO: 'Há envelope montado ou em assinatura nesta proposta: use “Cancelar contrato” em Contratos.',
   CONTRATO_SEM_PROPOSTA_APROVADA: 'Só dá para cancelar o contrato de uma proposta aprovada.',
   UNIDADE_COM_PROCESSO: 'A unidade tem proposta ou contrato em andamento: cancele antes para poder liberá-la.',
+  LIMITE_UNIDADES_PASTA: 'A pasta atingiu o limite de unidades do empreendimento.',
   PROPOSTA_EM_GRUPO: 'Esta proposta faz parte de uma proposta conjunta: envie e analise pela visão conjunta.',
   SEM_CONTRAPROPOSTA: 'Esta proposta não tem contraproposta para aceitar.',
   CONTRAPROPOSTA_ALTERADA: 'A proposta foi alterada depois da contraproposta: envie para análise.',
   GRUPO_INCOMPLETO: 'A contraproposta precisa trazer todas as unidades da proposta conjunta.',
   PERMUTA_SEM_OBSERVACAO: 'Descreva a permuta nas observações da proposta antes de enviar.',
 };
-export const traduzirErro = (msg: string) => ERROS[Object.keys(ERROS).find((k) => msg.includes(k)) ?? ''] ?? msg;
+/** Mensagem para o usuário; quando o banco manda uma explicação (hint), ela vem junto. */
+export const traduzirErro = (msg: string, hint?: string | null) => {
+  const base = ERROS[Object.keys(ERROS).find((k) => msg.includes(k)) ?? ''] ?? msg;
+  return hint ? `${base} ${hint}` : base;
+};

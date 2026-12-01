@@ -1163,3 +1163,12 @@ td.ct-acoes > * + * { margin-left: 6px; }
 .as-unidades button:not(.mini) { font: inherit; font-size: 0.8125rem; padding: 3px 9px; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--superficie); cursor: pointer; font-variant-numeric: tabular-nums; }
 .as-unidades button.ativo { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); }
 .as-relatorio tr.as-inicio td { border-top: 2px solid var(--borda-forte); }
+
+/* Vínculos da pasta e aprovação sem Pix (01/12/2026) */
+.vinculos .abas { margin-bottom: 12px; }
+.vinculos table { width: 100%; }
+.vinculos tr.apagada td { color: var(--texto-suave, #8a8a80); }
+.selo.sem-pix { --fundo-selo: #FCEBD3; --cor-selo: #8A4B08; }
+.submissao.sem-pix { border-left-color: #E0952F; background: #FFF7EC; }
+.submissao.sem-pix label { display: grid; gap: 4px; margin-top: 8px; }
+.atalhos-unidade { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }

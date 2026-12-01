@@ -42,7 +42,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       .order('atualizada_em', { ascending: false }).limit(300);
     if (filtro) q = q.eq('status', filtro);
     q.then(({ data, error }) => {
-      if (error) setErro(traduzirErro(error.message)); else setLista((data ?? []) as never);
+      if (error) setErro(traduzirErro(error.message, error.hint)); else setLista((data ?? []) as never);
     });
   }, [filtro]);
 
@@ -171,7 +171,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       return;
     }
     const { data, error } = await supabase.from('propostas').select('*').eq('id', id).maybeSingle();
-    if (error || !data) { setErro(error ? traduzirErro(error.message) : 'Proposta não encontrada.'); return; }
+    if (error || !data) { setErro(error ? traduzirErro(error.message, error.hint) : 'Proposta não encontrada.'); return; }
     const p = data as PropostaSalva;
     let grupo: PropostaSalva[] = [];
     if (p.grupo_id) {
@@ -317,7 +317,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       }
       for (const x of existentes.filter((x) => !usadas.has(x.id))) {
         const { error } = await supabase.rpc('retirar_do_grupo', { p_id: x.id });
-        if (error) { avisar(traduzirErro(error.message), 'erro'); return null; }
+        if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return null; }
       }
       const fica = proposta && usadas.has(proposta.id) ? proposta.id : primeiro!;
       return { id: fica, grupo };
@@ -345,14 +345,14 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (!s) return;
     if (s.grupo) {
       const { data, error } = await supabase.rpc('enviar_grupo', { p_grupo: s.grupo });
-      if (error) { avisar(traduzirErro(error.message), 'erro'); ir(`/painel/propostas/${s.id}`); carregar(); return; }
+      if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); ir(`/painel/propostas/${s.id}`); carregar(); return; }
       const lista = (data ?? []) as PropostaSalva[];
       const e = lista.find((x) => x.status !== 'cancelada');
       avisar(e?.status === 'aprovada' ? 'Proposta conjunta aprovada automaticamente. As unidades foram para "Proposta aprovada".'
         : `Proposta conjunta enviada. Aprovação: ${e?.alcada ? ROTULO_ALCADA[e.alcada] : 'equipe'}.`);
     } else {
       const { data: enviada, error } = await supabase.rpc('enviar_proposta', { p_id: s.id });
-      if (error) { avisar(traduzirErro(error.message), 'erro'); if (!proposta) ir(`/painel/propostas/${s.id}`); return; }
+      if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); if (!proposta) ir(`/painel/propostas/${s.id}`); return; }
       const e = enviada as PropostaSalva | null;
       avisar(e?.status === 'aprovada' ? 'Proposta aprovada automaticamente. A unidade foi para "Proposta aprovada".'
         : `Proposta enviada. Aprovação: ${e?.alcada ? ROTULO_ALCADA[e.alcada] : 'equipe'}.`);
@@ -370,7 +370,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       ? await supabase.rpc('analisar_grupo', { p_grupo: grupoId, p_decisao: decisao, p_motivo: motivo.trim() || null })
       : await supabase.rpc('analisar_proposta', { p_id: decisao === 'cancelar-unidade' ? propostaVista!.id : proposta.id, p_decisao: decisao === 'cancelar-unidade' ? 'cancelada' : decisao, p_motivo: motivo.trim() || null });
     setSalvando(false);
-    if (error) { avisar(traduzirErro(error.message), 'erro'); return; }
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
     setAnalise(null); setMotivo('');
     avisar(decisao === 'aprovada' ? (grupoId ? 'Proposta conjunta aprovada. O espelho foi atualizado.' : 'Proposta aprovada. O espelho foi atualizado.') : 'Decisão registrada.');
     carregar();
@@ -395,7 +395,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       coordenacao_pct: estado.coordenacaoPct, coordenacao_parcelas: estado.coordenacaoParcelas,
     });
     setSalvando(true);
-    let error: { message: string } | null = null;
+    let error: { message: string; hint?: string } | null = null;
     if (grupoId) {
       const partes = distribuir(estado.series, pesos);
       const itens = membros.map((m) => {
@@ -407,7 +407,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       ({ error } = await supabase.rpc('contrapropor', { p_id: proposta.id, p_dados: dados(estado.series, estado.resultado), p_motivo: motivo.trim() }));
     }
     setSalvando(false);
-    if (error) { avisar(traduzirErro(error.message), 'erro'); return; }
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
     setMotivo(''); setModoContra(false);
     avisar('Contraproposta enviada ao corretor.');
     carregar();
@@ -422,7 +422,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     setSalvando(true);
     const { error } = await supabase.rpc('aceitar_contraproposta', { p_id: proposta.id });
     setSalvando(false);
-    if (error) { avisar(traduzirErro(error.message), 'erro'); return; }
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
     avisar('Contraproposta aceita. A proposta foi aprovada e o espelho foi atualizado.');
     carregar();
   };

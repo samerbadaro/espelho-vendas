@@ -30,6 +30,27 @@ const corDoStatus = (s: Status) => {
 
 interface Bloco { mesh: THREE.Mesh; unidade: Unidade }
 
+/** Número da unidade desenhado numa placa transparente, colada na frente do vidro (não recebe clique). */
+function placaNumero(numero: string, largura: number, altura: number) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d')!;
+  g.font = `bold ${numero.length > 4 ? 64 : 80}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = 'rgba(10, 16, 28, 0.85)'; g.lineJoin = 'round';
+  g.strokeText(numero, 128, 68);
+  g.fillStyle = '#ffffff';
+  g.fillText(numero, 128, 68);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  const h = Math.min(altura * 0.55, largura * 0.5);
+  const placa = new THREE.Mesh(new THREE.PlaneGeometry(h * 2, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  placa.raycast = () => {};
+  placa.renderOrder = 2;
+  return placa;
+}
+
 /** Modelo real do prédio (.glb compactado em gzip), carregado uma vez por sessão. */
 let modeloCache: Promise<THREE.Group> | null = null;
 function carregarModelo(url: string): Promise<THREE.Group> {
@@ -247,6 +268,11 @@ export default function Espelho3D({ unidades, recentes, aoSelecionar }: Props) {
         // um pouco para fora do vidro, no lado da fachada
         mesh.position.set((v.x0 + v.x1) / 2, z + 0.15 + (l.peDireito - 0.75) / 2, -(v.y + v.lado * 0.14));
         predio.add(mesh);
+        // número: na face de fora (para fora = -lado em Z)
+        const placa = placaNumero(u.numero, mesh.scale.x, mesh.scale.y);
+        placa.position.set(mesh.position.x, mesh.position.y, mesh.position.z - Math.sign(v.lado || 1) * 0.07);
+        if ((v.lado || 1) > 0) placa.rotation.y = Math.PI;
+        predio.add(placa);
         blocos.push({ mesh, unidade: u });
       }
       scene!.add(predio);
@@ -326,6 +352,10 @@ export default function Espelho3D({ unidades, recentes, aoSelecionar }: Props) {
       const mesh = new THREE.Mesh(geoVidro, mat);
       mesh.position.set(x, y + 0.05, lado * (CORR / 2 + PROF - 0.05));
       predio.add(mesh);
+      const placa = placaNumero(u.numero, LARG * 0.74, PE * 0.7);
+      placa.position.set(x, y + 0.05, lado * (CORR / 2 + PROF + 0.07));
+      if (lado < 0) placa.rotation.y = Math.PI;
+      predio.add(placa);
       const sacada = new THREE.Mesh(geoSacada, laje);
       sacada.position.set(x, y - PE / 2 + 0.07, lado * (CORR / 2 + PROF + 0.35));
       predio.add(sacada);

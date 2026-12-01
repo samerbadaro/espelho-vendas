@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { supabase, formatarDataHora } from './dados';
+import { supabase, formatarDataHora, rotuloStatus } from './dados';
 import { useDialogos } from './ui';
 import { FileSpreadsheet, BarChart3, FileArchive } from 'lucide-react';
 import { zipSync } from 'fflate';
@@ -14,7 +14,7 @@ interface PastaResumo {
   id: string; codigo: string; comprador_nome: string; comprador_cpf: string; status: StatusPasta; empresa_razao_social?: string | null;
   criada_em: string; imobiliaria_id: string; criado_por: string | null; criado_por_id: string | null;
   codigo_aprovacao: string | null; submetida_em: string | null;
-  imobiliarias: { nome: string } | null; unidades_numeros: string | null;
+  imobiliarias: { nome: string } | null; unidades_numeros: string | null; aprovada_sem_pix_em?: string | null;
 }
 
 const ehEquipe = (p: Perfil) => p.papel === 'admin' || p.papel === 'vendas';
@@ -45,7 +45,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
 
   useEffect(() => {
     supabase.from('pastas')
-      .select('id, codigo, codigo_aprovacao, submetida_em, comprador_nome, comprador_cpf, empresa_razao_social, status, criada_em, imobiliaria_id, criado_por, criado_por_id, imobiliarias(nome), unidades_numeros')
+      .select('id, codigo, codigo_aprovacao, submetida_em, comprador_nome, comprador_cpf, empresa_razao_social, status, criada_em, imobiliaria_id, criado_por, criado_por_id, imobiliarias(nome), unidades_numeros, aprovada_sem_pix_em')
       .order('criada_em', { ascending: false })
       .then(({ data, error }) => {
         if (error) setErro('Não foi possível carregar as pastas. Recarregue a página.');
@@ -78,7 +78,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
     const cab = ['Pasta', 'Aprovação (PA)', 'Cliente', 'Corretor', 'Imobiliária', 'Unidade', 'Status', 'Data de criação', 'Data de submissão'];
     const linhas = filtradas.map((p) => [
       p.codigo, p.codigo_aprovacao ?? '', p.comprador_nome, nomeCriador(p), p.imobiliarias?.nome ?? '',
-      p.unidades_numeros ?? '', rotuloPasta(p.status), formatarData(p.criada_em), p.submetida_em ? formatarData(p.submetida_em) : '',
+      p.unidades_numeros ?? '', rotuloDa(p), formatarData(p.criada_em), p.submetida_em ? formatarData(p.submetida_em) : '',
     ]);
     const csv = [cab, ...linhas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
@@ -158,7 +158,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
                 {equipe && <td data-rotulo="Imobiliária">{p.imobiliarias?.nome}</td>}
                 {verCriador && <td data-rotulo="Corretor">{nomeCriador(p) || <span className="pendente">Sem corretor</span>}</td>}
                 <td data-rotulo="Unidade">{p.unidades_numeros ?? '—'}</td>
-                <td><span className={`selo sp-${p.status}`}>{rotuloPasta(p.status)}</span></td>
+                <td><span className={`selo sp-${p.status}${p.aprovada_sem_pix_em ? ' sem-pix' : ''}`}>{rotuloDa(p)}</span></td>
                 <td data-rotulo="Cadastro">{formatarData(p.criada_em)}</td>
               </tr>
             ))}
@@ -186,7 +186,10 @@ interface Pasta {
   representante2?: Representante2 | null;
   desistencia_em?: string | null; desistencia_por?: string | null; desistencia_motivo?: string | null; status_antes_desistencia?: string | null;
   pix_devolvido_em?: string | null; pix_devolvido_por?: string | null; pix_devolucao_obs?: string | null;
+  aprovada_sem_pix_em?: string | null; aprovada_sem_pix_por?: string | null; aprovada_sem_pix_motivo?: string | null;
 }
+/** Rótulo do status, com o caso “Aprovada sem Pix” (decisão do administrador). */
+const rotuloDa = (p: { status: StatusPasta; aprovada_sem_pix_em?: string | null }) => (p.status === 'aprovada' && p.aprovada_sem_pix_em ? 'Aprovada sem Pix' : rotuloPasta(p.status));
 /** 2º representante legal (só pessoa jurídica). */
 interface Representante2 { nome: string; cpf: string; nascimento: string | null; telefone: string; email: string; profissao: string; estado_civil: EstadoCivil }
 const REP2_VAZIO: Representante2 = { nome: '', cpf: '', nascimento: null, telefone: '', email: '', profissao: '', estado_civil: 'solteiro' };
@@ -334,12 +337,13 @@ export function DetalhePasta({ id, perfil }: { id: string; perfil: Perfil }) {
             </p>
           )}
         </div>
-        {!nova && <span className={`selo grande sp-${pasta!.status}`}>{rotuloPasta(pasta!.status)}</span>}
+        {!nova && <span className={`selo grande sp-${pasta!.status}${pasta!.aprovada_sem_pix_em ? ' sem-pix' : ''}`}>{rotuloDa(pasta!)}</span>}
       </div>
 
       {!nova && podeAtribuir && <CorretorResponsavel pasta={pasta!} corretores={corretoresImob} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && equipe && <VincularUnidade pasta={pasta!} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && !equipe && pasta!.unidades_numeros && <p className="sub">{pasta!.unidades_numeros.includes(',') ? 'Unidades' : 'Unidade'}: <strong>{pasta!.unidades_numeros}</strong></p>}
+      {!nova && <VinculosPasta pastaId={id} equipe={equipe} recarga={recarga} />}
 
       <form className="cartao" onSubmit={salvar}>
         <div className="cartao-topo">
@@ -471,6 +475,7 @@ export function DetalhePasta({ id, perfil }: { id: string; perfil: Perfil }) {
       </form>
 
       {!nova && <Desistencia pasta={pasta!} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
+      {!nova && perfil.papel === 'admin' && !desistiu(pasta!.status) && <AprovacaoSemPix pasta={pasta!} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && !desistiu(pasta!.status) && <Submissao pasta={pasta!} equipe={equipe} aoSubmeter={() => setRecarga((n) => n + 1)} />}
       {!nova && pixIntegrado && <PixDaPasta pastaId={id} codigoPasta={pasta!.codigo} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && <Documentos pixIntegrado={pixIntegrado} pasta={pasta!} estadoCivil={pasta!.estado_civil} conjuge={conjugeNoContrato(pasta!.estado_civil, pasta!.regime_bens, pasta!.conjuge_participa, pasta!.tipo_pessoa)} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
@@ -490,6 +495,154 @@ function VincularUnidade({ pasta }: { pasta: Pasta; aoMudar?: () => void }) {
           ? 'As unidades são ligadas pela reserva no espelho ou pelo funil de vendas.'
           : 'A reserva fica disponível quando a documentação for aprovada.'}
       </span>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Vínculos da pasta: reservas no espelho, propostas e contratos
+// ---------------------------------------------------------------------
+type Vinculos = {
+  reservas: { id: string; ativa: boolean; criada_em: string; encerrada_em: string | null; motivo_encerramento: string | null; unidades: { numero: string; status: string } | null }[];
+  propostas: { id: string; codigo: string; nome: string | null; status: string; criada_em: string; enviada_em: string | null; analisada_em: string | null; contrato_cancelado_em: string | null; unidades: { numero: string } | null }[];
+  contratos: { id: string; numero: number; nome: string; versao: number; validacao: string; cancelado_em: string | null; proposta_id: string | null }[];
+  envelopes: { id: string; proposta_id: string | null; status: string; criado_em: string }[];
+};
+const ROT_PROP: Record<string, string> = { rascunho: 'Rascunho', enviada: 'Em análise', devolvida: 'Devolvida para ajuste', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada' };
+const ROT_ENV: Record<string, string> = { preparado: 'Envelope montado', enviado: 'Em assinatura', assinado: 'Assinado', cancelado: 'Envelope cancelado' };
+
+function VinculosPasta({ pastaId, equipe, recarga }: { pastaId: string; equipe: boolean; recarga: number }) {
+  const [v, setV] = useState<Vinculos | null>(null);
+  const [aba, setAba] = useState<'reservas' | 'propostas' | 'contratos'>('reservas');
+  useEffect(() => {
+    (async () => {
+      const [{ data: ns }, { data: ps }, { data: cs }, { data: es }] = await Promise.all([
+        supabase.from('negociacoes').select('id, ativa, criada_em, encerrada_em, motivo_encerramento, unidades(numero, status)').eq('pasta_id', pastaId).order('criada_em', { ascending: false }),
+        supabase.from('propostas').select('id, codigo, nome, status, criada_em, enviada_em, analisada_em, contrato_cancelado_em, unidades(numero)').eq('pasta_id', pastaId).order('criada_em', { ascending: false }),
+        equipe ? supabase.from('contratos').select('id, numero, nome, versao, validacao, cancelado_em, proposta_id').eq('pasta_id', pastaId).order('numero') : Promise.resolve({ data: [] }),
+        equipe ? supabase.from('envelopes').select('id, proposta_id, status, criado_em').eq('pasta_id', pastaId).order('criado_em', { ascending: false }) : Promise.resolve({ data: [] }),
+      ]);
+      setV({ reservas: (ns ?? []) as never, propostas: (ps ?? []) as never, contratos: (cs ?? []) as never, envelopes: (es ?? []) as never });
+    })();
+  }, [pastaId, equipe, recarga]);
+  if (!v) return null;
+  const ativas = v.reservas.filter((r) => r.ativa);
+  const propsAtivas = v.propostas.filter((p) => !['recusada', 'cancelada'].includes(p.status));
+  const contratosAtivos = v.contratos.filter((c) => !c.cancelado_em);
+  const abas: { k: typeof aba; t: string; n: number }[] = [
+    { k: 'reservas', t: 'Reservas', n: ativas.length },
+    { k: 'propostas', t: 'Propostas', n: propsAtivas.length },
+    ...(equipe ? [{ k: 'contratos' as const, t: 'Contratos', n: new Set(contratosAtivos.map((c) => c.proposta_id)).size }] : []),
+  ];
+  const unidadeDaProposta = (id: string | null) => v.propostas.find((p) => p.id === id)?.unidades?.numero ?? '—';
+  const codigoDaProposta = (id: string | null) => v.propostas.find((p) => p.id === id)?.codigo ?? '—';
+  const comContrato = [...new Set([...v.contratos.map((c) => c.proposta_id), ...v.envelopes.map((e) => e.proposta_id)].filter((x): x is string => !!x))];
+  return (
+    <div className="cartao vinculos">
+      <div className="abas" role="tablist">
+        {abas.map((a) => (
+          <button key={a.k} role="tab" aria-selected={aba === a.k} className={aba === a.k ? 'ativa' : ''} onClick={() => setAba(a.k)}>
+            {a.t} <span className="contagem">{a.n}</span>
+          </button>
+        ))}
+      </div>
+      {aba === 'reservas' && (v.reservas.length ? (
+        <table className="tabela compacta">
+          <thead><tr><th>Unidade</th><th>Status no espelho</th><th>Desde</th><th>Situação</th></tr></thead>
+          <tbody>{v.reservas.map((r) => (
+            <tr key={r.id} className={r.ativa ? '' : 'apagada'}>
+              <td><strong>{r.unidades?.numero ?? '—'}</strong></td>
+              <td>{r.ativa && r.unidades ? <span className={`etiqueta s-${r.unidades.status}`}>{rotuloStatus(r.unidades.status as never)}</span> : '—'}</td>
+              <td>{formatarData(r.criada_em)}</td>
+              <td>{r.ativa ? 'Ativa' : `Encerrada em ${r.encerrada_em ? formatarData(r.encerrada_em) : '—'}${r.motivo_encerramento ? `: ${r.motivo_encerramento}` : ''}`}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="vazio">Nenhuma unidade reservada para esta pasta.</p>)}
+      {aba === 'propostas' && (v.propostas.length ? (
+        <table className="tabela compacta">
+          <thead><tr><th>Proposta</th><th>Unidade</th><th>Situação</th><th>Data</th><th /></tr></thead>
+          <tbody>{v.propostas.map((p) => (
+            <tr key={p.id} className={['recusada', 'cancelada'].includes(p.status) ? 'apagada' : ''}>
+              <td><strong>{p.codigo}</strong>{p.nome ? ` · ${p.nome}` : ''}</td>
+              <td>{p.unidades?.numero ?? '—'}</td>
+              <td>{ROT_PROP[p.status] ?? p.status}{p.contrato_cancelado_em ? ' (contrato cancelado)' : ''}</td>
+              <td>{formatarData((p.status === 'aprovada' ? p.analisada_em : p.enviada_em) ?? p.criada_em)}</td>
+              <td><button className="botao pequeno" onClick={() => ir(`/painel/propostas/${p.id}`)}>Abrir</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      ) : <p className="vazio">Nenhuma proposta para esta pasta.</p>)}
+      {aba === 'contratos' && (comContrato.length ? (
+        <table className="tabela compacta">
+          <thead><tr><th>Proposta</th><th>Unidade</th><th>Documentos</th><th>Assinatura</th><th /></tr></thead>
+          <tbody>{comContrato.map((pid) => {
+            const docs = v.contratos.filter((c) => c.proposta_id === pid && !c.cancelado_em);
+            const env = v.envelopes.find((e) => e.proposta_id === pid && e.status !== 'cancelado') ?? v.envelopes.find((e) => e.proposta_id === pid);
+            return (
+              <tr key={pid}>
+                <td><strong>{codigoDaProposta(pid)}</strong></td>
+                <td>{unidadeDaProposta(pid)}</td>
+                <td>{docs.length ? docs.map((c) => `nº ${c.numero} ${c.nome.split(' — ')[0]} (v${c.versao}${c.validacao === 'validado' ? ', validado' : ''})`).join('; ') : 'Nenhum documento ativo'}</td>
+                <td>{env ? ROT_ENV[env.status] ?? env.status : 'Sem envelope'}</td>
+                <td><button className="botao pequeno" onClick={() => ir(`/painel/contratos/${pid}`)}>Abrir</button></td>
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      ) : <p className="vazio">Nenhum contrato emitido para esta pasta.</p>)}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Aprovada sem Pix: decisão do administrador, sem passar pela submissão
+// ---------------------------------------------------------------------
+function AprovacaoSemPix({ pasta, aoMudar }: { pasta: Pasta; aoMudar: () => void }) {
+  const { avisar, confirmar } = useDialogos();
+  const [abrir, setAbrir] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  if (pasta.status === 'aprovada' && !pasta.aprovada_sem_pix_em) return null;
+  if (pasta.aprovada_sem_pix_em) {
+    const desfazer = async () => {
+      if (!(await confirmar({ titulo: 'Desfazer a aprovação sem Pix?', texto: 'A pasta volta ao status dos documentos (e do Pix).', confirmar: 'Desfazer' }))) return;
+      const { error } = await supabase.rpc('desfazer_aprovacao_sem_pix', { p_pasta: pasta.id });
+      if (error) { avisar(error.hint || 'Não foi possível desfazer.', 'erro'); return; }
+      avisar('Aprovação sem Pix desfeita.'); aoMudar();
+    };
+    return (
+      <div className="submissao sem-pix">
+        <div>
+          <p><strong>Aprovada sem Pix</strong> por {pasta.aprovada_sem_pix_por} em {formatarDataHora(pasta.aprovada_sem_pix_em)}.</p>
+          <p className="dica">Motivo: {pasta.aprovada_sem_pix_motivo}. Quando o Pix e os documentos estiverem aprovados, a pasta passa a “Aprovada” sozinha.</p>
+        </div>
+        <button className="botao" onClick={desfazer}>Desfazer</button>
+      </div>
+    );
+  }
+  const aprovar = async () => {
+    setErro('');
+    if (texto.trim().length < 3) { setErro('Informe o motivo.'); return; }
+    if (!(await confirmar({ titulo: 'Aprovar a pasta sem o Pix?', texto: 'A pasta fica “Aprovada sem Pix”, recebe o código de aprovação (PA) se ainda não tiver e já pode reservar, receber proposta e seguir para o contrato.', confirmar: 'Aprovar sem Pix' }))) return;
+    setEnviando(true);
+    const { error } = await supabase.rpc('aprovar_pasta_sem_pix', { p_pasta: pasta.id, p_motivo: texto });
+    setEnviando(false);
+    if (error) { setErro(error.message.includes('SEM_PERMISSAO') ? 'Só o administrador aprova sem Pix.' : 'Não foi possível aprovar. Tente novamente.'); return; }
+    avisar('Pasta aprovada sem Pix.'); setAbrir(false); setTexto(''); aoMudar();
+  };
+  return (
+    <div className="submissao sem-pix">
+      <div>
+        <p><strong>Aprovar sem Pix</strong> (somente administrador)</p>
+        <p className="dica">Libera a pasta para reserva, proposta e contrato sem o Pix do sinal e sem esperar a submissão e a análise.</p>
+        {abrir && <label className="largo">Motivo<textarea rows={2} value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={300} placeholder="Ex.: sinal pago por transferência, comprovante a caminho" /></label>}
+        {erro && <p className="erro">{erro}</p>}
+      </div>
+      {abrir
+        ? <button className="botao principal" disabled={enviando} onClick={aprovar}>{enviando ? 'Aprovando…' : 'Confirmar aprovação'}</button>
+        : <button className="botao" onClick={() => setAbrir(true)}>Aprovar sem Pix</button>}
     </div>
   );
 }

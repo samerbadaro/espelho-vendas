@@ -31,6 +31,9 @@ export function Empreendimento() {
   const { avisar } = useDialogos();
   const [f, setF] = useState<Campos | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const temLimite = 'limite_unidades_pasta' in marca;
+  const [limite, setLimite] = useState('');
+  useEffect(() => { setLimite(marca.limite_unidades_pasta ? String(marca.limite_unidades_pasta) : ''); }, [marca.limite_unidades_pasta]);
 
   useEffect(() => {
     if (marca.nome_empreendimento && !f) setF({
@@ -54,12 +57,15 @@ export function Empreendimento() {
     e.preventDefault();
     if (f.nome_empreendimento.trim().length < 2) { avisar('Informe o nome do empreendimento.', 'erro'); return; }
     if (!HEX.test(f.cor_primaria) || !HEX.test(f.cor_destaque) || !HEX.test(f.cor_apoio)) { avisar('As cores precisam estar no formato #RRGGBB.', 'erro'); return; }
+    const lim = limite.trim() ? Number(limite) : null;
+    if (lim != null && (!Number.isInteger(lim) || lim < 1 || lim > 50)) { avisar('O limite de unidades por pasta vai de 1 a 50 (ou vazio, sem limite).', 'erro'); return; }
     setSalvando(true);
     const { error } = await supabase.from('config').update({
       nome_empreendimento: f.nome_empreendimento.trim(), cidade: f.cidade?.trim() || null,
       cor_primaria: f.cor_primaria, cor_destaque: f.cor_destaque, cor_apoio: f.cor_apoio, fonte: f.fonte, logo_url: f.logo_url,
       logo_escuro_url: f.logo_escuro_url, imagem_login_url: f.imagem_login_url,
       ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, f[m.k]])), atualizado_em: new Date().toISOString(),
+      ...(temLimite ? { limite_unidades_pasta: lim } : {}),
     }).eq('id', 1);
     setSalvando(false);
     if (error) { avisar('Não foi possível salvar. Tente novamente.', 'erro'); return; }
@@ -78,6 +84,12 @@ export function Empreendimento() {
           <div className="grade-campos">
             <label>Nome do empreendimento<input value={f.nome_empreendimento} onChange={(e) => muda('nome_empreendimento', e.target.value)} maxLength={80} required /></label>
             <label>Cidade<input value={f.cidade ?? ''} onChange={(e) => muda('cidade', e.target.value)} maxLength={60} placeholder="Ex.: Rio Verde, GO" /></label>
+            {temLimite && (
+              <label>Limite de unidades por pasta
+                <input type="number" min={1} max={50} inputMode="numeric" value={limite} onChange={(e) => setLimite(e.target.value)} placeholder="Sem limite" />
+                <span className="dica">Vale para reserva, proposta e funil. Vazio = sem limite.</span>
+              </label>
+            )}
           </div>
         </div>
 
