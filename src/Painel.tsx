@@ -525,12 +525,16 @@ function Casca({ perfil }: { perfil: Perfil }) {
           <span />
         </header>
         <main>
+          {(itemAtual?.g || atual === '/painel/contratos' || atual === '/painel/assinaturas') && (
+          <div className="cabeca-pagina">
           {itemAtual?.g && <nav className="trilha" aria-label="Você está em">{itemAtual.g} <span aria-hidden="true">›</span> {itemAtual.r}</nav>}
           {(atual === '/painel/contratos' || atual === '/painel/assinaturas') && equipe && propostasVisiveis && (
             <div className="abas-pagina" role="tablist">
               <a href="/painel/contratos" role="tab" aria-selected={atual === '/painel/contratos'} className={atual === '/painel/contratos' ? 'ativa' : ''} onClick={navegar('/painel/contratos')}>Contratos</a>
               <a href="/painel/assinaturas" role="tab" aria-selected={atual === '/painel/assinaturas'} className={atual === '/painel/assinaturas' ? 'ativa' : ''} onClick={navegar('/painel/assinaturas')}>Assinaturas</a>
             </div>
+          )}
+          </div>
           )}
           {pagina}
         </main>
