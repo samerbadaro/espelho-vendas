@@ -4,6 +4,8 @@ import { supabase } from '../dados';
 import { ir, type Perfil } from '../util';
 import { useDialogos } from '../ui';
 import { EditorProposta, type EstadoEditor } from './Proposta';
+import { EditorLote } from './EditorLote';
+import { nomeLote } from '../Loteamento';
 import {
   alcadaPrevista, carregarContexto, doBanco, paraBanco, resumoDe, rotuloProposta, traduzirErro, ROTULO_ALCADA, STATUS_PROPOSTA,
   type Contexto, type PropostaSalva, type StatusProposta,
@@ -278,8 +280,9 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const pastaPendente = !pastaId || (!!pasta && pasta.status !== 'aprovada');
   const temErro = estado?.resultado.avisos.some((a) => a.nivel === 'erro') ?? true;
   const temPermuta = estado?.series.some((s) => s.periodicidade === 'Permuta') ?? false;
-  const pvPct = estado ? Math.round((estado.resultado.proposta.vpl / estado.resultado.tabela.vpl) * 10000) / 100 : 0;
-  const alcada = alcadaPrevista(ctx.comercial, pvPct, (estado?.resultado.comissao.naoCoberta ?? 1) <= 0.005);
+  const horizontal = ctx.horizontal;
+  const pvPct = estado && !horizontal ? Math.round((estado.resultado.proposta.vpl / estado.resultado.tabela.vpl) * 10000) / 100 : 0;
+  const alcada = horizontal ? (estado?.plano?.alcada ?? 'vendas') : alcadaPrevista(ctx.comercial, pvPct, (estado?.resultado.comissao.naoCoberta ?? 1) <= 0.005);
   const faltaPermuta = temPermuta && !obs.trim();
   const pesos = unidadesSel.length > 1 ? pesosPorPreco(ctx.cfg, unidadesSel) : [1];
   const codigos = membros.length > 1 ? membros.map((m) => m.codigo).join(' + ') : proposta?.codigo ?? '';
@@ -302,6 +305,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         pasta_id: pastaId || null, observacoes: obs.trim() || null, nome: nomeProposta.trim() || null,
         comissao_pct: estado.comissaoPct, parte_sinal: estado.parteSinal,
         coordenacao_pct: estado.coordenacaoPct, coordenacao_parcelas: estado.coordenacaoParcelas,
+        ...(estado.plano ? { plano: estado.plano } : {}),
         ...(modo === 'atualizar' ? { tabela_id: ctx.tabela.id } : {}),
       };
       if (!ehGrupo) {
@@ -366,7 +370,10 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
     const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${codigoPasta(pasta)} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
     const deQuem = ehGrupo ? `as ${unidadesSel.length} propostas serão aprovadas juntas` : 'a proposta será aprovada na hora';
-    const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta aprovada".`
+    const textoAlcada = horizontal
+      ? (alcada === 'automatica' ? 'Dentro do plano e com o sinal cobrindo a comissão: a proposta será aprovada na hora e o lote irá para "Proposta aprovada".'
+        : `Fora do plano (${(estado?.plano?.motivos ?? []).join('; ') || 'regras da tabela'}): a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}. O lote vai para "Proposta enviada" no espelho já no envio.`)
+      : alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta aprovada".`
       : `PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%${ehGrupo ? ' no conjunto' : ''}: a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}. ${ehGrupo ? 'As unidades vão' : 'A unidade vai'} para "Proposta enviada" no espelho já no envio.`;
     if (!(await confirmar({ titulo: ehGrupo ? 'Enviar a proposta conjunta?' : 'Enviar proposta?', texto: `${textoAlcada} Depois de enviada, ela só volta a ser editada se for devolvida para ajuste.${avisoPasta}`, confirmar: 'Enviar proposta' }))) return;
     const s = await salvar();
@@ -476,6 +483,13 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         logoUrl: ctx.logoUrl, corDestaque: ctx.corDestaque,
         imobiliaria: (im as { nome: string } | null)?.nome ?? '', corretor: proposta ? proposta.criado_por_nome ?? proposta.criado_por ?? '' : perfil.nome || perfil.email,
         series: estado.series, resultado: estado.resultado, observacoes: obs,
+        lote: horizontal && estado.plano ? (() => {
+          const u0 = unidadeVista ?? unidadesSel[0];
+          const pl = ctx.planos.find((x) => x.id === estado.plano!.plano_id);
+          const juros = pl?.sistema === 'price' ? `, Tabela Price a ${(estado.plano!.juros_am * 100).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}% a.m.` : ', sem juros';
+          return { quadra: u0?.quadra ?? '', lote: u0?.lote ?? '', plano: `${pl?.nome ?? 'Plano'}${juros}${pl?.indice ? `, correção ${pl.indice}` : ', parcelas fixas'}`,
+            correcao: pl?.indice ? `${pl.indice}` : null, valor: estado.plano!.valor };
+        })() : null,
       };
       await (formato === 'docx' ? gerarCartaWord : gerarCarta)(dados, { simples: true });
     } catch { avisar('Não foi possível gerar a carta proposta.', 'erro'); }
@@ -577,10 +591,13 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
               ? <>A pasta {codigoPasta(pasta)}, de {pasta.comprador_nome}, está com a documentação <strong>{ROTULO_PASTA[pasta.status] ?? 'não aprovada'}</strong>.</>
               : <>A proposta não tem pasta do comprador vinculada.</>}{' '}A proposta só pode ser aprovada depois que a documentação for aprovada em Pastas. Até lá, ela continua em análise e a unidade não muda no espelho.</p>
           )}
-          {propostaVista.alcada === 'admin' && perfil.papel !== 'admin' && <span className="dica">PV de {(propostaVista.resumo.pv_pct_grupo ?? propostaVista.resumo.pv_pct)?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%: abaixo da alçada da Sec. Vendas, só o administrador aprova.</span>}
+          {horizontal && (propostaVista.plano?.motivos?.length ?? 0) > 0 && <span className="dica">Fora do plano: {propostaVista.plano!.motivos!.join('; ')}.</span>}
+          {!horizontal && propostaVista.alcada === 'admin' && perfil.papel !== 'admin' && <span className="dica">PV de {(propostaVista.resumo.pv_pct_grupo ?? propostaVista.resumo.pv_pct)?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%: abaixo da alçada da Sec. Vendas, só o administrador aprova.</span>}
           <div className="botoes-linha">
             {(propostaVista.alcada !== 'admin' || perfil.papel === 'admin') && <button className="botao ok" onClick={() => analisar('aprovada')} disabled={salvando || pastaPendente} title={pastaPendente ? 'Aprove a documentação da pasta antes' : undefined}>Aprovar</button>}
-            <button className="botao" onClick={() => { setModoContra(true); setVerOriginal(false); setAnalise(null); }} title="Altere a grade e devolva ao corretor com a sua contraproposta (ou só com o motivo, sem alterar)">Devolver com contraproposta</button>
+            {horizontal
+              ? <button className="botao" onClick={() => setAnalise('devolvida')} title="Devolva ao corretor com o motivo do ajuste">Devolver para ajuste</button>
+              : <button className="botao" onClick={() => { setModoContra(true); setVerOriginal(false); setAnalise(null); }} title="Altere a grade e devolva ao corretor com a sua contraproposta (ou só com o motivo, sem alterar)">Devolver com contraproposta</button>}
             <button className="botao" onClick={() => setAnalise('recusada')}>Recusar</button>
           </div>
         </div>
@@ -652,10 +669,10 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       <div className="prop-bloco prop-unidade">
         {(conjunta ? unidadeIds : [propostaVista?.unidade_id ?? '']).map((uid, i) => (
           <label key={i}>
-            <span>{unidadeIds.length > 1 && conjunta ? `Unidade ${i + 1}` : 'Unidade'}</span>
+            <span>{horizontal ? 'Lote' : unidadeIds.length > 1 && conjunta ? `Unidade ${i + 1}` : 'Unidade'}</span>
             <span className="prop-unidade-escolha">
               <select value={uid} onChange={(e) => trocarUnidade(i, e.target.value)} disabled={!editavel || !conjunta || modoContra || modo === 'atualizar'}>
-                {ctx.unidades.filter((u) => u.id === uid || (!unidadeIds.includes(u.id) && simulavel(u.status))).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
+                {ctx.unidades.filter((u) => u.id === uid || (!unidadeIds.includes(u.id) && simulavel(u.status))).map((u) => <option key={u.id} value={u.id}>{u.quadra ? nomeLote(u) : u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
               </select>
               {editavel && !modoContra && conjunta && unidadeIds.length > 1 && (
                 <button type="button" className="botao-icone" onClick={() => removerUnidade(i)} aria-label={`Tirar a unidade ${ctx.unidades.find((u) => u.id === uid)?.numero ?? ''}`} title="Tirar esta unidade"><X size={14} /></button>
@@ -663,11 +680,11 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
             </span>
           </label>
         ))}
-        {editavel && !modoContra && conjunta && (
+        {editavel && !modoContra && conjunta && !horizontal && (
           <div className="prop-mais-unidade"><button type="button" className="botao pequeno" onClick={adicionarUnidade}><Plus size={14} /> Adicionar unidade</button></div>
         )}
         <div><span>Área{conjunta && unidadesSel.length > 1 ? ' (soma)' : ''}</span><strong>{alvo.unidade.area.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} m²</strong></div>
-        <div><span>Tabela · captação</span><strong>{ctx.tabela.nome} · {(conjunta && unidadesSel.length > 1 ? [...new Set(unidadesSel.map((u) => u.tabela))] : [alvo.unidade.tabela]).map((t) => ctx.cfg.nomesTabelas?.[t] ?? t).join(', ')}</strong></div>
+        {horizontal ? <div><span>Tabela</span><strong>{ctx.tabela.nome}</strong></div> : <div><span>Tabela · captação</span><strong>{ctx.tabela.nome} · {(conjunta && unidadesSel.length > 1 ? [...new Set(unidadesSel.map((u) => u.tabela))] : [alvo.unidade.tabela]).map((t) => ctx.cfg.nomesTabelas?.[t] ?? t).join(', ')}</strong></div>}
         <div><span>Preço de tabela{conjunta && unidadesSel.length > 1 ? ' (soma)' : ''}</span><strong>{fmtReal(conjunta ? precoTotal : precoUnidade(alvo.cfg, alvo.unidade))}</strong></div>
         <div><span>Entrega</span><strong>{fmtData(ctx.comercial.mes_entrega).slice(3)}</strong></div>
         <label className="prop-pasta">
@@ -691,18 +708,28 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         <p className="erro" role="alert">{reservaDeOutraPasta.map((u) => `A reserva da unidade ${u.numero} é da pasta ${situacao[u.id]!.reserva!.codigo}, e a pasta escolhida nesta proposta é ${pasta ? codigoPasta(pasta) : 'outra'}.`).join(' ')} A reserva não bate com a pasta escolhida: reserve a unidade com a pasta correta no espelho (ou escolha a pasta da reserva) antes de enviar.</p>
       )}
 
-      <EditorProposta
-        key={`${unidadeIds.join(',')}-${vista ?? 'conjunta'}-${chaveEditor}`}
-        cfg={alvo.cfg} unidade={alvo.unidade} hoje={hoje}
-        dataMinima={dataBase}
-        dias={ctx.comercial.dias_vencimento}
-        seriesIniciais={seriesIniciais ?? aplicarModelo(alvo.cfg, alvo.unidade, 'tabela', { dia: 10, hoje })}
-        comissaoInicial={proposta?.comissao_pct} parteInicial={proposta?.parte_sinal}
-        coordParcelasInicial={proposta?.coordenacao_parcelas ?? undefined} nomeCoordenacao={ctx.comercial.coordenacao_comercial} coordPctInicial={proposta?.coordenacao_pct ?? undefined}
-        somenteLeitura={!editavel} podeEditarComissao={equipe}
-        aoMudar={setEstado}
-        observacoes={obs}
-      />
+      {horizontal ? (ctx.planos.length ? (
+        <EditorLote
+          key={`${unidadeIds.join(',')}-${chaveEditor}`}
+          cfg={alvo.cfg} unidade={alvo.unidade} planos={ctx.planos} dataBase={dataBase} dias={ctx.comercial.dias_vencimento}
+          escolhaInicial={proposta?.plano ?? null} somenteLeitura={!editavel || modoContra} podeAjustarCondicoes={equipe}
+          automatica={ctx.comercial.alcada_automatica !== false}
+          aoMudar={setEstado}
+        />
+      ) : <p className="alerta">A tabela vigente não tem planos de pagamento. O administrador cadastra em “Montar empreendimento”, etapa Tabela de vendas.</p>) : (
+        <EditorProposta
+          key={`${unidadeIds.join(',')}-${vista ?? 'conjunta'}-${chaveEditor}`}
+          cfg={alvo.cfg} unidade={alvo.unidade} hoje={hoje}
+          dataMinima={dataBase}
+          dias={ctx.comercial.dias_vencimento}
+          seriesIniciais={seriesIniciais ?? aplicarModelo(alvo.cfg, alvo.unidade, 'tabela', { dia: 10, hoje })}
+          comissaoInicial={proposta?.comissao_pct} parteInicial={proposta?.parte_sinal}
+          coordParcelasInicial={proposta?.coordenacao_parcelas ?? undefined} nomeCoordenacao={ctx.comercial.coordenacao_comercial} coordPctInicial={proposta?.coordenacao_pct ?? undefined}
+          somenteLeitura={!editavel} podeEditarComissao={equipe}
+          aoMudar={setEstado}
+          observacoes={obs}
+        />
+      )}
 
       <div className="prop-bloco">
         <label className={`campo-motivo${faltaPermuta ? ' obrigatorio' : ''}`}>

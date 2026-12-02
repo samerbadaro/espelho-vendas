@@ -105,3 +105,25 @@ console.log('ok — motor da proposta confere com a planilha');
   assert.equal(M.somarMesesData('2027-01-31', 1), '2027-02-28');
   console.log('ok — prazo máximo para destacar a comissão');
 }
+
+// Lote: planos conferem com a planilha do Vale dos Buritis (QD01LT01, 1.459,89 m² × R$ 775 × 1,0506)
+{
+  const L = await import('../src/proposta/lote.ts');
+  const preco = 1188664.34;
+  const base = { id: 'p', nome: 'p', desconto: 0, sinal_pct: 0.075, sinal_vezes: 6, juros_am: 0.006434, carencia: true, indice: 'IPCA' };
+  const fixo = { ...base, saldo: [{ periodicidade: 'Mensais' as const, pct: 1, qtd: 24 }], juros_am: 0, sistema: 'sem_juros' as const, carencia: false };
+  const p180 = { ...base, saldo: [{ periodicidade: 'Mensais' as const, pct: 1, qtd: 180 }], sistema: 'price' as const };
+  const misto = { ...base, saldo: [{ periodicidade: 'Mensais' as const, pct: 0.45, qtd: 180 }, { periodicidade: 'Semestrais' as const, pct: 0.55, qtd: 30 }], sistema: 'price' as const };
+  const s = (p: typeof p180) => L.seriesDoPlano(p, L.escolhaPadrao(p), preco, '2026-12-02', 10);
+  perto(s(fixo)[0].valor, 14858.3, 0.02, 'sinal 6x');
+  perto(s(fixo)[1].valor, 45813.1, 0.05, '24 fixas');
+  perto(s(p180)[1].valor, 10736.37, 0.05, '180 mensais Price');
+  perto(s(misto)[1].valor, 4831.37, 0.05, '180 mensais (45%)');
+  perto(s(misto)[2].valor, 36004.84, 0.05, '30 semestrais (55%)');
+  assert.equal(s(p180)[1].vencimento, '2027-06-10', 'mensais começam depois do sinal');
+  const e = { ...L.escolhaPadrao(p180), sinal_pct: 0.05 };
+  assert.equal(L.regrasDoPlano(p180, e, true, true).alcada, 'vendas', 'sinal menor vai para a Sec. Vendas');
+  assert.equal(L.regrasDoPlano(p180, { ...L.escolhaPadrao(p180), juros_am: 0.005 }, true, true).alcada, 'admin', 'juros menor vai para o administrador');
+  assert.equal(L.regrasDoPlano(p180, L.escolhaPadrao(p180), true, true).alcada, 'automatica');
+  console.log('ok — lote: planos iguais à planilha e alçada por regra');
+}

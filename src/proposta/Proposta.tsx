@@ -1,3 +1,4 @@
+import type { EscolhaLote } from './lote';
 import { useEffect, useMemo, useState } from 'react';
 import {
   aplicarModelo, calcular, dataDaParcela, fmtData, fmtMes, fmtNum, fmtPct, fmtReal, mesesEntre, novoId, ordenarSeries,
@@ -34,7 +35,7 @@ function CelulaNumero({ valor, casas = 2, aoMudar, rotulo }: { valor: number; ca
   );
 }
 
-export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal: number; coordenacaoPct: number; coordenacaoParcelas: number; resultado: Resultado }
+export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal: number; coordenacaoPct: number; coordenacaoParcelas: number; resultado: Resultado; plano?: EscolhaLote }
 
 export function EditorProposta({
   cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial, coordPctInicial, coordParcelasInicial, nomeCoordenacao,

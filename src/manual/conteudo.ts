@@ -49,6 +49,14 @@ export const REVISAO_MANUAL = '02/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
   {
+    data: '02/12/2026', titulo: 'Proposta de lote',
+    itens: [
+      'No loteamento, a proposta usa os planos de pagamento da tabela (à vista, parcelas fixas, Tabela Price, mensais com semestrais), sem cálculo de valor presente.',
+      'A aprovação segue o plano: dentro dele aprova sozinha; fora dele, a tela mostra o motivo e quem aprova.',
+      'Administrador: planos de pagamento em “Montar empreendimento”, etapa Tabela de vendas.',
+    ],
+  },
+  {
     data: '02/12/2026', titulo: 'Proposta só para unidade livre; comissão por empreendimento',
     itens: [
       'Só unidades Disponíveis ou Reservadas aparecem para simular e entram em proposta nova (em todos os empreendimentos).',
@@ -356,6 +364,7 @@ export const CAPITULOS: Capitulo[] = [
           '1. Dados: nome, sigla, cidade, tipo, fase e foto do card. Clique em “Salvar dados”.',
           '2. Unidades. Prédio: informe primeiro e último andar, unidades por andar, área e tipologia de cada final e clique em “Criar unidades”. Loteamento: clique em “Baixar modelo”, preencha quadra, lote, área e classificação (frente, fundos, esquina e status inicial são opcionais) e use “Enviar planilha”. Se houver erro, nada é gravado e a lista aparece na tela.',
           '3. Tabela de vendas. Loteamento: clique em “Criar tabela”, informe o R$/m² de cada classificação, o fator de ajuste e o plano (sinal %, vezes do sinal e mensais), clique em “Calcular preços” e depois em “Ativar tabela agora”. Prédio: use a tela Tabela de vendas (arquivo base).',
+          'Ainda na etapa 3 (loteamento), em “Planos de pagamento”: cada plano tem nome, desconto, sinal (% e até quantas vezes), séries do saldo (mensais, semestrais ou anuais, % do saldo e número máximo de parcelas), saldo sem juros ou pela Tabela Price (juros ao mês e, se marcado, juros durante o sinal) e o índice de correção. Clique em “Salvar planos”; vale para as próximas propostas.',
           '4. Implantação (loteamento): envie a imagem do projeto. O lote da vez aparece em “Marque: QD 01 · LT 01”; clique no centro dele na imagem e o sistema passa para o próximo. “Pular” deixa para depois, “Desfazer” tira o último ponto e a lista permite refazer qualquer lote.',
           '5. Comercial e equipe: atalhos para logo e módulos, dados comerciais (comissão, entrega, vendedora), acessos das imobiliárias e alçadas da proposta.',
           '6. Revisão e ativação: confira lotes ou unidades, VGV de tabela e pendências, e clique em “Ativar empreendimento”. Só ativa com unidades e tabela vigente.',
@@ -673,6 +682,17 @@ export const CAPITULOS: Capitulo[] = [
           'Clique em “Aprovar”, “Devolver com contraproposta” ou “Recusar” (com o motivo). A contraproposta é feita sobre o total, na aba “Conjunta”, e dividida entre as unidades pelo preço de tabela. Se uma unidade não puder ser aprovada (por exemplo, já negociada no espelho), nenhuma é aprovada e o sistema avisa o motivo.',
           'Para cancelar uma unidade só depois da aprovação (desistência de uma delas), abra a aba da unidade e clique em “Cancelar só esta unidade”. “Cancelar a proposta conjunta”, na aba “Conjunta”, cancela todas.',
         ],
+      },
+      {
+        titulo: 'Proposta de lote (loteamento)', papeis: TODOS,
+        passos: [
+          'Em “Nova proposta”, escolha o lote (só aparecem Disponíveis ou Reservados) e a pasta do comprador.',
+          'Em “Plano de pagamento”, clique no plano: o cartão mostra o sinal, as parcelas e os juros de cada um.',
+          'Ajuste o sinal (%), as vezes do sinal, o número de parcelas de cada série e o dia de vencimento. A tabela abaixo mostra as parcelas; não há valor presente.',
+          'O quadro “Aprovação” diz quem aprova: dentro do plano, aprova sozinha; sinal menor, mais vezes, prazo maior ou sinal sem cobrir a comissão vão para a Sec. Vendas; desconto maior ou juros menores, para o administrador.',
+          'Salve e envie como qualquer proposta. A equipe vê os motivos “Fora do plano” e aprova, recusa ou usa “Devolver para ajuste”.',
+        ],
+        dica: 'A comissão do lote é calculada sobre o valor do lote (com desconto), sem os juros das parcelas. Proposta conjunta de lotes ainda não existe: faça uma por lote.',
       },
       {
         titulo: 'Buscar propostas', papeis: TODOS,

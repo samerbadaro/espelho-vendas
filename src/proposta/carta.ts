@@ -18,6 +18,8 @@ export interface DadosCarta {
   unidade: { numero: string; area: number; andar: number | null }; pasta: DadosPasta | null;
   imobiliaria: string; corretor: string; series: Serie[]; resultado: Resultado; observacoes: string | null;
   logoUrl?: string | null; corDestaque?: string;
+  /** loteamento: quadra, lote e plano de pagamento (sem pavimento, vaga e escaninho) */
+  lote?: { quadra: string; lote: string; plano: string; correcao: string | null; valor: number } | null;
   /** Dados conferidos (leitura com IA) — quando informados, substituem os da pasta e preenchem tudo (RG, endereço, regime…). */
   partes?: PartesCarta | null;
   /** Data do local e data (ex.: data do contrato). Sem ela, vale a data da proposta. */
@@ -90,7 +92,12 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
 
   // Imóvel
   b.push({ k: 'secao', t: 'Imóvel' });
-  campos([
+  if (d.lote) campos([
+    [{ r: 'Empreendimento', v: d.empreendimento, span: 2 }, { r: 'Quadra · lote', v: `${d.lote.quadra} · ${d.lote.lote}` }],
+    [{ r: 'Área', v: `${fmtNum(d.unidade.area)} m²` }, { r: 'Valor do lote', v: fmtReal(d.lote.valor) }, { r: 'Total das parcelas', v: fmtReal(d.resultado.proposta.total) }],
+    [{ r: 'Plano de pagamento', v: d.lote.plano, span: 3 }],
+  ]);
+  else campos([
     [{ r: 'Empreendimento', v: d.empreendimento, span: 2 }, { r: 'Unidade', v: d.unidade.numero }],
     [{ r: 'Pavimento', v: d.unidade.andar != null ? `${d.unidade.andar}º` : '—' }, { r: 'Área privativa', v: `${fmtNum(d.unidade.area)} m²` }, { r: 'Vaga', v: c.vaga ?? 'Não inclui' }],
     [{ r: 'Escaninho', v: c.escaninho ?? 'Não inclui' }, { r: 'Valor da proposta', v: fmtReal(d.resultado.proposta.total) }],
@@ -144,7 +151,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     const fin = s.periodicidade === 'Financiamento';
     return [
       ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
-      s.periodicidade === 'Sinal' ? 'Fixa' : fin || s.periodicidade === 'Permuta' ? '—' : 'INCC até o habite-se',
+      s.periodicidade === 'Sinal' ? 'Fixa' : fin || s.periodicidade === 'Permuta' ? '—' : d.lote ? (d.lote.correcao ? d.lote.correcao : 'Fixa') : 'INCC até o habite-se',
       s.periodicidade === 'Sinal' ? c.forma_sinal : fin ? 'Financiamento bancário' : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
     ];
   };
@@ -183,7 +190,8 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
   if (!simples || linhasCom.length) {
     b.push({ k: 'secao', t: 'Intermediação imobiliária', minimo: 50 });
     b.push({ k: 'texto', t: 'Paga pelo proponente diretamente aos intermediários, com as parcelas do sinal; não integra o preço do imóvel.', tam: 8.5, cinza: true });
-    const total = d.resultado.proposta.total;
+    // percentual sobre o valor do imóvel (no lote, o valor com desconto, sem os juros)
+    const total = d.lote ? d.lote.valor : d.resultado.proposta.total;
     b.push({
       k: 'tabela',
       head: ['Intermediador', 'Função', '%', 'Valor', 'Vencimento'],

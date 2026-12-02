@@ -7,6 +7,7 @@ import { useDialogos } from './ui';
 import { EnvioImagem } from './Empreendimento';
 import { Implantacao, nomeLote } from './Loteamento';
 import { comBase } from './rotaEmp';
+import type { ItemSaldo, Plano } from './proposta/lote';
 import { ir } from './util';
 
 interface Situacao {
@@ -347,6 +348,87 @@ function EtapaTabela({ s, recarregar }: P) {
           <p className="dica">Para agendar a virada para outro dia, ative pela {linkTabela}.</p>
         </>
       )}
+      {s.tipo === 'horizontal' && (s.tabela_vigente || rascunho) && <PlanosLote tabela={(s.tabela_vigente ?? rascunho)!} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+type ItemSaldoTxt = { periodicidade: ItemSaldo['periodicidade']; pct: string; qtd: string };
+type PlanoTxt = { id: string; nome: string; desconto: string; sinal_pct: string; sinal_vezes: string; juros_am: string; sistema: Plano['sistema']; carencia: boolean; indice: string; saldo: ItemSaldoTxt[] };
+const pt = (v: number, casas = 4) => (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const paraTxt = (p: Plano): PlanoTxt => ({ id: p.id, nome: p.nome, desconto: pt(p.desconto), sinal_pct: pt(p.sinal_pct), sinal_vezes: String(p.sinal_vezes), juros_am: pt(p.juros_am),
+  sistema: p.sistema, carencia: p.carencia, indice: p.indice ?? '', saldo: p.saldo.map((x) => ({ periodicidade: x.periodicidade, pct: pt(x.pct), qtd: String(x.qtd) })) });
+const deTxt = (p: PlanoTxt): Plano => ({ id: p.id, nome: p.nome.trim(), desconto: (num(p.desconto) ?? 0) / 100, sinal_pct: (num(p.sinal_pct) ?? 0) / 100,
+  sinal_vezes: Number(p.sinal_vezes) || 1, juros_am: p.sistema === 'price' ? (num(p.juros_am) ?? 0) / 100 : 0, sistema: p.sistema, carencia: p.sistema === 'price' && p.carencia,
+  indice: p.indice.trim() || null, saldo: p.saldo.map((x) => ({ periodicidade: x.periodicidade, pct: (num(x.pct) ?? 0) / 100, qtd: Number(x.qtd) || 1 })) });
+
+/** Planos de pagamento do loteamento (valem na proposta do lote; sem valor presente). */
+function PlanosLote({ tabela }: { tabela: string }) {
+  const { avisar } = useDialogos();
+  const [planos, setPlanos] = useState<PlanoTxt[] | null>(null);
+  useEffect(() => {
+    supabase.from('tabelas_preco').select('parametros').eq('id', tabela).maybeSingle()
+      .then(({ data }) => setPlanos((((data?.parametros as { planos?: Plano[] } | null)?.planos) ?? []).map(paraTxt)));
+  }, [tabela]);
+  if (!planos) return null;
+  const muda = (i: number, x: Partial<PlanoTxt>) => setPlanos(planos.map((p, k) => (k === i ? { ...p, ...x } : p)));
+  const mudaSaldo = (i: number, j: number, x: Partial<ItemSaldoTxt>) => muda(i, { saldo: planos[i].saldo.map((y, k) => (k === j ? { ...y, ...x } : y)) });
+  const novo = () => setPlanos([...planos, { id: `p${Date.now().toString(36)}`, nome: '', desconto: '0', sinal_pct: '7,5', sinal_vezes: '6', juros_am: '0', sistema: 'sem_juros', carencia: false, indice: 'IPCA', saldo: [{ periodicidade: 'Mensais', pct: '100', qtd: '60' }] }]);
+  const salvar = async () => {
+    const { error } = await supabase.rpc('salvar_planos', { p_tabela: tabela, p_planos: planos.map(deTxt) });
+    if (error) {
+      const m = error.message;
+      avisar(m.includes('SALDO_NAO_SOMA_100') ? 'Em cada plano, as séries do saldo precisam somar 100% (só o à vista, com sinal de 100%, fica sem saldo).'
+        : m.includes('PLANO_SEM_NOME') ? 'Dê um nome a cada plano.' : m.includes('PLANO_INVALIDO') ? 'Confira os números do plano (sinal até 60 vezes, desconto até 50%, juros até 5% ao mês, até 480 parcelas).' : erro(m), 'erro');
+      return;
+    }
+    avisar('Planos salvos. Valem para as próximas propostas.');
+  };
+  return (
+    <div className="planos-editor">
+      <h3>Planos de pagamento</h3>
+      <p className="dica">O corretor escolhe um destes planos na proposta do lote. Dentro do plano, a proposta aprova sozinha (se a aprovação automática estiver ligada nos parâmetros); sinal menor, mais vezes ou prazo maior vão para a Sec. Vendas; desconto maior ou juros menores, para o administrador.</p>
+      {planos.map((p, i) => (
+        <fieldset key={p.id} className="plano-editor">
+          <div className="grade-campos">
+            <label>Nome<input value={p.nome} onChange={(e) => muda(i, { nome: e.target.value })} placeholder="Sinal 6x + 180 mensais" /></label>
+            <label>Desconto (%)<input inputMode="decimal" value={p.desconto} onChange={(e) => muda(i, { desconto: e.target.value })} /></label>
+            <label>Sinal (%)<input inputMode="decimal" value={p.sinal_pct} onChange={(e) => muda(i, { sinal_pct: e.target.value })} /></label>
+            <label>Sinal em até (vezes)<input type="number" min={1} max={60} value={p.sinal_vezes} onChange={(e) => muda(i, { sinal_vezes: e.target.value })} /></label>
+            <label>Saldo
+              <select value={p.sistema} onChange={(e) => muda(i, { sistema: e.target.value as Plano['sistema'] })}>
+                <option value="sem_juros">Sem juros</option><option value="price">Tabela Price</option>
+              </select>
+            </label>
+            {p.sistema === 'price' && <label>Juros (% ao mês)<input inputMode="decimal" value={p.juros_am} onChange={(e) => muda(i, { juros_am: e.target.value })} /></label>}
+            <label>Correção (índice)<input value={p.indice} onChange={(e) => muda(i, { indice: e.target.value })} placeholder="IPCA (vazio = parcelas fixas)" /></label>
+          </div>
+          {p.sistema === 'price' && <label className="interruptor-simples"><input type="checkbox" checked={p.carencia} onChange={(e) => muda(i, { carencia: e.target.checked })} /> Juros sobre o saldo durante o sinal</label>}
+          <table className="tabela">
+            <thead><tr><th>Série do saldo</th><th>% do saldo</th><th>Parcelas (máximo)</th><th /></tr></thead>
+            <tbody>
+              {p.saldo.map((x, j) => (
+                <tr key={j}>
+                  <td><select value={x.periodicidade} onChange={(e) => mudaSaldo(i, j, { periodicidade: e.target.value as ItemSaldo['periodicidade'] })}>
+                    <option>Mensais</option><option>Semestrais</option><option>Anuais</option></select></td>
+                  <td><input inputMode="decimal" value={x.pct} onChange={(e) => mudaSaldo(i, j, { pct: e.target.value })} /></td>
+                  <td><input type="number" min={1} max={480} value={x.qtd} onChange={(e) => mudaSaldo(i, j, { qtd: e.target.value })} /></td>
+                  <td><button type="button" className="botao pequeno" onClick={() => muda(i, { saldo: p.saldo.filter((_, k) => k !== j) })}>Tirar</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="botoes-linha">
+            <button type="button" className="botao pequeno" onClick={() => muda(i, { saldo: [...p.saldo, { periodicidade: 'Semestrais', pct: '0', qtd: '10' }] })}>Adicionar série</button>
+            <button type="button" className="botao pequeno" onClick={() => setPlanos(planos.filter((_, k) => k !== i))}>Excluir plano</button>
+          </div>
+        </fieldset>
+      ))}
+      <div className="acoes">
+        <button type="button" className="botao" onClick={novo}>Novo plano</button>
+        <button type="button" className="botao principal" onClick={salvar}>Salvar planos</button>
+      </div>
     </div>
   );
 }

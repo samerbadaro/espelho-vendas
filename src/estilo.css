@@ -1482,3 +1482,14 @@ button.pino:hover { transform: translate(-50%, -50%) scale(1.25); z-index: 3; }
 .sem-numero .pino span { display: none; }
 .tamanho-ponto { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--tinta-2); margin-right: 8px; }
 .tamanho-ponto input { width: 90px; }
+
+/* ===== Proposta de lote ===== */
+.planos-lote { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+.plano-lote { display: grid; gap: 3px; text-align: left; border: 1px solid var(--borda); background: var(--superficie-2); border-radius: 10px; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
+.plano-lote span { font-size: 0.8125rem; }
+.plano-lote.ativo { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); }
+.plano-lote:disabled { cursor: default; }
+.lote-numeros { margin-top: 12px; }
+.lote-parcelas { margin-top: 10px; }
+.planos-editor { margin-top: 20px; border-top: 1px solid var(--borda); padding-top: 14px; }
+.plano-editor { border: 1px solid var(--borda); border-radius: 10px; padding: 12px; margin: 0 0 12px; }

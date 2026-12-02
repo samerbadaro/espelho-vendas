@@ -1,6 +1,7 @@
 // Carrega do banco os parâmetros comerciais, a tabela de vendas e as unidades,
 // no formato do motor, e grava as propostas.
 import { supabase } from '../dados';
+import type { EscolhaLote, Plano } from './lote';
 import { hojeISO, resolverCaptacao, type ConfigEmpreendimento, type Periodicidade, type Serie, type SerieCaptacao, type SerieTabela, type Unidade, type Resultado } from './motor';
 
 export interface Comercial {
@@ -15,7 +16,7 @@ export interface Comercial {
   alcada_automatica?: boolean; alcada_auto_pv?: number; alcada_vendas_pv?: number;
 }
 
-export interface UnidadeComercial extends Unidade { id: string; status: string; versao: number; andar: number | null; tipologia: string | null }
+export interface UnidadeComercial extends Unidade { id: string; status: string; versao: number; andar: number | null; tipologia: string | null; quadra?: string | null; lote?: string | null }
 
 export type SituacaoTabela = 'rascunho' | 'agendada' | 'vigente' | 'encerrada';
 export interface TabelaResumo {
@@ -28,6 +29,8 @@ export const ROTULO_SITUACAO: Record<SituacaoTabela, string> = { rascunho: 'Rasc
 export interface Contexto {
   cfg: ConfigEmpreendimento; comercial: Comercial; unidades: UnidadeComercial[]; nome: string; logoUrl: string | null; corDestaque: string;
   tabela: TabelaResumo; vigente: TabelaResumo | null; proxima: TabelaResumo | null; mesVenda: string;
+  /** loteamento: planos de pagamento da tabela (sem valor presente) */
+  horizontal: boolean; planos: Plano[];
 }
 
 export interface CaptacaoBanco { numero: number; nome: string; series: SerieCaptacao[] }
@@ -62,7 +65,7 @@ export async function carregarContexto(op: { tabelaId?: string | null; data?: st
   const [c, t, u, cfgMarca] = await Promise.all([
     supabase.from('comercial').select('*').limit(1).maybeSingle(),
     supabase.from('tabelas_preco_resumo').select('*').neq('situacao', 'rascunho').order('vigente_desde', { ascending: false }),
-    supabase.from('unidades').select('id, numero, andar, area_privativa, tipologia, status, versao').order('andar').order('posicao'),
+    supabase.from('unidades').select('id, numero, andar, area_privativa, tipologia, status, versao, quadra, lote').order('andar').order('posicao'),
     supabase.from('config').select('nome_empreendimento, logo_url, cor_destaque').limit(1).maybeSingle(),
   ]);
   const erro = c.error || t.error || u.error;
@@ -79,10 +82,12 @@ export async function carregarContexto(op: { tabelaId?: string | null; data?: st
   }
   if (!tabela) return { erro: 'Nenhuma tabela de vendas vigente. Cadastre e ative uma tabela em "Tabela de vendas".' };
 
-  const [itens, caps] = await Promise.all([
+  const [itens, caps, par] = await Promise.all([
     supabase.from('tabelas_preco_itens').select('unidade_id, preco, captacao').eq('tabela_id', tabela.id),
     carregarCaptacoes(tabela.id),
+    supabase.from('tabelas_preco').select('parametros').eq('id', tabela.id).maybeSingle(),
   ]);
+  const planos = (((par.data as { parametros?: { planos?: Plano[] } } | null)?.parametros?.planos) ?? []) as Plano[];
   if (itens.error) return { erro: itens.error.message };
   const mesVenda = mesDaVenda(tabela, op.data ?? hojeISO());
   const mesEntrega = comercial.mes_entrega.slice(0, 7);
@@ -93,13 +98,14 @@ export async function carregarContexto(op: { tabelaId?: string | null; data?: st
   const porUnidade = new Map(((itens.data ?? []) as { unidade_id: string; preco: number; captacao: number }[]).map((x) => [x.unidade_id, x]));
   const unidades: UnidadeComercial[] = ((u.data ?? []) as {
     id: string; numero: string; andar: number | null; area_privativa: number | null; tipologia: string | null; status: string; versao: number;
+    quadra: string | null; lote: string | null;
   }[])
     .filter((x) => porUnidade.has(x.id) && tabelas[String(porUnidade.get(x.id)!.captacao)])
     .map((x) => {
       const it = porUnidade.get(x.id)!;
       return {
         id: x.id, numero: x.numero, area: Number(x.area_privativa ?? 0), tipo: x.tipologia ?? '', peso: 1, tabela: String(it.captacao),
-        preco: Number(it.preco), status: x.status, versao: x.versao, andar: x.andar, tipologia: x.tipologia,
+        preco: Number(it.preco), status: x.status, versao: x.versao, andar: x.andar, tipologia: x.tipologia, quadra: x.quadra, lote: x.lote,
       };
     });
   if (!unidades.length) return { erro: `A tabela "${tabela.nome}" não tem unidades com preço.` };
@@ -123,7 +129,7 @@ export async function carregarContexto(op: { tabelaId?: string | null; data?: st
     },
     limiteVariacaoCaptacao: Number(comercial.limite_captacao),
   };
-  return { cfg, comercial, unidades, nome, logoUrl: marca?.logo_url ?? null, corDestaque: marca?.cor_destaque ?? '#94874A', tabela, vigente, proxima, mesVenda };
+  return { cfg, comercial, unidades, nome, logoUrl: marca?.logo_url ?? null, corDestaque: marca?.cor_destaque ?? '#94874A', tabela, vigente, proxima, mesVenda, horizontal: unidades.some((x) => !!x.quadra), planos };
 }
 
 export type StatusProposta = 'rascunho' | 'enviada' | 'aprovada' | 'recusada' | 'devolvida' | 'cancelada';
@@ -141,7 +147,7 @@ export interface PropostaSalva {
   id: string; codigo: string; unidade_id: string; pasta_id: string | null; imobiliaria_id: string | null;
   criado_por_id: string | null; criado_por: string | null; criado_por_nome?: string | null; data_proposta: string; status: StatusProposta;
   series: Omit<Serie, 'id'>[]; resumo: Resumo; tabela_id?: string | null; observacoes: string | null; nome?: string | null; comissao_pct: number | null; parte_sinal: number | null;
-  coordenacao_pct?: number | null; coordenacao_parcelas?: number | null;
+  coordenacao_pct?: number | null; coordenacao_parcelas?: number | null; plano?: EscolhaLote | null;
   motivo_analise: string | null; analisada_por: string | null; analisada_em: string | null; enviada_em: string | null;
   versao: number; criada_em: string; atualizada_em: string; alcada?: Alcada | null; grupo_id?: string | null;
   /** versão enviada pelo corretor, guardada quando a equipe faz uma contraproposta */
@@ -168,7 +174,8 @@ export function resumoDe(r: Resultado): Resumo {
   const c2 = (v: number) => Math.round(v * 100) / 100;
   return {
     total: c2(r.proposta.total), preco_tabela: c2(r.preco), vpl_tabela: c2(r.tabela.vpl), vpl_proposta: c2(r.proposta.vpl),
-    pv_pct: Math.round((r.proposta.vpl / r.tabela.vpl) * 10000) / 100, diferenca_vpl: c2(r.diferencaVPL),
+    // loteamento: sem valor presente
+    pv_pct: r.tabela.vpl ? Math.round((r.proposta.vpl / r.tabela.vpl) * 10000) / 100 : (null as unknown as number), diferenca_vpl: c2(r.diferencaVPL),
     comissao: r.comissao.devida, comissao_imobiliaria: r.comissao.devidaImob, comissao_coordenacao: r.comissao.devidaCoord, avisos: r.avisos.map((a) => a.texto),
   };
 }
