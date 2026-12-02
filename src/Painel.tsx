@@ -1,11 +1,13 @@
 import { Leads, DetalheLead } from './Leads';
 import { Manual } from './manual/Manual';
+import { Gestao } from './gestao/Gestao';
+import { Indices } from './gestao/Indices';
 import type { ModuloManual, PapelManual } from './manual/conteudo';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   Home, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap,
-  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2, ChevronDown, Briefcase, Building, PieChart, SlidersHorizontal,
+  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2, ChevronDown, Briefcase, TrendingUp, Percent, Building, PieChart, SlidersHorizontal,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
@@ -373,7 +375,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
       add(leadsLigados || p === 'admin', 'leads');
       add(propostasLigadas || (p === 'admin' && propostasExiste), 'propostas', 'contratos');
       add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(meetingAtivo, 'meeting');
-      add(p === 'admin', 'imobiliarias', 'empreendimento');
+      add(p === 'admin', 'imobiliarias', 'empreendimento', 'gestao');
+      add(true, 'indices');
       add(true, 'tabela'); add(pastasAtivas, 'escolha');
       return m;
     }
@@ -404,6 +407,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} />, g: C }] : []),
       ...(meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} />, g: C }] : []),
       ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} />, g: R }] : []),
+      ...(admin ? [{ c: '/painel/gestao', r: 'Gestão do empreendimento', i: <TrendingUp size={18} />, g: R }] : []),
+      { c: '/painel/indices', r: 'Índices', i: <Percent size={18} />, g: R },
       ...(admin ? [
         { c: '/painel/empreendimento', r: 'Empreendimentos', i: <Settings size={18} />, g: K },
         { c: '/painel/montar', r: 'Montar empreendimento', i: <Wand2 size={18} />, g: K },
@@ -445,6 +450,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/escolha') pagina = <EscolhaUnidades perfil={perfil} />;
   else if (atual === '/painel/tabela') pagina = <TabelaVendas perfil={perfil} />;
   else if (atual === '/painel/montar' && admin) pagina = <Assistente />;
+  else if (atual.startsWith('/painel/gestao') && admin) pagina = <Gestao caminho={atual} />;
+  else if (atual === '/painel/indices' && equipe) pagina = <Indices admin={admin} />;
   else if (idProposta && propostasVisiveis) pagina = <PaginaProposta key={idProposta} id={idProposta} perfil={perfil} />;
   else if (atual === '/painel/propostas' && propostasVisiveis) pagina = <ListaPropostas perfil={perfil} />;
   else if (atual === '/painel/fluxo' && propostasVisiveis && admin) pagina = <FluxoConsolidado />;
@@ -679,7 +686,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
 
 const EM_NEGOCIACAO: Status[] = ['reservada', 'proposta_enviada', 'proposta', 'confeccao', 'contrato', 'vendida'];
 const EXIGE_MOTIVO = (de: Status, para: Status) =>
-  EM_NEGOCIACAO.includes(de) && (para === 'disponivel' || para === 'bloqueada' || para === 'permutante');
+  EM_NEGOCIACAO.includes(de) && (para === 'disponivel' || para === 'bloqueada' || para === 'reserva_tecnica' || para === 'permutante');
 
 interface Negociacao {
   imobiliaria: string | null; corretor: string | null; cliente: string | null;
@@ -783,7 +790,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   }, [aoFechar]);
 
   const mudouPorOutro = unidade.versao !== versaoAberta;
-  const liberacaoTravada = novo != null && ['disponivel', 'bloqueada', 'permutante'].includes(novo) && processos.length > 0;
+  const liberacaoTravada = novo != null && ['disponivel', 'bloqueada', 'reserva_tecnica', 'permutante'].includes(novo) && processos.length > 0;
   const precisaMotivo = novo ? EXIGE_MOTIVO(unidade.status, novo) : false;
   // em negociação, a unidade precisa estar ligada a uma pasta aprovada
   const pedePasta = novo != null && EM_NEGOCIACAO.includes(novo) && !neg?.pasta_id;

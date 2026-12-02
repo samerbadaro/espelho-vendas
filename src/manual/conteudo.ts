@@ -14,7 +14,7 @@ export type PapelManual = 'admin' | 'vendas' | 'imobiliaria' | 'corretor' | 'rec
 export type ModuloManual =
   | 'geral' | 'inicio' | 'espelho' | 'pastas' | 'funil' | 'propostas' | 'contratos' | 'leads'
   | 'portal' | 'rodadas' | 'treinamentos' | 'meeting' | 'tv' | 'corretores' | 'imobiliarias' | 'empreendimento'
-  | 'tabela' | 'escolha';
+  | 'tabela' | 'escolha' | 'gestao' | 'indices';
 
 export interface Bloco {
   titulo: string;
@@ -48,6 +48,23 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '02/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '02/12/2026', titulo: 'Gestão do Empreendimento', papeis: ['admin'],
+    itens: [
+      'Novo em Relatórios › Gestão do empreendimento: a viabilidade vira a Base 0 e cada acompanhamento vira uma fotografia, com o realizado e o a realizar mês a mês.',
+      'O a realizar é calculado: receita do estoque (preço da tabela corrigido, velocidade e fluxo de pagamento), comissões, premiações, impostos, inadimplência, construção pela curva de obra e financiamento com juros até a entrega e amortização depois.',
+      'Comparativo entre fotografias (contra a Base 0 ou a anterior), gráficos de evolução, ponte do resultado e exportação para Excel.',
+      'Importação de relatórios do ERP (contas pagas, a pagar, recebidas e a receber) com de-para de contas guardado por projeto.',
+    ],
+  },
+  {
+    data: '02/12/2026', titulo: 'Índices de mercado e Reserva Técnica', papeis: ['admin', 'vendas'],
+    itens: [
+      'Novo em Relatórios › Índices: INCC-DI, INCC-M, CUB-GO, IPCA, IGP-M, IGP-DI, INPC, Selic, CDI e TR, atualizados sozinhos, com histórico, acumulados e calculadora de correção.',
+      'Se uma fonte falhar, a tela avisa qual índice ficou sem atualizar.',
+      'Novo status no espelho: Reserva Técnica (fora de venda, como Bloqueada).',
+    ],
+  },
   {
     data: '02/12/2026', titulo: 'Menu em grupos', papeis: ['admin', 'vendas'],
     itens: [
@@ -99,7 +116,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
   {
     data: '29/11/2026', titulo: 'Novos status no espelho', papeis: EQUIPE,
     itens: [
-      'Ordem dos status: Disponível, Bloqueada, Permuta, Reservada, Proposta enviada, Proposta aprovada, Confecção de contrato, Contrato em assinatura e Vendida.',
+      'Ordem dos status: Disponível, Bloqueada, Reserva Técnica, Permuta, Reservada, Proposta enviada, Proposta aprovada, Confecção de contrato, Contrato em assinatura e Vendida.',
       'Ao enviar a proposta, a unidade já vai para “Proposta enviada” (laranja claro) e fica nela em análise, devolução, contraproposta ou recusa. Outra pasta não consegue enviar proposta para a mesma unidade.',
       'Aprovada, vai para “Proposta aprovada” (laranja escuro, antiga “Proposta recebida”) e fica até a Sec. Vendas iniciar o contrato.',
       'Contratos: botão “Iniciar confecção” na página do contrato. Conferir o pagamento ou emitir o primeiro documento também leva a unidade para “Confecção de contrato”.',
@@ -416,6 +433,7 @@ export const CAPITULOS: Capitulo[] = [
         itens: [
           'Disponível: livre para venda.',
           'Bloqueada: fora de venda (decisão da incorporadora).',
+          'Reserva Técnica: fora de venda, guardada pela incorporadora (como Bloqueada). Não entra em proposta e conta no estoque da Gestão do Empreendimento.',
           'Permuta: unidade dada em permuta (por exemplo, ao dono do terreno).',
           'Reservada: segurada para um cliente com pasta de documentação aprovada.',
           'Proposta enviada (laranja claro): a proposta foi enviada e está em análise, devolvida para ajuste, com contraproposta ou recusada. O sistema muda sozinho no envio.',
@@ -774,6 +792,127 @@ export const CAPITULOS: Capitulo[] = [
           'A tabela mostra bruto, comissão, líquido, acumulado e % acumulado de cada período. “Exportar CSV” baixa essa tabela para o Excel.',
           'Em “Estatísticas”, agrupe por imobiliária, tipologia ou final para ver unidades, VGV, ticket médio, R$/m², comissão e líquido.',
         ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  {
+    id: 'gestao', modulo: 'gestao', titulo: 'Gestão do empreendimento', papeis: ['admin'],
+    resumo: 'Fotografias do resultado do empreendimento: a viabilidade como Base 0 e os acompanhamentos, com o realizado e o a realizar mês a mês, comparados entre si.',
+    responsabilidades: {
+      admin: [
+        'Lançar a viabilidade como Base 0 e fechar a fotografia.',
+        'A cada acompanhamento (mensal, trimestral ou quando precisar), criar uma fotografia, trocar os meses até o corte pelo realizado, revisar os parâmetros e a curva de obra, e fechar.',
+        'Conferir os avisos da fotografia antes de fechar.',
+      ],
+    },
+    blocos: [
+      {
+        titulo: 'Criar o projeto',
+        passos: [
+          'No menu, abra Relatórios › “Gestão do empreendimento” e clique em “Novo projeto”.',
+          'Informe nome, cidade, tipo, “Início (mês)”, “Entrega (mês)” e “Término do fluxo (mês)”. O término é o último mês do fluxo: inclua os recebimentos e a quitação do financiamento depois da entrega.',
+          'Em “Empreendimento ligado”, escolha o empreendimento do sistema para buscar o estoque e a tabela de vendas. Sem empreendimento ligado, o estoque é informado à mão.',
+        ],
+      },
+      {
+        titulo: 'Base 0 (viabilidade)',
+        passos: [
+          'No projeto, clique em “Criar Base 0 (viabilidade)”.',
+          'Na aba “Mês a mês”, clique numa célula e digite o valor (sempre positivo; custos aparecem em vermelho). Dá para colar um bloco copiado do Excel.',
+          'Para lançar só o total de uma classe, use o ícone de varinha ao lado do nome: “Distribuir um total igual por mês” ou “pela curva de obra”, entre os meses escolhidos.',
+          'Em “Parâmetros” e “Curva de obra”, informe o que a ferramenta deve calcular (veja abaixo). O que for lançado à mão sempre vale mais que o cálculo.',
+          'Confira a aba “Resumo” e clique em “Fechar fotografia”.',
+        ],
+      },
+      {
+        titulo: 'Nova fotografia (acompanhamento)',
+        passos: [
+          'No projeto, clique em “Nova fotografia”, dê um nome, informe a “Data de corte” (último mês realizado) e de qual fotografia ela parte (padrão: a última).',
+          'A nova fotografia copia parâmetros, curva e valores da origem. Troque os meses até o corte pelo realizado: digitando, colando do Excel ou pela aba “Importar relatório”.',
+          'Revise os parâmetros (estoque, velocidade, percentuais, custo total da obra, financiamento) e a curva de obra.',
+          'Confira os avisos no “Resumo” e clique em “Fechar fotografia”. Fechada, ela não muda mais; para corrigir, crie outra a partir dela.',
+        ],
+        dica: 'Cores da grade: fundo amarelado = realizado; marca azul à esquerda = lançado à mão; itálico cinza = calculado. Apagar o valor de um mês futuro volta ao cálculo.',
+      },
+      {
+        titulo: 'Classes',
+        itens: [
+          'Receita: Realizada (recebido), Garantida (carteira a receber das vendidas), A realizar (estoque), Outras receitas e Inadimplência (previsão).',
+          'Custo: Terreno, Construção, Publicidade, Stand, Comissões, Premiações, Impostos, Gestão da incorporação, Incorporação (cartório, projetos, legal) e Juros e despesas bancárias.',
+          'Financiamento bancário: Liberações, Amortização e Juros.',
+          'Resultado = receitas − custos − juros do financiamento. Margem = resultado ÷ receita.',
+        ],
+      },
+      {
+        titulo: 'O que a ferramenta calcula no a realizar',
+        itens: [
+          'Receita do estoque: em “Parâmetros”, “Buscar estoque agora” traz as unidades Disponíveis, em Reserva Técnica e Bloqueadas, com o preço da tabela vigente corrigido até a data de corte pelo índice escolhido. Também dá para informar unidades e VGV à mão. As vendas seguem a velocidade (unidades ou % do estoque por mês) e cada venda recebe pelo fluxo de pagamento (“Usar o fluxo da tabela” copia as séries da tabela de vendas).',
+          'Comissões e premiações: % sobre cada venda futura (comissão padrão 5%). Como boa parte da comissão é paga destacada, o realizado fica baixo; a comparação vale no a realizar.',
+          'Impostos: % sobre a receita recebida em cada mês futuro (padrão 4%; ajuste no horizontal ou com a reforma tributária).',
+          'Inadimplência: % sobre o que falta receber. O valor em atraso hoje é só informativo.',
+          'Construção: o custo total da obra menos o já gasto vira o novo 100% e segue a curva de obra prevista (ou % informado mês a mês).',
+          'Financiamento: o saldo a liberar acompanha a curva de obra (ou % informado); até a entrega os juros somam ao saldo; depois, o saldo é pago no prazo informado (padrão 6 parcelas), com juros sobre o que resta.',
+          'Para lançar alguma dessas classes só à mão, marque-a em “Classes lançadas à mão”.',
+        ],
+      },
+      {
+        titulo: 'Curva de obra',
+        passos: [
+          'Na aba “Curva de obra”, informe o % realizado de cada mês até o corte e o % previsto de cada mês depois dele.',
+          '“Ajustar o previsto ao saldo” mantém o formato da curva que faltava e faz o saldo da obra virar o novo 100%.',
+          '“Distribuir igual até a entrega” divide o que falta igualmente até o mês da entrega.',
+          'O gráfico compara a curva da fotografia com a da Base 0.',
+        ],
+      },
+      {
+        titulo: 'Importar relatório do ERP',
+        passos: [
+          'Na fotografia aberta, abra “Importar relatório” e escolha o tipo: contas pagas, recebidas (entram até o corte, como realizado), a pagar ou a receber (entram depois do corte).',
+          'Envie o arquivo exportado do UAU, Sienge, Mega ou outro (.xlsx ou .csv) e confira as colunas de data, valor e conta.',
+          'No de-para, escolha a classe gerencial de cada conta (ou “Ignorar”). “Sugerir pelas palavras” preenche o que reconhecer. O de-para fica guardado no projeto.',
+          'Confira o quadro de conferência (total do arquivo, importado, sem classe, fora do período) e clique em “Importar para a fotografia”. Cada classe e mês importados substituem o que estava lançado neles.',
+        ],
+      },
+      {
+        titulo: 'Comparativo e evolução',
+        itens: [
+          '“Comparativo”: as fotografias lado a lado, como a planilha de acompanhamento, com a variação contra a Base 0 ou contra a anterior. Clique numa classe para ver o acumulado mês a mês de cada fotografia. “Excel” exporta o quadro.',
+          '“Evolução”: resultado e margem por fotografia, a ponte que mostra o que mudou o resultado desde a Base 0 e as curvas de obra.',
+          'Indicadores de cada fotografia: exposição máxima de caixa, TIR, VPL (taxa em Parâmetros) e payback.',
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  {
+    id: 'indices', modulo: 'indices', titulo: 'Índices de mercado', papeis: ['admin', 'vendas'],
+    resumo: 'Histórico dos índices usados na incorporação e na construção, atualizados automaticamente.',
+    responsabilidades: { admin: ['Conferir o aviso de fonte com falha e, se precisar, lançar o valor do mês à mão.'] },
+    blocos: [
+      {
+        titulo: 'Usar a tela',
+        passos: [
+          'No menu, abra Relatórios › “Índices”.',
+          'Escolha o índice (INCC-DI, INCC-M, CUB-GO, IPCA, IGP-M, IGP-DI, INPC, Selic, CDI, TR). Os quadros mostram o último mês, o acumulado no ano e em 12 meses.',
+          'No gráfico, escolha o período. Nos índices em %, o gráfico é o número-índice (início do período = 100); no CUB-GO, o valor em R$/m².',
+          'Na “Calculadora de correção”, informe o valor e os meses (de/até, inclusive) para ver o valor corrigido e o fator.',
+        ],
+      },
+      {
+        titulo: 'Atualização',
+        texto: 'Os índices do Banco Central são buscados sozinhos a cada 6 horas. Se uma fonte falhar ou mudar o acesso, aparece um aviso no topo da tela com o índice e o motivo.',
+      },
+      {
+        titulo: 'Lançar à mão', papeis: ['admin'],
+        passos: [
+          'Escolha o índice e clique em “Lançar valor manualmente”.',
+          'Informe o mês e a variação (%) ou, no CUB-GO, o valor em R$/m², e clique em “Salvar”.',
+          '“Atualizar agora” busca de novo nas fontes automáticas.',
+        ],
+        atencao: 'Nos índices automáticos, a próxima atualização substitui o valor lançado à mão.',
       },
     ],
   },

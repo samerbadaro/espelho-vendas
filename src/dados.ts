@@ -11,7 +11,7 @@ export const supabase = createClient(url || 'http://localhost', chave || 'sem-ch
   global: { headers: slugAba ? { 'x-empreendimento': slugAba } : {} },
 });
 
-export type Status = 'disponivel' | 'reservada' | 'proposta_enviada' | 'proposta' | 'confeccao' | 'contrato' | 'vendida' | 'bloqueada' | 'permutante';
+export type Status = 'disponivel' | 'reservada' | 'proposta_enviada' | 'proposta' | 'confeccao' | 'contrato' | 'vendida' | 'bloqueada' | 'reserva_tecnica' | 'permutante';
 
 export interface Unidade {
   id: string;
@@ -43,6 +43,7 @@ export interface Config {
 export const STATUS: { valor: Status; rotulo: string; plural: string }[] = [
   { valor: 'disponivel', rotulo: 'Disponível', plural: 'Disponíveis' },
   { valor: 'bloqueada', rotulo: 'Bloqueada', plural: 'Bloqueadas' },
+  { valor: 'reserva_tecnica', rotulo: 'Reserva Técnica', plural: 'Reserva Técnica' },
   { valor: 'permutante', rotulo: 'Permuta', plural: 'Permutas' },
   { valor: 'reservada', rotulo: 'Reservada', plural: 'Reservadas' },
   { valor: 'proposta_enviada', rotulo: 'Proposta enviada', plural: 'Propostas enviadas' },
@@ -163,7 +164,7 @@ export function useEspelho() {
 }
 
 export function contar(unidades: Unidade[]) {
-  const c: Record<Status, number> = { disponivel: 0, reservada: 0, proposta_enviada: 0, proposta: 0, confeccao: 0, contrato: 0, vendida: 0, bloqueada: 0, permutante: 0 };
+  const c: Record<Status, number> = { disponivel: 0, reservada: 0, proposta_enviada: 0, proposta: 0, confeccao: 0, contrato: 0, vendida: 0, bloqueada: 0, reserva_tecnica: 0, permutante: 0 };
   unidades.forEach((u) => c[u.status]++);
   return c;
 }

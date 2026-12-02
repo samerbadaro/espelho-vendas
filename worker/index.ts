@@ -8,6 +8,8 @@
  * - /api/contrato/ler: leitura dos documentos da pasta com IA (Claude). Só a equipe, só com
  *   proposta aprovada. A chave da IA (ANTHROPIC_API_KEY) também é "secret" no Cloudflare.
  */
+import { atualizarIndices } from './indices';
+const CRON_INDICES = '17 */6 * * *';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { entradaLeads, rotinaLeads } from './leads';
@@ -84,6 +86,19 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   });
   let corpo: Record<string, unknown>;
   try { corpo = await req.json(); } catch { return erro('Requisição inválida.'); }
+
+  // Índices de mercado: "Atualizar agora" (somente administrador)
+  if (caminho === '/api/indices/atualizar') {
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token) return erro('Faça login novamente.', 401);
+    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: admin } = await comoUsuario.rpc('eh_admin');
+    if (admin !== true) return erro('Somente o administrador atualiza os índices.', 403);
+    return json(await atualizarIndices(env));
+  }
 
   // Link temporário (1 minuto) para visualizar um documento.
   // A permissão é conferida pelo banco COM O LOGIN DO USUÁRIO, que também registra a visualização.
@@ -362,7 +377,10 @@ export default {
     return env.ASSETS.fetch(req);
   },
   // A cada minuto: prazos dos leads e e-mails pendentes
-  async scheduled(_evento: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
+  // Cron "17 */6 * * *" (v2): só os índices. Cron de minuto (produção/homologação): leads e, a cada 6 horas, os índices.
+  async scheduled(evento: { cron?: string }, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
+    if (evento?.cron === CRON_INDICES) { ctx.waitUntil(atualizarIndices(env).catch(() => null)); return; }
     ctx.waitUntil(rotinaLeads(env).catch(() => null));
+    ctx.waitUntil(atualizarIndices(env, true).catch(() => null));
   },
 };

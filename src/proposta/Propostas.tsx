@@ -186,7 +186,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         const validas = atual.filter((x) => c.unidades.some((u) => u.id === x));
         if (validas.length) return validas;
         const pedida = c.unidades.find((u) => u.numero === un || u.id === un);
-        if (pedida && !simulavel(pedida.status)) avisar(`A unidade ${pedida.numero} está ${pedida.status === 'bloqueada' ? 'bloqueada' : 'em negociação'}: só unidades disponíveis ou reservadas entram em proposta.`, 'erro');
+        if (pedida && !simulavel(pedida.status)) avisar(`A unidade ${pedida.numero} está ${pedida.status === 'bloqueada' ? 'bloqueada' : pedida.status === 'reserva_tecnica' ? 'em reserva técnica' : 'em negociação'}: só unidades disponíveis ou reservadas entram em proposta.`, 'erro');
         const inicial = (pedida && simulavel(pedida.status) ? pedida : null) ?? c.unidades.find((u) => u.status === 'disponivel') ?? c.unidades.find((u) => simulavel(u.status));
         return inicial ? [inicial.id] : [];
       });
@@ -502,7 +502,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (livre) { setUnidadeIds((l) => [...l, livre.id]); recomecar(); }
   };
   const removerUnidade = (i: number) => { setUnidadeIds((l) => l.filter((_, k) => k !== i)); recomecar(); };
-  const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta_enviada: 'com proposta enviada', proposta: 'com proposta aprovada', confeccao: 'em confecção de contrato', contrato: 'com contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', permutante: 'em permuta' } as Record<string, string>)[s] ?? s;
+  const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta_enviada: 'com proposta enviada', proposta: 'com proposta aprovada', confeccao: 'em confecção de contrato', contrato: 'com contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', reserva_tecnica: 'em reserva técnica', permutante: 'em permuta' } as Record<string, string>)[s] ?? s;
   const precoTotal = unidadesSel.reduce((t, u) => t + precoUnidade(ctx.cfg, u), 0);
   const titulo = !proposta ? (unidadesSel.length > 1 ? 'Nova proposta conjunta' : 'Nova proposta')
     : conjunta && membros.length > 1 ? `Proposta conjunta ${codigos}` : `Proposta ${propostaVista?.codigo ?? proposta.codigo}`;

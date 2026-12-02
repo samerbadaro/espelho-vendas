@@ -7,6 +7,7 @@
   "workers_dev": true,  // endereço espelho-vendas-v2.<conta>.workers.dev ligado
   "routes": [{ "pattern": "teste.gestorlm.com.br", "custom_domain": true }],  // domínio próprio da v2
   "build": { "command": "npm run build:v2" },
+  "triggers": { "crons": ["17 */6 * * *"] },  // índices de mercado (só eles; leads e avisos não rodam na v2)
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -150,7 +150,7 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : null;
 };
 const STATUS_ARQ: Record<string, string> = {
-  disponivel: 'disponivel', 'disponível': 'disponivel', bloqueado: 'bloqueada', bloqueada: 'bloqueada', 'reserva tecnica': 'bloqueada', 'reserva técnica': 'bloqueada',
+  disponivel: 'disponivel', 'disponível': 'disponivel', bloqueado: 'bloqueada', bloqueada: 'bloqueada', 'reserva tecnica': 'reserva_tecnica', 'reserva técnica': 'reserva_tecnica', reserva_tecnica: 'reserva_tecnica',
   permuta: 'permutante', permutante: 'permutante', reservado: 'reservada', reservada: 'reservada', vendido: 'vendida', vendida: 'vendida',
 };
 
@@ -171,7 +171,7 @@ function EtapaUnidades({ s, recarregar }: P) {
       { sheet: 'Instruções', data: [[n('Como preencher')],
         ['Uma linha por lote. Quadra, lote e área são obrigatórios.'],
         ['Classificação: o número da faixa de preço (ex.: 1 Médio, 2 Padrão, 3 Bom, 4 Excelente). O R$/m² de cada uma é definido na etapa Tabela de vendas.'],
-        ['Status inicial: Disponível, Bloqueado (reserva técnica), Permuta, Reservado ou Vendido. Só vale para lotes novos; depois, o status muda pelo espelho.'],
+        ['Status inicial: Disponível, Bloqueado, Reserva Técnica, Permuta, Reservado ou Vendido. Só vale para lotes novos; depois, o status muda pelo espelho.'],
         ['Enviar de novo a planilha atualiza área, medidas e classificação dos lotes que já existem.']] as never, columns: [{ width: 120 }] },
     ] as never).toFile(`lotes-${s.sigla}.xlsx`);
   };

@@ -23,7 +23,7 @@ const FAIXAS: { k: string[]; rotulo: string; cor: string }[] = [
   { k: ['reservada'], rotulo: 'reservadas', cor: 'var(--reservada)' },
   { k: ['proposta', 'contrato'], rotulo: 'em proposta/contrato', cor: 'var(--proposta)' },
   { k: ['vendida'], rotulo: 'vendidas', cor: 'var(--vendida)' },
-  { k: ['bloqueada', 'permutante'], rotulo: 'fora de venda', cor: 'var(--bloqueada)' },
+  { k: ['bloqueada', 'reserva_tecnica', 'permutante'], rotulo: 'fora de venda', cor: 'var(--bloqueada)' },
 ];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const mesAno = (iso: string) => `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}`;

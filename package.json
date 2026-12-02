@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "build:v2": "tsc --noEmit && vite build --mode v2",
     "build:homolog": "tsc --noEmit && vite build --mode homolog",
-    "testar:proposta": "node --experimental-strip-types testes/proposta.ts"
+    "testar:proposta": "node --experimental-strip-types testes/proposta.ts",
+    "testar:gestao": "node --experimental-strip-types testes/gestao.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

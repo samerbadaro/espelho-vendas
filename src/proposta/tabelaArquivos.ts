@@ -11,7 +11,7 @@ export interface Leitura { linhas: LinhaArquivo[]; erros: string[]; ignoradas: n
 
 const CABECALHO = ['Unidade', 'Andar', 'Tipologia', 'Área privativa (m²)', 'Preço (R$)', 'Captação', 'Status no espelho (não alterar)'];
 const STATUS: Record<string, string> = {
-  disponivel: 'Disponível', reservada: 'Reservada', proposta: 'Proposta recebida', contrato: 'Contrato', vendida: 'Vendida', bloqueada: 'Bloqueada', permutante: 'Permutante',
+  disponivel: 'Disponível', reservada: 'Reservada', proposta: 'Proposta recebida', contrato: 'Contrato', vendida: 'Vendida', bloqueada: 'Bloqueada', reserva_tecnica: 'Reserva Técnica', permutante: 'Permutante',
 };
 
 /** Arquivo base: uma linha por unidade, já com os valores da tabela escolhida. */
