@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { slugAba } from './rotaEmp';
 import { supabase } from './dados';
 
 // =====================================================================
@@ -69,7 +70,9 @@ const MarcaCtx = createContext<{ marca: Marca; carregada: boolean; recarregar: (
   marca: PADRAO, carregada: false, recarregar: () => {},
 });
 
-const CHAVE_CACHE = 'espelho-marca';
+// cache da marca por empreendimento: sem isso, ao abrir um empreendimento aparecia por um instante
+// o nome, as cores e o logo do último empreendimento aberto em outra aba
+const CHAVE_CACHE = slugAba ? `espelho-marca:${slugAba}` : 'espelho-marca';
 function marcaGuardada(): Marca {
   try {
     const m = { ...PADRAO, ...JSON.parse(localStorage.getItem(CHAVE_CACHE) || '{}') } as Marca;
