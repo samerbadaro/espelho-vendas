@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../dados';
 import { carregarContexto, doBanco, type Contexto } from './dadosProposta';
-import { parcelas, comissao, total, fmtReal, fmtPct, fmtNum, mesesEntre, seriesDaTabela, type Parcela, type Serie } from './motor';
+import { parcelas, comissao, somarMesesData, total, fmtReal, fmtPct, fmtNum, mesesEntre, seriesDaTabela, type Parcela, type Serie } from './motor';
 import { FileSpreadsheet } from 'lucide-react';
 import './proposta.css';
 
@@ -36,7 +36,8 @@ function calcularVenda(l: Linha, ctx: Contexto): Venda {
   const caixa = ps.filter((p) => p.periodicidade !== 'Permuta');
   const vgv = total(ps);
   const com = comissao(ps, vgv, l.comissao_pct ?? cfg.comissao.percentual, l.parte_sinal ?? cfg.comissao.parteDoSinal,
-    l.coordenacao_pct ?? cfg.comissao.coordenacao ?? 0, l.coordenacao_parcelas ?? cfg.comissao.coordenacaoParcelas ?? 2);
+    l.coordenacao_pct ?? cfg.comissao.coordenacao ?? 0, l.coordenacao_parcelas ?? cfg.comissao.coordenacaoParcelas ?? 2,
+    cfg.comissao.mesesMax ? somarMesesData(l.data_proposta, cfg.comissao.mesesMax) : undefined);
   const mensal = new Map<string, { bruto: number; comissao: number; chaves: boolean }>();
   // comissão: a parte coberta sai do sinal; o que o sinal não cobre sai das parcelas seguintes, em ordem
   const doSinal = com.linhas.map((x) => x.comissao);

@@ -824,9 +824,19 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
           <button className="fechar" onClick={aoFechar} aria-label="Fechar">×</button>
         </header>
         <dl className="ficha">
-          <div><dt>Andar</dt><dd>{unidade.andar}º</dd></div>
-          <div><dt>Área privativa</dt><dd>{formatarArea(unidade.area_privativa)}</dd></div>
-          <div><dt>Tipologia</dt><dd>{unidade.tipologia || '—'}</dd></div>
+          {unidade.quadra ? (
+            <>
+              <div><dt>Quadra · lote</dt><dd>{unidade.quadra} · {unidade.lote}</dd></div>
+              <div><dt>Área</dt><dd>{formatarArea(unidade.area_privativa)}</dd></div>
+              <div><dt>Medidas</dt><dd>{unidade.frente ? `${unidade.frente} m de frente` : '—'}{unidade.fundos ? ` · ${unidade.fundos} m de fundos` : ''}{unidade.esquina ? ' · esquina' : ''}</dd></div>
+            </>
+          ) : (
+            <>
+              <div><dt>Andar</dt><dd>{unidade.andar}º</dd></div>
+              <div><dt>Área privativa</dt><dd>{formatarArea(unidade.area_privativa)}</dd></div>
+              <div><dt>Tipologia</dt><dd>{unidade.tipologia || '—'}</dd></div>
+            </>
+          )}
           <div><dt>Status atual</dt><dd><span className={`etiqueta s-${unidade.status}`}>{rotuloStatus(unidade.status)}</span></dd></div>
         </dl>
 

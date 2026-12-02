@@ -91,3 +91,17 @@ console.log('ok — motor da proposta confere com a planilha');
   assert.ok(!('erro' in aj));
   console.log('ok — bimestrais, trimestrais e permuta');
 }
+
+// Prazo máximo para destacar a comissão: sinal depois do limite não paga comissão
+{
+  const valor = 400000;
+  const ps: M.Parcela[] = [1, 2, 3, 4, 5, 6].map((m) => ({ serieId: 's', data: M.somarMesesData('2026-12-01', m - 1), mes: m, mesVP: m, valor: valor * 0.0125, periodicidade: 'Sinal' as const }));
+  const livre = M.comissao(ps, valor, 0.05, 0.7);
+  assert.equal(livre.naoCoberta, 0, 'sem prazo, 6 parcelas de 1,25% cobrem 5%');
+  const prazo = M.comissao(ps, valor, 0.05, 0.7, 0, 2, M.somarMesesData('2026-12-01', 2));
+  assert.equal(prazo.linhas.slice(3).every((l) => l.comissao === 0), true, 'parcelas depois do prazo não pagam comissão');
+  perto(prazo.destacada, valor * 0.0125 * 3 * 0.7, 0.01, 'só 3 parcelas no prazo');
+  assert.ok(prazo.naoCoberta > 0, 'com prazo de 2 meses a comissão não fecha');
+  assert.equal(M.somarMesesData('2027-01-31', 1), '2027-02-28');
+  console.log('ok — prazo máximo para destacar a comissão');
+}

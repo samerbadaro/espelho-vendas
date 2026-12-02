@@ -1,12 +1,13 @@
 // Dados do instrumento de intermediação: imobiliária, gestor que assina por ela e parcelas da comissão.
 import { supabase } from '../dados';
 import { carregarContexto } from '../proposta/dadosProposta';
-import { comissao, parcelas, total, type Serie } from '../proposta/motor';
+import { comissao, parcelas, somarMesesData, total, type Serie } from '../proposta/motor';
 import type { DadosIntermediacao, SerieContrato } from './gerador';
 
 export interface PropostaIntermediacao {
   id: string; series: SerieContrato[]; parte_sinal?: number | null; comissao_pct?: number | null;
   coordenacao_pct?: number | null; coordenacao_parcelas?: number | null; imobiliaria_id?: string | null; criado_por_id?: string | null;
+  data_proposta?: string | null;
 }
 
 /**
@@ -32,7 +33,8 @@ export async function dadosIntermediacao(p: PropostaIntermediacao): Promise<Dado
   const ps = parcelas(ctx.cfg, series);
   const valor = total(ps);
   const c = comissao(ps, valor, Number(p.comissao_pct ?? ctx.cfg.comissao.percentual), Number(p.parte_sinal ?? ctx.cfg.comissao.parteDoSinal),
-    Number(p.coordenacao_pct ?? ctx.cfg.comissao.coordenacao ?? 0), Number(p.coordenacao_parcelas ?? ctx.cfg.comissao.coordenacaoParcelas ?? 2));
+    Number(p.coordenacao_pct ?? ctx.cfg.comissao.coordenacao ?? 0), Number(p.coordenacao_parcelas ?? ctx.cfg.comissao.coordenacaoParcelas ?? 2),
+    ctx.cfg.comissao.mesesMax && p.data_proposta ? somarMesesData(p.data_proposta, ctx.cfg.comissao.mesesMax) : undefined);
   const [{ data: im }, gestor] = await Promise.all([
     p.imobiliaria_id ? supabase.from('imobiliarias').select('nome, cnpj, creci_pj').eq('id', p.imobiliaria_id).maybeSingle() : Promise.resolve({ data: null }),
     gestorDaProposta(p),

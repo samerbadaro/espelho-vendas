@@ -27,6 +27,9 @@ const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) =>
 // =====================================================================
 // Lista de propostas
 // =====================================================================
+/** Só unidade Disponível ou Reservada entra em simulação ou proposta nova (o banco confere de novo). */
+const simulavel = (s: string) => s === 'disponivel' || s === 'reservada';
+
 export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const equipe = perfil.papel === 'admin' || perfil.papel === 'vendas';
   const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string } | null; imobiliarias: { nome: string } | null })[] | null>(null);
@@ -179,7 +182,11 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       // trocar entre a tabela vigente e a consulta da próxima mantém as unidades escolhidas
       setUnidadeIds((atual) => {
         const validas = atual.filter((x) => c.unidades.some((u) => u.id === x));
-        return validas.length ? validas : [c.unidades.find((u) => u.numero === un || u.id === un)?.id ?? c.unidades.find((u) => u.status === 'disponivel')?.id ?? c.unidades[0].id];
+        if (validas.length) return validas;
+        const pedida = c.unidades.find((u) => u.numero === un || u.id === un);
+        if (pedida && !simulavel(pedida.status)) avisar(`A unidade ${pedida.numero} está ${pedida.status === 'bloqueada' ? 'bloqueada' : 'em negociação'}: só unidades disponíveis ou reservadas entram em proposta.`, 'erro');
+        const inicial = (pedida && simulavel(pedida.status) ? pedida : null) ?? c.unidades.find((u) => u.status === 'disponivel') ?? c.unidades.find((u) => simulavel(u.status));
+        return inicial ? [inicial.id] : [];
       });
       setPastaId((atual) => atual || (q.get('pasta') ?? ''));
       setChaveEditor((k) => k + 1);
@@ -263,6 +270,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   }, [proposta, propostaVista, membros, unidadeIds, conjunta, verOriginal, seriesOriginal]);
 
   if (erro) return <section className="secao"><p className="erro">{erro}</p><button className="botao" onClick={() => ir('/painel/propostas')}>Voltar</button></section>;
+  if (ctx && !proposta && !unidadeIds.length) return <section className="secao"><p className="vazio">Não há unidade disponível ou reservada para simular.</p><button className="botao" onClick={() => ir('/painel/propostas')}>Voltar</button></section>;
   if (!ctx || !alvo) return <section className="secao"><p className="vazio">Carregando…</p></section>;
 
   const pasta = pastas.find((p) => p.id === pastaId);
@@ -476,7 +484,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const recomecar = () => setChaveEditor((k) => k + 1);
   const trocarUnidade = (i: number, novo: string) => { setUnidadeIds((l) => l.map((x, k) => (k === i ? novo : x))); recomecar(); };
   const adicionarUnidade = () => {
-    const livre = ctx.unidades.find((u) => u.status === 'disponivel' && !unidadeIds.includes(u.id)) ?? ctx.unidades.find((u) => !unidadeIds.includes(u.id));
+    const livre = ctx.unidades.find((u) => u.status === 'disponivel' && !unidadeIds.includes(u.id)) ?? ctx.unidades.find((u) => simulavel(u.status) && !unidadeIds.includes(u.id));
     if (livre) { setUnidadeIds((l) => [...l, livre.id]); recomecar(); }
   };
   const removerUnidade = (i: number) => { setUnidadeIds((l) => l.filter((_, k) => k !== i)); recomecar(); };
@@ -647,7 +655,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
             <span>{unidadeIds.length > 1 && conjunta ? `Unidade ${i + 1}` : 'Unidade'}</span>
             <span className="prop-unidade-escolha">
               <select value={uid} onChange={(e) => trocarUnidade(i, e.target.value)} disabled={!editavel || !conjunta || modoContra || modo === 'atualizar'}>
-                {ctx.unidades.filter((u) => u.id === uid || !unidadeIds.includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
+                {ctx.unidades.filter((u) => u.id === uid || (!unidadeIds.includes(u.id) && simulavel(u.status))).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
               </select>
               {editavel && !modoContra && conjunta && unidadeIds.length > 1 && (
                 <button type="button" className="botao-icone" onClick={() => removerUnidade(i)} aria-label={`Tirar a unidade ${ctx.unidades.find((u) => u.id === uid)?.numero ?? ''}`} title="Tirar esta unidade"><X size={14} /></button>
@@ -777,10 +785,13 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [idComercial, setIdComercial] = useState<number | null>(null);
+  const [coordModo, setCoordModo] = useState<'nenhuma' | 'destaque' | 'a_parte'>('destaque');
+  const [coordNome, setCoordNome] = useState('');
+  const [mesesMax, setMesesMax] = useState('');
 
   useEffect(() => {
     // a linha do empreendimento atual (o banco só mostra a dele)
-    supabase.from('comercial').select('id, dias_vencimento, alcada_automatica, alcada_auto_pv, alcada_vendas_pv, comissao_pct, coordenacao_pct, coordenacao_parcelas, parte_sinal').maybeSingle().then(({ data, error }) => {
+    supabase.from('comercial').select('id, dias_vencimento, alcada_automatica, alcada_auto_pv, alcada_vendas_pv, comissao_pct, coordenacao_pct, coordenacao_parcelas, parte_sinal, coordenacao_modo, coordenacao_comercial, comissao_meses_max').maybeSingle().then(({ data, error }) => {
       if (error || !data) { setMsg({ ok: false, t: error?.message ?? 'Parâmetros comerciais não encontrados.' }); return; }
       setIdComercial(Number(data.id));
       setDias([...(data.dias_vencimento as number[])].sort((a, b) => a - b));
@@ -790,6 +801,8 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
       const pct = (v: unknown, casas = 2) => String(Math.round(Number(v ?? 0) * 100 * 10 ** casas) / 10 ** casas).replace('.', ',');
       setImobPct(pct(data.comissao_pct)); setCoordPct(pct(data.coordenacao_pct));
       setCoordParc(Number(data.coordenacao_parcelas ?? 2)); setParteSinal(pct(data.parte_sinal, 0));
+      setCoordModo((data.coordenacao_modo ?? 'destaque') as 'nenhuma' | 'destaque' | 'a_parte');
+      setCoordNome(String(data.coordenacao_comercial ?? '')); setMesesMax(data.comissao_meses_max != null ? String(data.comissao_meses_max) : '');
     });
   }, []);
 
@@ -805,10 +818,14 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
     const ci = num(imobPct), cc = num(coordPct), ps = num(parteSinal);
     if (!(ci >= 0 && ci < 20) || !(cc >= 0 && cc < 5)) { setMsg({ ok: false, t: 'Informe as comissões em %, por exemplo 5 e 0,5.' }); return; }
     if (!(ps > 0 && ps <= 100)) { setMsg({ ok: false, t: 'A parte do sinal para a comissão deve ficar entre 1% e 100%.' }); return; }
+    const mm = mesesMax.trim() ? Number(mesesMax) : null;
+    if (mm != null && !(Number.isInteger(mm) && mm >= 1 && mm <= 120)) { setMsg({ ok: false, t: 'O prazo para destacar a comissão vai de 1 a 120 meses (ou vazio, sem limite).' }); return; }
+    if (coordModo !== 'nenhuma' && !coordNome.trim()) { setMsg({ ok: false, t: 'Informe quem faz a coordenação de vendas.' }); return; }
     setSalvando(true);
     const { error } = await supabase.from('comercial').update({
       dias_vencimento: dias, alcada_automatica: auto, alcada_auto_pv: a, alcada_vendas_pv: v,
-      comissao_pct: ci / 100, coordenacao_pct: cc / 100, coordenacao_parcelas: coordParc, parte_sinal: ps / 100,
+      comissao_pct: ci / 100, coordenacao_pct: coordModo === 'nenhuma' ? 0 : cc / 100, coordenacao_parcelas: coordParc, parte_sinal: ps / 100,
+      coordenacao_modo: coordModo, coordenacao_comercial: coordModo === 'nenhuma' ? null : coordNome.trim(), comissao_meses_max: mm,
     }).eq('id', idComercial ?? -1);
     setSalvando(false);
     setMsg(error ? { ok: false, t: error.message } : { ok: true, t: 'Parâmetros salvos. Valem para as próximas propostas abertas.' });
@@ -832,16 +849,30 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
             <label>Secretaria de Vendas aprova a partir de (%)<input inputMode="decimal" value={vendasPv} onChange={(e) => setVendasPv(e.target.value)} /></label>
           </div>
           <p className="dica">Abaixo do percentual da Secretaria de Vendas, só o administrador aprova.</p>
-          <p className="dica">Comissão (sai das parcelas do sinal). De cada parcela, a parte do sinal vai para a comissão: primeiro a coordenação de vendas, dividida no número de parcelas escolhido; o resto para a imobiliária, até completar. O que sobra da parcela é do incorporador.</p>
+          <p className="dica">Comissão (sai das parcelas do sinal). De cada parcela, a parte do sinal vai para a comissão: primeiro a coordenação de vendas (quando sai do sinal), dividida no número de parcelas escolhido; o resto para a imobiliária, até completar. O que sobra da parcela é do incorporador.</p>
           <div className="grade-campos">
             <label>Comissão da imobiliária (%)<input inputMode="decimal" value={imobPct} onChange={(e) => setImobPct(e.target.value)} /></label>
-            <label>Coordenação de vendas (%)<input inputMode="decimal" value={coordPct} onChange={(e) => setCoordPct(e.target.value)} /></label>
-            <label>Coordenação dividida em
-              <select value={coordParc} onChange={(e) => setCoordParc(Number(e.target.value))}>
-                <option value={1}>1 parcela do sinal</option><option value={2}>2 parcelas do sinal</option><option value={3}>3 parcelas do sinal</option>
+            <label>Parte de cada parcela do sinal para a comissão (%)<input inputMode="decimal" value={parteSinal} onChange={(e) => setParteSinal(e.target.value)} /></label>
+            <label>Prazo máximo para destacar a comissão (meses)<input type="number" min={1} max={120} value={mesesMax} placeholder="Sem limite" onChange={(e) => setMesesMax(e.target.value)} /></label>
+          </div>
+          <p className="dica">Com prazo, só as parcelas de sinal que vencem até esse número de meses depois da data da proposta pagam comissão. Se não cobrirem a comissão inteira, a proposta avisa e não aprova sozinha.</p>
+          <div className="grade-campos">
+            <label>Coordenação de vendas
+              <select value={coordModo} onChange={(e) => setCoordModo(e.target.value as typeof coordModo)}>
+                <option value="nenhuma">Não há coordenação</option>
+                <option value="destaque">Sai do sinal (destacada na proposta)</option>
+                <option value="a_parte">Paga à parte pelo incorporador (fora do sinal)</option>
               </select>
             </label>
-            <label>Parte de cada parcela do sinal para a comissão (%)<input inputMode="decimal" value={parteSinal} onChange={(e) => setParteSinal(e.target.value)} /></label>
+            {coordModo !== 'nenhuma' && <label>Quem coordena<input value={coordNome} onChange={(e) => setCoordNome(e.target.value)} placeholder="Nome da empresa" /></label>}
+            {coordModo !== 'nenhuma' && <label>Coordenação (%)<input inputMode="decimal" value={coordPct} onChange={(e) => setCoordPct(e.target.value)} /></label>}
+            {coordModo === 'destaque' && (
+              <label>Coordenação dividida em
+                <select value={coordParc} onChange={(e) => setCoordParc(Number(e.target.value))}>
+                  <option value={1}>1 parcela do sinal</option><option value={2}>2 parcelas do sinal</option><option value={3}>3 parcelas do sinal</option>
+                </select>
+              </label>
+            )}
           </div>
           <div className="botoes"><button className="botao principal" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar parâmetros'}</button></div>
           {msg && <p className={msg.ok ? 'ok' : 'erro'}>{msg.t}</p>}

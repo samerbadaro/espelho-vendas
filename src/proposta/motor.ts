@@ -55,7 +55,7 @@ export interface ConfigEmpreendimento {
   tabelas: Record<string, SerieTabela[]>;
   unidades: Unidade[];
   /** percentual = imobiliária; coordenacao = coordenação de vendas (ex.: Kavaná), paga em até 3 parcelas do sinal */
-  comissao: { percentual: number; parteDoSinal: number; coordenacao?: number; coordenacaoParcelas?: number };
+  comissao: { percentual: number; parteDoSinal: number; coordenacao?: number; coordenacaoParcelas?: number; mesesMax?: number | null };
   limiteVariacaoCaptacao: number; // ex.: -0.15
   nomesTabelas?: Record<string, string>; // nome de cada captação
 }
@@ -215,19 +215,30 @@ export function captacao(cfg: ConfigEmpreendimento, tab: Parcela[], prop: Parcel
 // ---------------------------------------------------------------------
 export interface LinhaComissao { data: string; parcela: number; comissao: number; imobiliaria: number; coordenacao: number; incorporador: number }
 
-export function comissao(prop: Parcela[], valorTotal: number, percentual: number, parteDoSinal: number, coordenacao = 0, coordenacaoParcelas = 2) {
+/** 'AAAA-MM-DD' + n meses (dia ajustado ao fim do mês quando preciso). */
+export function somarMesesData(iso: string, n: number): string {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const alvo = new Date(Date.UTC(a, m - 1 + n, 1));
+  const fim = new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0)).getUTCDate();
+  alvo.setUTCDate(Math.min(d, fim));
+  return alvo.toISOString().slice(0, 10);
+}
+
+export function comissao(prop: Parcela[], valorTotal: number, percentual: number, parteDoSinal: number, coordenacao = 0, coordenacaoParcelas = 2, limite?: string) {
   const devidaImob = centavos(valorTotal * percentual);
   const devidaCoord = centavos(valorTotal * Math.max(0, coordenacao));
   const devida = centavos(devidaImob + devidaCoord);
   const n = Math.min(3, Math.max(1, Math.round(coordenacaoParcelas || 2)));
   const porParcela = centavos(devidaCoord / n);
   const sinais = prop.filter((p) => p.periodicidade === 'Sinal');
-  const capacidade = sinais.reduce((t, p) => t + centavos(p.valor * parteDoSinal), 0);
+  // prazo máximo para destacar: parcela de sinal depois do limite não paga comissão
+  const conta = (p: Parcela) => !limite || p.data <= limite;
+  const capacidade = sinais.filter(conta).reduce((t, p) => t + centavos(p.valor * parteDoSinal), 0);
   const cobre = capacidade + 0.005 >= devida;
   let faltaI = devidaImob, faltaC = devidaCoord;
   const linhas: LinhaComissao[] = sinais.map((p, i) => {
-    const fatia = centavos(Math.min(faltaI + faltaC, p.valor * parteDoSinal));
-    const ultima = i === sinais.length - 1;
+    const fatia = conta(p) ? centavos(Math.min(faltaI + faltaC, p.valor * parteDoSinal)) : 0;
+    const ultima = i === sinais.length - 1 || !sinais.slice(i + 1).some(conta);
     // a última parcela de cada "rodada" de N completa a sobra de arredondamento
     const teto = cobre && ultima ? faltaC : Math.min(faltaC, i === n - 1 ? faltaC : porParcela);
     const c = centavos(Math.min(teto, fatia));
@@ -237,7 +248,7 @@ export function comissao(prop: Parcela[], valorTotal: number, percentual: number
     return { data: p.data, parcela: p.valor, comissao: tot, imobiliaria: im, coordenacao: c, incorporador: centavos(p.valor - tot) };
   });
   const falta = centavos(faltaI + faltaC);
-  const sinal = centavos(linhas.reduce((t, l) => t + l.parcela, 0));
+  const sinal = centavos(linhas.filter((_, i) => conta(sinais[i])).reduce((t, l) => t + l.parcela, 0));
   // sinal mínimo para destacar a comissão inteira: comissão ÷ parte do sinal (ex.: 5,5% ÷ 70% = 7,86%)
   const sinalNecessario = parteDoSinal > 0 ? centavosAcima(devida / parteDoSinal) : Infinity;
   return {
@@ -293,7 +304,8 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
   const p = { parcelas: pp, total: total(pp), vpl: vpl(cfg, pp), m2: total(pp) / u.area };
   const marcos = captacao(cfg, pt, pp);
   const com = comissao(pp, p.total, op.comissaoPercentual ?? cfg.comissao.percentual, op.parteDoSinal ?? cfg.comissao.parteDoSinal,
-    op.coordenacao ?? cfg.comissao.coordenacao ?? 0, op.coordenacaoParcelas ?? cfg.comissao.coordenacaoParcelas ?? 2);
+    op.coordenacao ?? cfg.comissao.coordenacao ?? 0, op.coordenacaoParcelas ?? cfg.comissao.coordenacaoParcelas ?? 2,
+    cfg.comissao.mesesMax ? somarMesesData(op.dataMinima, cfg.comissao.mesesMax) : undefined);
   const diferencaVPL = p.vpl - t.vpl;
 
   const avisos: Aviso[] = [];
@@ -329,7 +341,7 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
   if (com.naoCoberta > 0.005)
     avisos.push({
       nivel: 'alerta',
-      texto: `Sinal insuficiente para destacar a comissão: com sinal de ${fmtPct(com.sinalPct, 2)}, o máximo é ${fmtPct(com.maximoPct, 2)}. Aumente o sinal em ${fmtReal(com.faltaSinal)}.`,
+      texto: `Sinal insuficiente para destacar a comissão${cfg.comissao.mesesMax ? ` em até ${cfg.comissao.mesesMax} ${cfg.comissao.mesesMax === 1 ? 'mês' : 'meses'}` : ''}: com sinal de ${fmtPct(com.sinalPct, 2)}${cfg.comissao.mesesMax ? ' nesse prazo' : ''}, o máximo é ${fmtPct(com.maximoPct, 2)}. Aumente o sinal${cfg.comissao.mesesMax ? ' nesse prazo' : ''} em ${fmtReal(com.faltaSinal)}.`,
     });
 
   return {

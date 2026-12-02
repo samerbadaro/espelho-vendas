@@ -49,6 +49,13 @@ export const REVISAO_MANUAL = '02/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
   {
+    data: '02/12/2026', titulo: 'Proposta só para unidade livre; comissão por empreendimento',
+    itens: [
+      'Só unidades Disponíveis ou Reservadas aparecem para simular e entram em proposta nova (em todos os empreendimentos).',
+      'Em Parâmetros da proposta: coordenação de vendas opcional (não há, sai do sinal ou paga à parte) e prazo máximo, em meses, para destacar a comissão.',
+    ],
+  },
+  {
     data: '02/12/2026', titulo: 'Loteamento e assistente de novo empreendimento',
     itens: [
       'Empreendimento horizontal: espelho por quadra e implantação com os lotes coloridos pelo status.',
@@ -620,7 +627,7 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Montar uma proposta', papeis: TODOS,
         passos: [
-          'Em Propostas, clique em “Nova proposta” e escolha a unidade.',
+          'Em Propostas, clique em “Nova proposta” e escolha a unidade. Só aparecem unidades Disponíveis ou Reservadas.',
           'Dê um nome à proposta no campo “Nome da proposta” (ex.: “Samer – Lote do Parque do Cerrado”). Ele aparece na lista e entra na busca, para achar rascunhos e saber de qual tratativa é.',
           'O fluxo da tabela já vem montado. Use “Modelo da tabela”, “Mensais até a entrega”, “Semestrais”, “Anuais” ou “Até as chaves” para trocar o modelo, ou edite as séries (quantidade, periodicidade, 1º vencimento e valor). A grade se reorganiza sozinha em ordem de data (ao sair do campo de data, ao trocar a periodicidade e ao incluir série), com o financiamento sempre por último.',
           'Toda parcela antes das chaves precisa vencer até o mês da entrega. Se a série tiver parcelas demais, a linha fica vermelha e o sistema diz quantas cabem (ex.: “Cabem 7 parcelas semestrais até a entrega (out/2030); a série tem 8”). Com erro, a proposta não pode ser enviada.',
@@ -677,6 +684,8 @@ export const CAPITULOS: Capitulo[] = [
           'Em Propostas, clique em “Parâmetros da proposta”.',
           'Dias de vencimento: marque os dias do mês permitidos nas parcelas (o ato, na data da proposta, fica de fora). Esses dias aparecem como opção em “Vencimento” no editor.',
           'Alçadas: ligue ou desligue a aprovação automática e defina o PV mínimo (em % do VPL da tabela) para aprovação automática e para a Sec. Vendas. Abaixo do percentual da Sec. Vendas, só o administrador aprova.',
+          'Comissão: informe a da imobiliária, a parte de cada parcela do sinal que vai para a comissão e, se quiser, o “Prazo máximo para destacar a comissão (meses)”. Com prazo, só as parcelas de sinal que vencem até esse número de meses depois da data da proposta pagam comissão; vazio = sem limite.',
+          'Coordenação de vendas: escolha “Não há coordenação”, “Sai do sinal (destacada na proposta)” ou “Paga à parte pelo incorporador (fora do sinal)”. Nos dois últimos, informe quem coordena e o %; quando sai do sinal, também em quantas parcelas.',
           'Clique em “Salvar parâmetros”. Vale para as próximas propostas abertas.',
           'Preços, captações (séries e percentuais), vigência e o PDF da tabela ficam no menu Tabela de vendas; o mês da entrega, em Empreendimento.',
         ],

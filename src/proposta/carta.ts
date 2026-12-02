@@ -196,7 +196,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
       colunas: { 2: { halign: 'right' }, 3: { halign: 'right' } },
     });
   }
-  campos([[{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, { r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }]]);
+  campos([[{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, ...((c.coordenacao_modo ?? 'destaque') === 'nenhuma' ? [] : [{ r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }])]]);
 
   // Observações e condições
   if (d.observacoes?.trim()) { b.push({ k: 'secao', t: 'Observações' }); b.push({ k: 'texto', t: d.observacoes.trim() }); }

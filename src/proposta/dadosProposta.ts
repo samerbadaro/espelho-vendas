@@ -10,6 +10,8 @@ export interface Comercial {
   texto_abertura: string; texto_condicoes: string;
   vaga?: string; escaninho?: string; coordenacao_comercial?: string | null;
   coordenacao_pct?: number; coordenacao_parcelas?: number; coordenacao_documento?: string | null;
+  /** nenhuma, destaque (sai do sinal) ou a_parte (paga pelo incorporador, fora do sinal) */
+  coordenacao_modo?: 'nenhuma' | 'destaque' | 'a_parte'; comissao_meses_max?: number | null;
   alcada_automatica?: boolean; alcada_auto_pv?: number; alcada_vendas_pv?: number;
 }
 
@@ -115,7 +117,9 @@ export async function carregarContexto(op: { tabelaId?: string | null; data?: st
     unidades,
     comissao: {
       percentual: Number(comercial.comissao_pct), parteDoSinal: Number(comercial.parte_sinal),
-      coordenacao: Number(comercial.coordenacao_pct ?? 0), coordenacaoParcelas: Number(comercial.coordenacao_parcelas ?? 2),
+      coordenacao: (comercial.coordenacao_modo ?? 'destaque') === 'destaque' ? Number(comercial.coordenacao_pct ?? 0) : 0,
+      coordenacaoParcelas: Number(comercial.coordenacao_parcelas ?? 2),
+      mesesMax: comercial.comissao_meses_max ?? null,
     },
     limiteVariacaoCaptacao: Number(comercial.limite_captacao),
   };
@@ -189,6 +193,7 @@ const ERROS: Record<string, string> = {
   UNIDADE_COM_OUTRA_PASTA: 'A unidade está reservada ou com proposta enviada de outra pasta no espelho.',
   SEM_PERMISSAO: 'Sem permissão para esta ação.',
   ALCADA_ADMIN: 'PV abaixo do limite da Sec. Vendas: só o administrador aprova esta proposta.',
+  UNIDADE_NAO_SIMULAVEL: 'Só unidades disponíveis ou reservadas entram em proposta. Escolha outra unidade.',
   UNIDADE_SEM_PRECO: 'A unidade não tem preço de tabela configurado (tipo, peso e tabela).',
   FILA_DESLIGADA: 'A escolha de unidades pela fila está desligada.',
   PASTA_AINDA_NAO_LIBERADA: 'Esta pasta ainda não foi liberada na fila.',
