@@ -336,7 +336,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Loteamento: quadras e implantação',
         passos: [
           'Em empreendimento horizontal, o Espelho mostra os lotes por quadra. Cada cartão traz o número do lote e a área, na cor do status.',
-          'Clique em “Implantação” para ver os lotes como pontos coloridos sobre a imagem do projeto. Use o zoom (lupas) para aproximar.',
+          'Clique em “Implantação” para ver os lotes como pontos coloridos sobre a imagem do projeto. Use o zoom (lupas) para aproximar e a régua “Pontos” para aumentar ou diminuir as bolinhas (pequenas, elas ficam sem o número; o tamanho fica guardado no seu navegador).',
           'A equipe clica no lote (no cartão ou no ponto) para mudar o status, como no espelho do prédio.',
         ],
       },

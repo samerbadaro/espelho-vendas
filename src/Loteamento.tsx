@@ -52,6 +52,9 @@ export function Implantacao({ unidades, recentes, aoSelecionar, url, aoMarcar, d
   url: string | null | undefined; aoMarcar?: (x: number, y: number) => void; destacar?: string | null;
 }) {
   const [zoom, setZoom] = useState(1);
+  // tamanho do ponto (px), guardado neste navegador
+  const [ponto, setPonto] = useState(() => { try { return Number(localStorage.getItem('implantacao.ponto')) || 10; } catch { return 10; } });
+  const mudarPonto = (v: number) => { setPonto(v); try { localStorage.setItem('implantacao.ponto', String(v)); } catch { /* sem armazenamento */ } };
   const img = useRef<HTMLDivElement>(null);
   if (!url) return <p className="vazio">A imagem da implantação ainda não foi enviada. O administrador envia e marca os lotes em “Montar empreendimento”.</p>;
   const comPonto = unidades.filter((u) => u.mapa_x != null && u.mapa_y != null);
@@ -68,13 +71,17 @@ export function Implantacao({ unidades, recentes, aoSelecionar, url, aoMarcar, d
       <div className="implantacao-barra">
         <span className="sub">{comPonto.length} de {unidades.length} lotes no mapa</span>
         <div className="botoes-linha">
+          <label className="tamanho-ponto" title="Tamanho dos pontos">
+            <span>Pontos</span>
+            <input type="range" min={6} max={28} step={1} value={ponto} onChange={(e) => mudarPonto(Number(e.target.value))} aria-label="Tamanho dos pontos" />
+          </label>
           <button type="button" className="icone-botao" aria-label="Diminuir" onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))}><ZoomOut size={16} /></button>
           <span className="mono">{Math.round(zoom * 100)}%</span>
           <button type="button" className="icone-botao" aria-label="Aumentar" onClick={() => setZoom((z) => Math.min(5, +(z + 0.5).toFixed(1)))}><ZoomIn size={16} /></button>
         </div>
       </div>
       <div className="implantacao-rolagem">
-        <div ref={img} className={`implantacao-imagem${aoMarcar ? ' marcando' : ''}`} style={{ width: `${zoom * 100}%` }} onClick={clicar}>
+        <div ref={img} className={`implantacao-imagem${aoMarcar ? ' marcando' : ''}${ponto < 11 ? ' sem-numero' : ''}`} style={{ width: `${zoom * 100}%`, ['--pino' as string]: `${ponto}px` }} onClick={clicar}>
           <img src={url} alt="Implantação do empreendimento" draggable={false} />
           {comPonto.map((u) => {
             const destaque = (recentes[u.id] && agora - recentes[u.id] < TEMPO_DESTAQUE) || destacar === u.id;

@@ -1448,9 +1448,10 @@ td.ct-acoes > * + * { margin-left: 6px; }
 .implantacao-imagem img { display: block; width: 100%; height: auto; user-select: none; }
 .implantacao-imagem.marcando { cursor: crosshair; }
 .pino {
-  position: absolute; transform: translate(-50%, -50%); min-width: 15px; height: 15px; padding: 0 2px; border-radius: 8px;
-  background: var(--cor); color: #fff; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-  font-size: 0.5rem; font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1;
+  position: absolute; transform: translate(-50%, -50%); min-width: var(--pino, 14px); height: var(--pino, 14px); padding: 0 1px;
+  border-radius: calc(var(--pino, 14px) / 2); background: var(--cor); color: #fff; border: max(1px, calc(var(--pino, 14px) / 10)) solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); box-sizing: border-box;
+  font-size: calc(var(--pino, 14px) * 0.5); font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1;
 }
 button.pino { cursor: pointer; }
 button.pino:hover { transform: translate(-50%, -50%) scale(1.25); z-index: 3; }
@@ -1478,3 +1479,6 @@ button.pino:hover { transform: translate(-50%, -50%) scale(1.25); z-index: 3; }
 .grade-numeros div { background: var(--superficie); border-radius: 8px; padding: 10px 12px; display: grid; }
 .grade-numeros span { font-size: 0.75rem; color: var(--tinta-2); }
 .grade-numeros strong { font-size: 1.25rem; }
+.sem-numero .pino span { display: none; }
+.tamanho-ponto { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--tinta-2); margin-right: 8px; }
+.tamanho-ponto input { width: 90px; }
