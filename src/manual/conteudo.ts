@@ -49,6 +49,15 @@ export const REVISAO_MANUAL = '02/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
   {
+    data: '02/12/2026', titulo: 'Menu em grupos', papeis: ['admin', 'vendas'],
+    itens: [
+      'O menu lateral agora é organizado em grupos que abrem e fecham: Empreendimentos (Espelho, Tabela de vendas, Escolha de unidades), Vendas (Leads, Funil de vendas, Pastas, Propostas, Contratos), Canal de vendas (Portal do Corretor, Treinamentos, Rodadas de negócios, Meeting), Relatórios (Fluxo consolidado) e Cadastros (Empreendimentos, Montar empreendimento, Imobiliárias e logins).',
+      'O grupo da página aberta já vem aberto; os outros ficam como você deixou.',
+      'Assinaturas virou uma aba dentro de Vendas › Contratos.',
+      'Cada perfil continua vendo os mesmos itens de antes; imobiliária e corretor seguem com a lista simples.',
+    ],
+  },
+  {
     data: '02/12/2026', titulo: 'Proposta de lote',
     itens: [
       'No loteamento, a proposta usa os planos de pagamento da tabela (à vista, parcelas fixas, Tabela Price, mensais com semestrais), sem cálculo de valor presente.',
@@ -837,13 +846,13 @@ export const CAPITULOS: Capitulo[] = [
           'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',
           'Se cancelar o envelope (aqui ou na D4Sign), a unidade volta para “Confecção de contrato”. Uma unidade já vendida não muda sozinha.',
         ],
-        dica: 'Para acompanhar todos os envelopes de uma vez, use o menu “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar. A D4Sign limita as chamadas por hora da chave de API; se aparecer o aviso de limite, aguarde e tente de novo.',
+        dica: 'Para acompanhar todos os envelopes de uma vez, use Vendas › Contratos, aba “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar. A D4Sign limita as chamadas por hora da chave de API; se aparecer o aviso de limite, aguarde e tente de novo.',
         atencao: 'Enquanto o envelope estiver montado ou em assinatura, os documentos ficam travados. Para mudar algo, descarte (antes do envio) ou cancele o envelope.',
       },
       {
         titulo: 'Painel de assinaturas', papeis: EQUIPE,
         passos: [
-          'No menu, abra “Assinaturas”.',
+          'No menu, abra Vendas › Contratos e clique na aba “Assinaturas”.',
           'Os quadros mostram quantos contratos estão em assinatura, quantos estão parados há 2 dias ou mais, quantos já foram assinados (com o tempo médio) e quantos estão montados sem envio.',
           'As colunas mostram em quem cada contrato está parado: Comprador (inclui cônjuge e representantes), Imobiliária, Incorporadora, Testemunhas e Assinado.',
           'Cada cartão mostra a unidade, o cliente, a imobiliária, uma barrinha por assinante (verde: assinou; laranja: é a vez dele), quem falta e há quantos dias está parado. Em vermelho, os parados há 2 dias ou mais.',

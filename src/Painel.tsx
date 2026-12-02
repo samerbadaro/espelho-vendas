@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { Session } from '@supabase/supabase-js';
 import {
   Home, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap,
-  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2,
+  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2, ChevronDown, Briefcase, Building, PieChart, SlidersHorizontal,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
@@ -383,31 +383,31 @@ function Casca({ perfil }: { perfil: Perfil }) {
     return m;
   }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros]);
 
-  type Item = { c: string; r: string; i: ReactNode };
+  type Item = ItemMenu;
+  const E = 'Empreendimentos', V = 'Vendas', C = 'Canal de vendas', R = 'Relatórios', K = 'Cadastros';
   const menu: Item[] = recepcao
     ? (meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} /> }] : [])
     : equipe
     ? [
       { c: '/painel', r: 'Início', i: <Home size={18} /> },
       { c: '/painel/paineis', r: 'Painéis', i: <BarChart3 size={18} /> },
-      { c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} /> },
-      ...(pastasAtivas ? [{ c: '/painel/pastas', r: 'Pastas', i: <FolderOpen size={18} /> }] : []),
-      ...(leadsVisiveis ? [{ c: '/painel/leads', r: 'Leads', i: <Megaphone size={18} /> }] : []),
-      ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} /> }] : []),
-      ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} /> }] : []),
-      ...(propostasVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} /> }] : []),
-      { c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> },
-      ...(pastasAtivas ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} /> }] : []),
-      ...(propostasVisiveis && equipe ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
-      ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} /> }] : []),
-      ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} /> }] : []),
-      ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} /> }] : []),
-      ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} /> }] : []),
-      ...(meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} /> }] : []),
+      { c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} />, g: E },
+      { c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} />, g: E },
+      ...(pastasAtivas ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} />, g: E }] : []),
+      ...(leadsVisiveis ? [{ c: '/painel/leads', r: 'Leads', i: <Megaphone size={18} />, g: V }] : []),
+      ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} />, g: V }] : []),
+      ...(pastasAtivas ? [{ c: '/painel/pastas', r: 'Pastas', i: <FolderOpen size={18} />, g: V }] : []),
+      ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} />, g: V }] : []),
+      ...(propostasVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} />, g: V, tambem: ['/painel/assinaturas'] }] : []),
+      ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} />, g: C }] : []),
+      ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} />, g: C }] : []),
+      ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} />, g: C }] : []),
+      ...(meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} />, g: C }] : []),
+      ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} />, g: R }] : []),
       ...(admin ? [
-        { c: '/painel/imobiliarias', r: 'Imobiliárias e logins', i: <Building2 size={18} /> },
-        { c: '/painel/empreendimento', r: 'Empreendimentos', i: <Settings size={18} /> },
-        { c: '/painel/montar', r: 'Montar empreendimento', i: <Wand2 size={18} /> },
+        { c: '/painel/empreendimento', r: 'Empreendimentos', i: <Settings size={18} />, g: K },
+        { c: '/painel/montar', r: 'Montar empreendimento', i: <Wand2 size={18} />, g: K },
+        { c: '/painel/imobiliarias', r: 'Imobiliárias e logins', i: <Building2 size={18} />, g: K },
       ] : []),
     ]
     : [
@@ -428,7 +428,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
   menu.push({ c: '/painel/manual', r: 'Manual', i: <BookOpen size={18} /> });
   const inicial = menu[0].c;
   const atual = rota === '/painel' ? inicial : rota;
-  const ativo = (c: string) => (c === '/painel' ? atual === '/painel' : atual.startsWith(c));
+  const ativo = (c: string) => (c === '/painel' ? atual === '/painel' : atual.startsWith(c) || !!menu.find((m) => m.c === c)?.tambem?.some((t) => atual.startsWith(t)));
+  const itemAtual = menu.find((m) => m.c !== '/painel' && ativo(m.c));
 
   let pagina: ReactNode;
   const idPasta = atual.match(/^\/painel\/pastas\/([^/]+)$/)?.[1];
@@ -500,13 +501,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
             <strong>{empAba.nome}</strong>
           </div>
         )}
-        <nav className="lateral-menu">
-          {menu.map((m) => (
-            <a key={m.c} href={m.c} className={ativo(m.c) ? 'ativo' : ''} aria-current={ativo(m.c) ? 'page' : undefined} onClick={navegar(m.c)}>
-              {m.i}<span>{m.r}</span>
-            </a>
-          ))}
-        </nav>
+        <MenuLateral itens={menu} ativo={ativo} navegar={navegar} grupoAtual={itemAtual?.g} />
         {equipe && (
           <div className="lateral-links">
             {tvAtiva && <a href="/tv" target="_blank" rel="noreferrer"><Tv size={16} /><span>Modo TV</span></a>}
@@ -529,7 +524,16 @@ function Casca({ perfil }: { perfil: Perfil }) {
           <Logo className="logo-pequeno" />
           <span />
         </header>
-        <main>{pagina}</main>
+        <main>
+          {itemAtual?.g && <nav className="trilha" aria-label="Você está em">{itemAtual.g} <span aria-hidden="true">›</span> {itemAtual.r}</nav>}
+          {(atual === '/painel/contratos' || atual === '/painel/assinaturas') && equipe && propostasVisiveis && (
+            <div className="abas-pagina" role="tablist">
+              <a href="/painel/contratos" role="tab" aria-selected={atual === '/painel/contratos'} className={atual === '/painel/contratos' ? 'ativa' : ''} onClick={navegar('/painel/contratos')}>Contratos</a>
+              <a href="/painel/assinaturas" role="tab" aria-selected={atual === '/painel/assinaturas'} className={atual === '/painel/assinaturas' ? 'ativa' : ''} onClick={navegar('/painel/assinaturas')}>Assinaturas</a>
+            </div>
+          )}
+          {pagina}
+        </main>
       </div>
     </div>
   );
@@ -963,4 +967,51 @@ function resumoDetalhes(d: Record<string, unknown>) {
   if (d.valor_venda != null) partes.push(`Valor: ${formatarReais(Number(d.valor_venda))}`);
   if (d.pv_aprovado != null) partes.push(`PV: ${formatarPV(Number(d.pv_aprovado))}`);
   return partes.join('; ');
+}
+
+type ItemMenu = { c: string; r: string; i: ReactNode; g?: string; tambem?: string[] };
+const ICONE_GRUPO: Record<string, ReactNode> = {
+  'Empreendimentos': <Building size={18} />, 'Vendas': <Briefcase size={18} />, 'Canal de vendas': <Users size={18} />,
+  'Relatórios': <PieChart size={18} />, 'Cadastros': <SlidersHorizontal size={18} />,
+};
+
+/** Menu lateral em grupos: cada perfil vê os mesmos itens de antes; grupo sem item não aparece. */
+function MenuLateral({ itens, ativo, navegar, grupoAtual }: {
+  itens: ItemMenu[]; ativo: (c: string) => boolean; navegar: (c: string) => (e: React.MouseEvent) => void; grupoAtual?: string;
+}) {
+  const [abertos, setAbertos] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('menu.grupos') || '[]'); } catch { return []; } });
+  const alternar = (g: string) => setAbertos((a) => {
+    const n = a.includes(g) ? a.filter((x) => x !== g) : [...a, g];
+    try { localStorage.setItem('menu.grupos', JSON.stringify(n)); } catch { /* sem armazenamento */ }
+    return n;
+  });
+  // o grupo da página atual abre sozinho; a pessoa pode fechá-lo (volta a abrir ao mudar de página)
+  const [atualFechado, setAtualFechado] = useState(false);
+  useEffect(() => { setAtualFechado(false); }, [grupoAtual]);
+  const link = (m: ItemMenu, dentro = false) => (
+    <a key={m.c} href={m.c} className={`${ativo(m.c) ? 'ativo' : ''}${dentro ? ' no-grupo' : ''}`} aria-current={ativo(m.c) ? 'page' : undefined} onClick={navegar(m.c)}>
+      {!dentro && m.i}<span>{m.r}</span>
+    </a>
+  );
+  const blocos: ReactNode[] = [];
+  const vistos = new Set<string>();
+  for (const m of itens) {
+    if (!m.g) { blocos.push(link(m)); continue; }
+    if (vistos.has(m.g)) continue;
+    vistos.add(m.g);
+    const g = m.g;
+    const doGrupo = itens.filter((x) => x.g === g);
+    const ehAtual = g === grupoAtual;
+    const aberto = ehAtual ? !atualFechado : abertos.includes(g);
+    blocos.push(
+      <div key={`g-${g}`} className={`menu-grupo${aberto ? ' aberto' : ''}`}>
+        <button type="button" className={`menu-grupo-titulo${ehAtual ? ' atual' : ''}`} aria-expanded={aberto}
+          onClick={() => (ehAtual ? setAtualFechado((f) => !f) : alternar(g))}>
+          {ICONE_GRUPO[g]}<span>{g}</span><ChevronDown size={16} className="seta" />
+        </button>
+        {aberto && <div className="menu-grupo-itens">{doGrupo.map((x) => link(x, true))}</div>}
+      </div>,
+    );
+  }
+  return <nav className="lateral-menu">{blocos}</nav>;
 }
