@@ -1433,3 +1433,48 @@ td.ct-acoes > * + * { margin-left: 6px; }
 .as-unidades button:not(.mini) { font: inherit; font-size: 0.8125rem; padding: 3px 9px; border: 1px solid var(--borda-forte); border-radius: 999px; background: var(--superficie); cursor: pointer; font-variant-numeric: tabular-nums; }
 .as-unidades button.ativo { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); }
 .as-relatorio tr.as-inicio td { border-top: 2px solid var(--borda-forte); }
+
+/* ===== Loteamento: lista por quadra e implantação ===== */
+.quadras { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.quadra { border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px 12px; background: var(--superficie-2); }
+.quadra header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.quadra header span { font-size: 0.75rem; color: var(--tinta-2); }
+.quadra-lotes { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
+.unidade.lote { height: auto; min-height: 40px; flex-direction: column; gap: 0; line-height: 1.1; padding: 4px 2px; }
+.unidade.lote .lote-area { font-size: 0.625rem; font-weight: 500; opacity: 0.9; }
+.implantacao-barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.implantacao-rolagem { overflow: auto; max-height: 75vh; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); }
+.implantacao-imagem { position: relative; min-width: 100%; }
+.implantacao-imagem img { display: block; width: 100%; height: auto; user-select: none; }
+.implantacao-imagem.marcando { cursor: crosshair; }
+.pino {
+  position: absolute; transform: translate(-50%, -50%); min-width: 15px; height: 15px; padding: 0 2px; border-radius: 8px;
+  background: var(--cor); color: #fff; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  font-size: 0.5rem; font-weight: 700; display: flex; align-items: center; justify-content: center; line-height: 1;
+}
+button.pino { cursor: pointer; }
+button.pino:hover { transform: translate(-50%, -50%) scale(1.25); z-index: 3; }
+.pino.mudou { animation: pulso 1.2s ease-out 4; z-index: 2; }
+.pino.atual { outline: 3px solid var(--destaque); outline-offset: 1px; z-index: 4; }
+
+/* ===== Assistente "Montar empreendimento" ===== */
+.assistente-etapas { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 16px; }
+.assistente-etapas button { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--borda); background: var(--superficie-2); border-radius: 999px; padding: 6px 14px 6px 6px; font: inherit; font-weight: 600; font-size: 0.8125rem; cursor: pointer; color: inherit; }
+.assistente-num { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--fundo-suave, #eee9df); font-size: 0.75rem; }
+.assistente-etapas .atual button { border-color: var(--primaria); box-shadow: inset 0 0 0 1px var(--primaria); }
+.assistente-etapas .feito .assistente-num { background: var(--disponivel); color: #fff; }
+.assistente-etapas .nao-se-aplica button { opacity: 0.55; }
+.passos-curtos { margin: 8px 0 12px; padding-left: 20px; color: var(--tinta-2); font-size: 0.875rem; }
+.passos-curtos li { margin: 2px 0; }
+.aviso-erros { border: 1px solid color-mix(in srgb, var(--reservada) 50%, transparent); background: color-mix(in srgb, var(--reservada) 10%, transparent); border-radius: 8px; padding: 10px 14px; margin-top: 12px; font-size: 0.875rem; }
+.aviso-erros ul { margin: 6px 0 0; padding-left: 18px; }
+.interruptor-simples { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--tinta-2); }
+.marcador-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--superficie); border: 1px solid var(--borda); margin-bottom: 10px; }
+.marcador-barra select { max-width: 200px; }
+.lista-pendencias { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.lista-pendencias li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; }
+.lista-pendencias li.ok span { color: var(--tinta-2); }
+.grade-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.grade-numeros div { background: var(--superficie); border-radius: 8px; padding: 10px 12px; display: grid; }
+.grade-numeros span { font-size: 0.75rem; color: var(--tinta-2); }
+.grade-numeros strong { font-size: 1.25rem; }

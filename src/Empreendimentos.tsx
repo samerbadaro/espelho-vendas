@@ -37,7 +37,7 @@ export function useEmpreendimentos() {
 // ---------------------------------------------------------------------
 type Fase = 'pre_lancamento' | 'lancamento' | 'obras' | 'entregue';
 const FASES: Record<Fase, string> = { pre_lancamento: 'Pré-lançamento', lancamento: 'Lançamento', obras: 'Em obras', entregue: 'Entregue' };
-interface EmpBanco { id: string; slug: string; sigla: string; nome: string; ativo: boolean; ordem: number; fase: Fase; cidade: string | null; fachada_url: string | null }
+interface EmpBanco { id: string; slug: string; sigla: string; nome: string; ativo: boolean; ordem: number; fase: Fase; cidade: string | null; fachada_url: string | null; tipo: 'vertical' | 'horizontal' }
 interface Imob { id: string; nome: string }
 const slugDe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
@@ -51,7 +51,7 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
 
   const carregar = useCallback(async () => {
     const [e, i, b] = await Promise.all([
-      supabase.from('empreendimentos').select('id, slug, sigla, nome, ativo, ordem, fase, cidade, fachada_url').order('ordem').order('criado_em'),
+      supabase.from('empreendimentos').select('id, slug, sigla, nome, ativo, ordem, fase, cidade, fachada_url, tipo').order('ordem').order('criado_em'),
       supabase.from('imobiliarias').select('id, nome').order('nome'),
       supabase.from('imobiliarias_bloqueios').select('imobiliaria_id, empreendimento_id'),
     ]);
@@ -70,6 +70,10 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
     if (error) { avisar(erro(error.message), 'erro'); return; }
     const r2 = await supabase.rpc('salvar_vitrine', { p_emp: (data as { id: string }).id, p_fase: edicao.fase, p_cidade: edicao.cidade, p_fachada: edicao.fachada_url });
     if (r2.error) { avisar(erro(r2.error.message), 'erro'); return; }
+    const r3 = await supabase.rpc('definir_tipo_empreendimento', { p_emp: (data as { id: string }).id, p_tipo: edicao.tipo });
+    if (r3.error) { avisar(erro(r3.error.message), 'erro'); return; }
+    // novo: abre o assistente dentro do empreendimento criado
+    if (!edicao.id) { entrarNoEmpreendimento((data as { slug: string }).slug, '/painel/montar'); return; }
     aoMudar?.();
     avisar(edicao.id ? 'Empreendimento atualizado.' : 'Empreendimento criado. Use "Configurar" no card dele para marca, módulos, dados comerciais e unidades.');
     setEdicao(null); carregar();
@@ -87,7 +91,7 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
       <div className="cartao-topo">
         <div><h3>Empreendimentos da incorporadora</h3><p className="sub">Pastas, fila de escolha, tabela, propostas, Meeting e Portal são de cada empreendimento. Imobiliárias e logins são da incorporadora.</p></div>
         <div className="botoes-linha">
-          <button type="button" className="botao pequeno" onClick={() => setEdicao({ id: null, nome: '', slug: '', sigla: '', ativo: true, ordem: emps.length, fase: 'lancamento', cidade: '', fachada_url: null })}><Plus size={14} /> Novo empreendimento</button>
+          <button type="button" className="botao pequeno" onClick={() => setEdicao({ id: null, nome: '', slug: '', sigla: '', ativo: false, ordem: emps.length, fase: 'lancamento', cidade: '', fachada_url: null, tipo: 'vertical' })}><Plus size={14} /> Novo empreendimento</button>
           {aoFechar && <button type="button" className="icone-botao" onClick={aoFechar} aria-label="Fechar"><X size={16} /></button>}
         </div>
       </div>
@@ -103,10 +107,11 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
                   <td>{e.nome}</td>
                   <td>{FASES[e.fase]}</td>
                   <td className="mono">{e.slug}</td>
-                  <td>{e.ativo ? 'Ativo' : 'Inativo'}</td>
+                  <td>{e.ativo ? 'Ativo' : 'Em preparação'} · {e.tipo === 'horizontal' ? 'loteamento' : 'prédio'}</td>
                   <td>{bloqueadas ? `${imobs.length - bloqueadas} de ${imobs.length}` : 'Todas'}</td>
                   <td className="nowrap">
                     <button type="button" className="botao pequeno" onClick={() => entrarNoEmpreendimento(e.slug)}>Entrar</button>{' '}
+                    <button type="button" className="botao pequeno" onClick={() => entrarNoEmpreendimento(e.slug, '/painel/montar')}>Montar</button>{' '}
                     <button type="button" className="botao pequeno" onClick={() => setEdicao({ ...e, cidade: e.cidade ?? '' })}>Editar</button>{' '}
                     <button type="button" className="botao pequeno" onClick={() => setAcessos(acessos === e.id ? null : e.id)}>Acessos</button>
                   </td>
@@ -130,6 +135,11 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
               </select>
             </label>
             <label>Cidade<input value={edicao.cidade ?? ''} onChange={(ev) => setEdicao({ ...edicao, cidade: ev.target.value })} placeholder="Ex.: Rio Verde, GO" /></label>
+            <label>Tipo
+              <select value={edicao.tipo} onChange={(ev) => setEdicao({ ...edicao, tipo: ev.target.value as EmpBanco['tipo'] })}>
+                <option value="vertical">Vertical (prédio)</option><option value="horizontal">Horizontal (loteamento)</option>
+              </select>
+            </label>
           </div>
           <div className="grade-imagens">
             <EnvioImagem rotulo="Foto da fachada (card da vitrine)" dica="Perspectiva na horizontal; sem foto, o card usa a imagem de login ou as cores" valor={edicao.fachada_url} aoMudar={(v) => setEdicao({ ...edicao, fachada_url: v })} capa />
@@ -139,7 +149,7 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
             <span className="trilho" aria-hidden="true" />
             <span><strong>Ativo</strong><br /><span className="sub">Inativo some para imobiliárias e corretores; a equipe continua vendo.</span></span>
           </label>
-          {!edicao.id && <p className="dica">O novo empreendimento nasce com as cores e os dados comerciais do primeiro, sem logo e com os módulos opcionais desligados.</p>}
+          {!edicao.id && <p className="dica">O novo empreendimento nasce inativo (em preparação), com as cores e os dados comerciais do primeiro. Ao criar, abre o assistente “Montar empreendimento” para cadastrar unidades, tabela, implantação e ativar.</p>}
           <div className="botoes-linha">
             <button type="button" className="botao pequeno" onClick={() => setEdicao(null)}>Cancelar</button>
             <button className="botao pequeno principal">{edicao.id ? 'Salvar' : 'Criar empreendimento'}</button>

@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { Session } from '@supabase/supabase-js';
 import {
   Home, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap,
-  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet,
+  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
   type Unidade, type Status,
 } from './dados';
 import { Predio, Resumo } from './Predio';
+import { ehLoteamento, Implantacao, ListaLotes, nomeLote } from './Loteamento';
 import { lazy, Suspense } from 'react';
 const Espelho3D = lazy(() => import('./Espelho3D'));
 import { Aviso, StatusConexao, useTitulo } from './Publico';
@@ -19,6 +20,7 @@ import { ListaPastas, DetalhePasta } from './Pastas';
 import { Imobiliarias, Corretores } from './Imobiliarias';
 import { Paineis } from './Paineis';
 import { Inicio } from './Inicio';
+import { Assistente } from './Assistente';
 import { TabelaVendas } from './TabelaVendas';
 import { useEmpreendimentos } from './Empreendimentos';
 import { Vitrine } from './Vitrine';
@@ -405,6 +407,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(admin ? [
         { c: '/painel/imobiliarias', r: 'Imobiliárias e logins', i: <Building2 size={18} /> },
         { c: '/painel/empreendimento', r: 'Empreendimentos', i: <Settings size={18} /> },
+        { c: '/painel/montar', r: 'Montar empreendimento', i: <Wand2 size={18} /> },
       ] : []),
     ]
     : [
@@ -440,6 +443,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/leads' && leadsVisiveis) pagina = <Leads perfil={perfil} />;
   else if (atual === '/painel/escolha') pagina = <EscolhaUnidades perfil={perfil} />;
   else if (atual === '/painel/tabela') pagina = <TabelaVendas perfil={perfil} />;
+  else if (atual === '/painel/montar' && admin) pagina = <Assistente />;
   else if (idProposta && propostasVisiveis) pagina = <PaginaProposta key={idProposta} id={idProposta} perfil={perfil} />;
   else if (atual === '/painel/propostas' && propostasVisiveis) pagina = <ListaPropostas perfil={perfil} />;
   else if (atual === '/painel/fluxo' && propostasVisiveis && admin) pagina = <FluxoConsolidado />;
@@ -534,17 +538,32 @@ function Casca({ perfil }: { perfil: Perfil }) {
 /** Imobiliária e corretor veem só disponível ou vendida, como na TV. O andamento fica no funil. */
 const paraParceiro = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : { ...u, status: 'vendida' });
 
-/** Alterna o espelho entre a tabela (fachada) e o prédio em 3D; a escolha fica neste navegador. */
-function VistaEspelho({ unidades, recentes, aoSelecionar }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void }) {
-  const [vista, setVista] = useState<'tabela' | '3d'>(() => { try { return localStorage.getItem('espelho.vista') === '3d' ? '3d' : 'tabela'; } catch { return 'tabela'; } });
-  const trocar = (v: 'tabela' | '3d') => { setVista(v); try { localStorage.setItem('espelho.vista', v); } catch { /* sem armazenamento */ } };
+/** Alterna o espelho entre a tabela (fachada) e o prédio em 3D; no loteamento, entre quadras e implantação. A escolha fica neste navegador. */
+function VistaEspelho({ unidades, recentes, aoSelecionar, implantacao }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void; implantacao?: string | null }) {
+  const [vista, setVista] = useState<string>(() => { try { return localStorage.getItem('espelho.vista') ?? 'tabela'; } catch { return 'tabela'; } });
+  const trocar = (v: string) => { setVista(v); try { localStorage.setItem('espelho.vista', v); } catch { /* sem armazenamento */ } };
+  if (ehLoteamento(unidades)) {
+    const mapa = vista === 'mapa' || vista === '3d';
+    return (
+      <>
+        <div className="espelho-vista" role="tablist" aria-label="Forma de ver os lotes">
+          <button type="button" role="tab" aria-selected={!mapa} className={!mapa ? 'ativo' : ''} onClick={() => trocar('tabela')}>Quadras</button>
+          <button type="button" role="tab" aria-selected={mapa} className={mapa ? 'ativo' : ''} onClick={() => trocar('mapa')}>Implantação</button>
+        </div>
+        {mapa
+          ? <Implantacao unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} url={implantacao} />
+          : <ListaLotes unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />}
+      </>
+    );
+  }
+  const em3d = vista === '3d';
   return (
     <>
       <div className="espelho-vista" role="tablist" aria-label="Forma de ver o espelho">
-        <button type="button" role="tab" aria-selected={vista === 'tabela'} className={vista === 'tabela' ? 'ativo' : ''} onClick={() => trocar('tabela')}>Fachada</button>
-        <button type="button" role="tab" aria-selected={vista === '3d'} className={vista === '3d' ? 'ativo' : ''} onClick={() => trocar('3d')}>3D</button>
+        <button type="button" role="tab" aria-selected={!em3d} className={!em3d ? 'ativo' : ''} onClick={() => trocar('tabela')}>Fachada</button>
+        <button type="button" role="tab" aria-selected={em3d} className={em3d ? 'ativo' : ''} onClick={() => trocar('3d')}>3D</button>
       </div>
-      {vista === '3d'
+      {em3d
         ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} /></Suspense>
         : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />}
     </>
@@ -575,7 +594,7 @@ function EspelhoSomenteLeitura() {
       </div>
       <div className="cartao espelho-cartao">
         <Resumo unidades={esp.unidades} apenas={['disponivel', 'vendida']} />
-        <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} />
+        <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} implantacao={esp.config?.implantacao_url} />
       </div>
     </section>
   );
@@ -615,7 +634,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
       <div className="painel-corpo">
         <div className="cartao espelho-cartao">
           <Resumo unidades={esp.unidades} />
-          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} />
+          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} implantacao={esp.config?.implantacao_url} />
         </div>
 
         <aside className="painel-lateral">
@@ -641,7 +660,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
         <DialogoUnidade
           unidade={atual}
           aoFechar={() => setSelecionada(null)}
-          aoSalvar={(u) => { esp.atualizarLocal(u); setSelecionada(null); carregarHistorico(); avisar(`Unidade ${u.numero}: ${rotuloStatus(u.status).toLowerCase()}.`); }}
+          aoSalvar={(u) => { esp.atualizarLocal(u); setSelecionada(null); carregarHistorico(); avisar(`${u.quadra ? 'Lote' : 'Unidade'} ${nomeLote(u)}: ${rotuloStatus(u.status).toLowerCase()}.`); }}
           aoConflito={() => esp.recarregar()}
           comPropostas={comPropostas}
         />
@@ -801,7 +820,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
     <div className="fundo-dialogo" onClick={aoFechar}>
       <div className="dialogo" role="dialog" aria-modal="true" aria-labelledby="titulo-unidade" onClick={(e) => e.stopPropagation()}>
         <header className="dialogo-topo">
-          <h2 id="titulo-unidade">Unidade {unidade.numero}</h2>
+          <h2 id="titulo-unidade">{unidade.quadra ? `Lote ${nomeLote(unidade)}` : `Unidade ${unidade.numero}`}</h2>
           <button className="fechar" onClick={aoFechar} aria-label="Fechar">×</button>
         </header>
         <dl className="ficha">

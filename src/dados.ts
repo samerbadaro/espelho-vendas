@@ -23,11 +23,21 @@ export interface Unidade {
   status: Status;
   versao: number;
   atualizado_em: string;
+  // empreendimento horizontal (lote)
+  quadra?: string | null;
+  lote?: string | null;
+  frente?: number | null;
+  fundos?: number | null;
+  esquina?: boolean;
+  classificacao?: number | null;
+  mapa_x?: number | null;
+  mapa_y?: number | null;
 }
 
 export interface Config {
   nome_empreendimento: string;
   publico_ativo: boolean;
+  implantacao_url?: string | null;
 }
 
 export const STATUS: { valor: Status; rotulo: string; plural: string }[] = [
@@ -86,7 +96,7 @@ export function useEspelho() {
     }
     const [u, c] = await Promise.all([
       supabase.from('unidades').select('*').order('andar', { ascending: false }).order('posicao'),
-      supabase.from('config').select('nome_empreendimento, publico_ativo').limit(1).single(),
+      supabase.from('config').select('nome_empreendimento, publico_ativo, implantacao_url').limit(1).single(),
     ]);
     if (u.error || c.error) {
       setErro('Não foi possível carregar o espelho. Tentando novamente…');

@@ -45,9 +45,16 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '01/12/2026';
+export const REVISAO_MANUAL = '02/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '02/12/2026', titulo: 'Loteamento e assistente de novo empreendimento',
+    itens: [
+      'Empreendimento horizontal: espelho por quadra e implantação com os lotes coloridos pelo status.',
+      'Administrador: “Montar empreendimento” guia unidades ou lotes, tabela por classificação, implantação e ativação, sem depender do suporte.',
+    ],
+  },
   {
     data: '01/12/2026', titulo: 'Novidades do Duo Haus em todos os empreendimentos', papeis: EQUIPE,
     itens: [
@@ -305,7 +312,7 @@ export const CAPITULOS: Capitulo[] = [
     id: 'empreendimentos', modulo: 'geral', titulo: 'Empreendimentos', papeis: TODOS,
     resumo: 'A lista de lançamentos em que você trabalha. Tudo o que aparece no painel é do empreendimento em que você entrou.',
     responsabilidades: {
-      admin: ['Cadastrar cada empreendimento com fase, cidade e fachada, e bloquear imobiliárias que não participam dele.'],
+      admin: ['Cadastrar e montar cada empreendimento pelo assistente (unidades ou lotes, tabela, implantação) e só ativar quando estiver conferido.', 'Bloquear imobiliárias que não participam do empreendimento.'],
     },
     blocos: [
       {
@@ -319,12 +326,34 @@ export const CAPITULOS: Capitulo[] = [
         dica: 'Cada aba do navegador pode ficar em um empreendimento diferente: o endereço da página traz o nome dele.',
       },
       {
-        titulo: 'Cadastrar ou editar', papeis: ['admin'],
+        titulo: 'Loteamento: quadras e implantação',
         passos: [
-          'Na tela “Empreendimentos”, clique em “Novo empreendimento”.',
-          'Preencha nome, endereço curto, sigla (usada nos códigos das pastas, ex.: DH-P-001), fase, cidade e envie a fachada.',
-          'Para tirar uma imobiliária de um empreendimento, use o bloqueio na mesma tela.',
+          'Em empreendimento horizontal, o Espelho mostra os lotes por quadra. Cada cartão traz o número do lote e a área, na cor do status.',
+          'Clique em “Implantação” para ver os lotes como pontos coloridos sobre a imagem do projeto. Use o zoom (lupas) para aproximar.',
+          'A equipe clica no lote (no cartão ou no ponto) para mudar o status, como no espelho do prédio.',
         ],
+      },
+      {
+        titulo: 'Criar um empreendimento', papeis: ['admin'],
+        passos: [
+          'Em Empreendimentos, clique em “Novo empreendimento”.',
+          'Preencha nome, endereço curto, sigla (usada nos códigos das pastas, ex.: DH-P-001), fase, cidade e o tipo: Vertical (prédio) ou Horizontal (loteamento).',
+          'Clique em “Criar empreendimento”. Ele nasce em preparação (só a equipe vê) e abre o assistente “Montar empreendimento”.',
+          'Para tirar uma imobiliária de um empreendimento, use “Acessos” na mesma tela.',
+        ],
+      },
+      {
+        titulo: 'Montar empreendimento (assistente)', papeis: ['admin'],
+        passos: [
+          'Abra pelo menu “Montar empreendimento” ou pelo botão “Montar” na lista de empreendimentos. As etapas concluídas ganham um ✓.',
+          '1. Dados: nome, sigla, cidade, tipo, fase e foto do card. Clique em “Salvar dados”.',
+          '2. Unidades. Prédio: informe primeiro e último andar, unidades por andar, área e tipologia de cada final e clique em “Criar unidades”. Loteamento: clique em “Baixar modelo”, preencha quadra, lote, área e classificação (frente, fundos, esquina e status inicial são opcionais) e use “Enviar planilha”. Se houver erro, nada é gravado e a lista aparece na tela.',
+          '3. Tabela de vendas. Loteamento: clique em “Criar tabela”, informe o R$/m² de cada classificação, o fator de ajuste e o plano (sinal %, vezes do sinal e mensais), clique em “Calcular preços” e depois em “Ativar tabela agora”. Prédio: use a tela Tabela de vendas (arquivo base).',
+          '4. Implantação (loteamento): envie a imagem do projeto. O lote da vez aparece em “Marque: QD 01 · LT 01”; clique no centro dele na imagem e o sistema passa para o próximo. “Pular” deixa para depois, “Desfazer” tira o último ponto e a lista permite refazer qualquer lote.',
+          '5. Comercial e equipe: atalhos para logo e módulos, dados comerciais (comissão, entrega, vendedora), acessos das imobiliárias e alçadas da proposta.',
+          '6. Revisão e ativação: confira lotes ou unidades, VGV de tabela e pendências, e clique em “Ativar empreendimento”. Só ativa com unidades e tabela vigente.',
+        ],
+        dica: 'Enviar a planilha de lotes de novo atualiza área, medidas e classificação; o status de quem já existe segue pelo espelho.',
       },
     ],
   },

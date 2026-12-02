@@ -1,4 +1,5 @@
 import { type Unidade, type Status, STATUS, rotuloStatus, formatarArea, contar } from './dados';
+import { ehLoteamento, ListaLotes } from './Loteamento';
 
 interface Props {
   unidades: Unidade[];
@@ -14,6 +15,12 @@ function Faixa({ texto }: { texto: string }) {
 }
 
 export function Predio({ unidades, recentes, aoSelecionar }: Props) {
+  // loteamento: lista por quadra no lugar da fachada
+  if (ehLoteamento(unidades)) return <ListaLotes unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />;
+  return <Fachada unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />;
+}
+
+function Fachada({ unidades, recentes, aoSelecionar }: Props) {
   const colunas = Math.max(0, ...unidades.map((u) => u.posicao));
   const andares = [...new Set(unidades.map((u) => u.andar))].sort((a, b) => b - a);
   const menorAndar = andares[andares.length - 1];

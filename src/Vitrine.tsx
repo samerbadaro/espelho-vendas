@@ -128,7 +128,7 @@ function CardEmpreendimento({ e, admin, equipe }: { e: Card; admin: boolean; equ
         <span className="vitrine-sombra" />
         <span className="vitrine-chips">
           <span className="vitrine-chip">{ROTULO_FASE[e.fase]}</span>
-          {!e.ativo && <span className="vitrine-chip">Inativo</span>}
+          {!e.ativo && <span className="vitrine-chip">Em preparação</span>}
         </span>
         {!e.fachada && (e.logo_escuro
           ? <img className="vitrine-logo-centro" src={e.logo_escuro} alt="" />
