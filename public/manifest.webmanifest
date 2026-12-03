@@ -1,6 +1,6 @@
 {
-  "name": "Duo Haus – Gestor de Vendas",
-  "short_name": "Duo Haus",
+  "name": "Gestor Launch Machine",
+  "short_name": "Gestor LM",
   "start_url": "/painel",
   "display": "standalone",
   "background_color": "#000000",
