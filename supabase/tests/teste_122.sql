@@ -13,8 +13,8 @@ create or replace function pg_temp.como(u text) returns void language sql as $$ 
 create or replace function pg_temp.tenta(sql text, esperado text) returns boolean language plpgsql as $$
 begin execute sql; return false; exception when others then return sqlerrm like '%' || esperado || '%'; end $$;
 
-insert into r(teste, ok) select 'Fontes cadastradas: INCC-DI (192), INCC-M (7456), IPCA (433), IGP-M (189) e CUB-GO',
-  (select count(*) from indices_fontes where (codigo, coalesce(serie, '-')) in (('incc_di', '192'), ('incc_m', '7456'), ('ipca', '433'), ('igpm', '189'), ('cub_go', '-'))) = 5;
+insert into r(teste, ok) select 'Fontes cadastradas: INCC-DI, INCC-M, CUB-GO, IPCA, IGP-M, IGP-DI, INPC, Selic, CDI e TR (as séries mudam na 124)',
+  (select count(*) from indices_fontes where codigo in ('incc_di', 'incc_m', 'cub_go', 'ipca', 'igpm', 'igpdi', 'inpc', 'selic', 'cdi', 'tr')) = 10;
 
 set role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000001c1');

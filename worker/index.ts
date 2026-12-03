@@ -9,6 +9,7 @@
  *   proposta aprovada. A chave da IA (ANTHROPIC_API_KEY) também é "secret" no Cloudflare.
  */
 import { atualizarIndices } from './indices';
+import { avisarConclusao, rotinaCronograma } from './cronograma';
 const CRON_INDICES = '17 */6 * * *';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
@@ -98,6 +99,24 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     const { data: admin } = await comoUsuario.rpc('eh_admin');
     if (admin !== true) return erro('Somente o administrador atualiza os índices.', 403);
     return json(await atualizarIndices(env));
+  }
+
+  // Cronograma: e-mails ao concluir uma ação (somente administrador)
+  if (caminho === '/api/cronograma/avisar') {
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token || !env.SUPABASE_SECRET_KEY) return erro('Faça login novamente.', 401);
+    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: admin } = await comoUsuario.rpc('eh_admin');
+    if (admin !== true) return erro('Somente o administrador.', 403);
+    const projeto = String(corpo.projeto_id ?? '');
+    const concluida = Number(corpo.concluida);
+    const liberadas = Array.isArray(corpo.liberadas) ? (corpo.liberadas as unknown[]).map(Number).filter(Number.isFinite).slice(0, 50) : [];
+    if (!/^[0-9a-f-]{36}$/.test(projeto) || !Number.isFinite(concluida)) return erro('Dados inválidos.', 400);
+    const adm = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    return json(await avisarConclusao(env, adm, projeto, concluida, liberadas));
   }
 
   // Link temporário (1 minuto) para visualizar um documento.
@@ -379,7 +398,11 @@ export default {
   // A cada minuto: prazos dos leads e e-mails pendentes
   // Cron "17 */6 * * *" (v2): só os índices. Cron de minuto (produção/homologação): leads e, a cada 6 horas, os índices.
   async scheduled(evento: { cron?: string }, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
-    if (evento?.cron === CRON_INDICES) { ctx.waitUntil(atualizarIndices(env).catch(() => null)); return; }
+    if (evento?.cron === CRON_INDICES) {
+      ctx.waitUntil(atualizarIndices(env).catch(() => null));
+      ctx.waitUntil(rotinaCronograma(env).catch(() => null)); // vencimentos do cronograma (1 aviso por dia por ação)
+      return;
+    }
     ctx.waitUntil(rotinaLeads(env).catch(() => null));
     ctx.waitUntil(atualizarIndices(env, true).catch(() => null));
   },

@@ -49,6 +49,16 @@ export const REVISAO_MANUAL = '02/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
   {
+    data: '02/12/2026', titulo: 'Cronograma de incorporação', papeis: ['admin'],
+    itens: [
+      'Nova aba “Cronograma” em cada projeto da Gestão do empreendimento: todas as ações, da análise do terreno ao lançamento, com responsáveis, predecessoras e dias úteis (feriados nacionais e locais).',
+      'Resumo com visão macro das fases, lançamento previsto × linha de base, impedimentos, atrasadas, próximos 15 dias e o que foi feito recentemente.',
+      'Linha do tempo com caminho crítico, quadro por situação, lista completa e visão por responsável. Um clique marca a ação como concluída.',
+      'Avisos por e-mail para os endereços informados em cada ação: ao concluir, ao liberar a próxima e quando está para vencer.',
+      'Índices de mercado agora vêm do Ipeadata (o Banco Central recusa as consultas do servidor); a TR é buscada pelo navegador no “Atualizar agora”.',
+    ],
+  },
+  {
     data: '02/12/2026', titulo: 'Gestão do Empreendimento', papeis: ['admin'],
     itens: [
       'Novo em Relatórios › Gestão do empreendimento: a viabilidade vira a Base 0 e cada acompanhamento vira uma fotografia, com o realizado e o a realizar mês a mês.',
@@ -888,6 +898,61 @@ export const CAPITULOS: Capitulo[] = [
 
   // =========================================================================
   {
+    id: 'cronograma', modulo: 'gestao', titulo: 'Cronograma de incorporação', papeis: ['admin'],
+    resumo: 'O passo a passo do desenvolvimento do empreendimento, da análise do terreno ao lançamento, com predecessoras, responsáveis, caminho crítico e o que está pendente.',
+    responsabilidades: {
+      admin: [
+        'Criar o cronograma do projeto, marcar o que não se aplica, definir responsáveis e e-mails e gravar a linha de base.',
+        'Atualizar a situação das ações (não iniciada, em andamento com %, concluída) e registrar impedimentos.',
+        'Acompanhar o caminho crítico e as ações atrasadas no Resumo.',
+      ],
+    },
+    blocos: [
+      {
+        titulo: 'Criar o cronograma',
+        passos: [
+          'Em Relatórios › “Gestão do empreendimento”, abra o projeto e clique na aba “Cronograma”.',
+          'Escolha o modelo (o padrão vem da planilha de lançamento, com 137 linhas) e a data de início, e clique em “Criar cronograma”.',
+          'Na aba “Lista”, desmarque “Aplica” nas ações que não valem para este projeto (elas passam a ter duração zero e não travam as outras).',
+          'Clique em cada ação para informar o responsável e os e-mails para avisar.',
+          'Quando o plano estiver certo, clique em “Gravar linha de base”: as datas de agora viram a referência para medir atrasos.',
+        ],
+        dica: 'As datas são calculadas em dias úteis, sem fins de semana e feriados. Feriados locais: botão “Feriados”, com a cidade igual à do cadastro do projeto.',
+      },
+      {
+        titulo: 'Atualizar o andamento',
+        passos: [
+          'Para concluir, clique no quadradinho ao lado do nome da ação (em qualquer visão). Ela fica verde e riscada; clique de novo para desfazer.',
+          'Para os outros casos, clique na ação e escolha “Não iniciada”, “Em andamento” (com o % de andamento) ou “Concluída”. As datas reais são preenchidas sozinhas e podem ser corrigidas.',
+          'Se algo trava a ação, marque “Há um impedimento” e descreva. Ela aparece em vermelho no Resumo com os dias parada.',
+          'Ao concluir, as ações que dependiam dela passam para “Liberadas para começar” e os e-mails informados recebem o aviso.',
+        ],
+      },
+      {
+        titulo: 'Visões',
+        itens: [
+          'Resumo: andamento geral, lançamento previsto × linha de base, fases (visão macro) com cor da situação, impedimentos, atrasadas, próximos 15 dias e o que foi feito recentemente.',
+          'Linha do tempo: as barras de cada ação, com a linha de base embaixo, o dia de hoje em vermelho e a bandeira nas ações do caminho crítico. Clique no nome de uma fase para abrir e fechar.',
+          'Quadro: colunas Liberadas, Em andamento, Com impedimento, Aguardando predecessora e Concluídas.',
+          'Lista: todas as linhas com predecessoras, datas previstas, folga e linha de base. “Nova ação” inclui uma ação no projeto.',
+          'Por responsável: o que cada pessoa tem pendente.',
+          'Filtros: busca, responsável, só pendentes, só caminho crítico. “Excel” exporta tudo.',
+        ],
+      },
+      {
+        titulo: 'Cores e termos',
+        itens: [
+          'Verde: concluída. Azul: em andamento. Âmbar: caminho crítico (sem folga: qualquer atraso empurra o lançamento). Laranja: atrasada. Vermelho: com impedimento. Cinza: ainda não começou.',
+          'Folga: quantos dias úteis a ação pode atrasar sem mudar a data do lançamento.',
+          'Predecessoras: número da ação; “II” = começa junto (início→início); “TT” = termina junto; “+3” = 3 dias úteis depois. Ex.: 14;15II;16+3.',
+          'Ação que ainda não começou não é prevista no passado: se está liberada e atrasada, a previsão parte de hoje e empurra as seguintes.',
+        ],
+      },
+    ],
+  },
+
+  // =========================================================================
+  {
     id: 'indices', modulo: 'indices', titulo: 'Índices de mercado', papeis: ['admin', 'vendas'],
     resumo: 'Histórico dos índices usados na incorporação e na construção, atualizados automaticamente.',
     responsabilidades: { admin: ['Conferir o aviso de fonte com falha e, se precisar, lançar o valor do mês à mão.'] },
@@ -903,7 +968,7 @@ export const CAPITULOS: Capitulo[] = [
       },
       {
         titulo: 'Atualização',
-        texto: 'Os índices do Banco Central são buscados sozinhos a cada 6 horas. Se uma fonte falhar ou mudar o acesso, aparece um aviso no topo da tela com o índice e o motivo.',
+        texto: 'Os índices são buscados sozinhos a cada 6 horas no Ipeadata (governo federal). A TR vem do Banco Central, que só aceita a consulta pelo navegador: ela é atualizada quando o administrador clica em “Atualizar agora”. Se uma fonte falhar ou mudar o acesso, aparece um aviso no topo da tela com o índice e o motivo.',
       },
       {
         titulo: 'Lançar à mão', papeis: ['admin'],
