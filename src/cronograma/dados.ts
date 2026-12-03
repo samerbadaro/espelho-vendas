@@ -6,6 +6,7 @@ export type Tarefa = TarefaEntrada & {
   id: string; projeto_id: string; responsavel: string | null; emails: string[]; impedimento_desde: string | null;
   inicio_prev: string | null; fim_prev: string | null; folga: number | null; critica: boolean;
   observacao: string | null; atualizado_em: string; atualizado_por: string | null;
+  antes_concluir: { status: Status; pct: number; inicio_real: string | null } | null;
 };
 export type CronoProjeto = {
   id: string; nome: string; cidade: string | null; empreendimento_id: string | null; gestao_projeto_id: string | null;

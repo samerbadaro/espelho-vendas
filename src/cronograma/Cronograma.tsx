@@ -10,7 +10,7 @@ type Aba = 'resumo' | 'gantt' | 'quadro' | 'lista' | 'responsaveis';
 const ABAS: { k: Aba; r: string }[] = [
   { k: 'resumo', r: 'Resumo' }, { k: 'gantt', r: 'Linha do tempo' }, { k: 'quadro', r: 'Quadro' }, { k: 'lista', r: 'Lista' }, { k: 'responsaveis', r: 'Por responsável' },
 ];
-const hojeIso = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 10); };
+const hojeIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 const br = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : '—');
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const ROTULO_SITUACAO: Record<Situacao, string> = {
@@ -84,7 +84,13 @@ export function Cronograma({ projeto, aoMudarProjeto }: { projeto: ProjetoCrono;
     } catch (e) { setTarefas(antes); avisar(mensagemCrono(e), 'erro'); }
   }, [tarefas, calc, projeto.id, projeto.crono_inicio, feriados, hoje, avisar]);
 
-  const alternarConcluida = (t: Tarefa) => salvar(t, t.status === 'concluida' ? { status: t.inicio_real ? 'em_andamento' : 'nao_iniciada' } : { status: 'concluida' });
+  // desmarcar volta exatamente ao que era antes de concluir (o banco guarda esse estado)
+  const alternarConcluida = (t: Tarefa) => {
+    if (t.status !== 'concluida') return salvar(t, { status: 'concluida' });
+    const a = t.antes_concluir;
+    const st: Status = a && a.status !== 'concluida' ? a.status : 'nao_iniciada';
+    return salvar(t, st === 'em_andamento' ? { status: st, pct: Math.min(99, a?.pct ?? 0), inicio_real: a?.inicio_real ?? null } : { status: 'nao_iniciada', pct: 0, inicio_real: null });
+  };
 
   async function gravarBase() {
     if (!(await confirmar({ titulo: projeto.crono_base_em ? 'Regravar a linha de base?' : 'Gravar a linha de base?', texto: 'As datas previstas de agora passam a ser a referência para medir atrasos. A linha de base anterior é substituída.', confirmar: 'Gravar' }))) return;

@@ -8,7 +8,7 @@ import { Feriados } from './Feriados';
 import { listarCronoProjetos, lerCronoProjeto, lerModelos, mensagemCrono, type CronoProjeto, type Modelo, type Tarefa } from './dados';
 
 const br = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(2, 4)}` : '—');
-const hojeIso = () => { const d = new Date(Date.now() - new Date().getTimezoneOffset() * 60000); return d.toISOString().slice(0, 10); };
+const hojeIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
 /** /painel/cronograma, /painel/cronograma/<id>, /painel/cronograma/feriados */
 export function Cronogramas({ caminho }: { caminho: string }) {
