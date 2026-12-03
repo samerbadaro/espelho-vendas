@@ -913,7 +913,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Criar o cronograma',
         passos: [
           'No menu, abra Incorporação › “Cronograma” e clique em “Novo cronograma”.',
-          'Informe o nome, a cidade (para os feriados locais), o modelo (o padrão vem da planilha de lançamento, com 137 linhas) e a data de início, e clique em “Criar cronograma”. O vínculo com um empreendimento do sistema ou com um projeto da Gestão é opcional.',
+          'Informe o nome, a cidade (para os feriados locais), o modelo (o padrão é o “revisado”, com 143 linhas; o original da planilha, com 137, continua disponível) e a data de início, e clique em “Criar cronograma”. O vínculo com um empreendimento do sistema ou com um projeto da Gestão é opcional.',
           'Na aba “Lista”, desmarque “Aplica” nas ações que não valem para este projeto (elas passam a ter duração zero e não travam as outras).',
           'Clique em cada ação para informar o responsável e os e-mails para avisar.',
           'Quando o plano estiver certo, clique em “Gravar linha de base”: as datas de agora viram a referência para medir atrasos.',

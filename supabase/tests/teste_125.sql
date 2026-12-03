@@ -13,7 +13,7 @@ create or replace function pg_temp.como(u text) returns void language sql as $$ 
 create or replace function pg_temp.tenta(sql text, esperado text) returns boolean language plpgsql as $$
 begin execute sql; return false; exception when others then return sqlerrm like '%' || esperado || '%'; end $$;
 
-insert into r(teste, ok) select 'Modelo padrão com as 137 linhas da planilha', (select count(*) from crono_modelo_tarefas t join crono_modelos m on m.id = t.modelo_id where m.padrao) = 137;
+insert into r(teste, ok) select 'Modelo padrão com as 137 linhas da planilha', (select count(*) from crono_modelo_tarefas t join crono_modelos m on m.id = t.modelo_id where m.nome = 'Cronograma padrão de lançamento') = 137;
 insert into r(teste, ok) select 'Feriados nacionais com Carnaval e Corpus Christi de 2027 (Páscoa em 28/03)',
   exists (select 1 from feriados where data = '2027-02-08' and cidade is null) and exists (select 1 from feriados where data = '2027-05-27' and cidade is null);
 
@@ -21,7 +21,7 @@ set role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000001f1');
 insert into crono_projetos (nome, cidade) values ('Projeto 125', 'Rio Verde');
 insert into ctx select 'p', id::text from crono_projetos where nome = 'Projeto 125';
-insert into ctx select 'n', crono_criar((select v::uuid from ctx where k = 'p'), (select id from crono_modelos where padrao limit 1), '2026-10-07')::text;
+insert into ctx select 'n', crono_criar((select v::uuid from ctx where k = 'p'), (select id from crono_modelos where nome = 'Cronograma padrão de lançamento'), '2026-10-07')::text;
 insert into r(teste, ok) select 'Cronograma criado a partir do modelo', (select v from ctx where k = 'n') = '137' and (select inicio from crono_projetos where id = (select v::uuid from ctx where k = 'p')) = '2026-10-07';
 
 update crono_tarefas set status = 'em_andamento' where projeto_id = (select v::uuid from ctx where k = 'p') and codigo = 9;
