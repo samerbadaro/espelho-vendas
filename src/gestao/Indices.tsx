@@ -12,6 +12,25 @@ type Fonte = {
   ultima_consulta: string | null; ultimo_ok: string | null; ultimo_erro: string | null;
 };
 
+/** Consulta o SGS do Banco Central pelo navegador (janelas de até 10 anos). */
+async function buscarSgsNoNavegador(serie: string, desde: string) {
+  const fmt = (m: string) => `01/${m.slice(5, 7)}/${m.slice(0, 4)}`;
+  const saida: { mes: string; variacao: number }[] = [];
+  const hoje = mesAtual();
+  for (let ini = desde; ini <= hoje; ini = somarMeses(ini, 120)) {
+    const fim = somarMeses(ini, 119) < hoje ? somarMeses(ini, 119) : hoje;
+    const r = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados?formato=json&dataInicial=${fmt(ini)}&dataFinal=${fmt(fim).replace(/^01/, '28')}`);
+    if (r.status === 404) continue;
+    if (!r.ok) throw new Error(String(r.status));
+    for (const d of (await r.json()) as { data: string; valor: string }[]) {
+      const [, mm, aaaa] = d.data.split('/');
+      const v = Number(String(d.valor).replace(',', '.'));
+      if (mm && aaaa && Number.isFinite(v)) saida.push({ mes: `${aaaa}-${mm}-01`, variacao: v });
+    }
+  }
+  return saida;
+}
+
 const dataHora = (s: string | null) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const PERIODOS = [{ k: 12, r: '12 meses' }, { k: 36, r: '3 anos' }, { k: 60, r: '5 anos' }, { k: 120, r: '10 anos' }, { k: 0, r: 'Tudo' }];
 
@@ -70,8 +89,19 @@ export function Indices({ admin }: { admin: boolean }) {
   async function atualizarAgora() {
     setAtualizando(true);
     const r = await chamarApi('/api/indices/atualizar', {});
+    if (r.erro) { setAtualizando(false); avisar(r.erro, 'erro'); return; }
+    // reserva: o que o servidor não conseguiu no Banco Central, o navegador busca e grava
+    const { data: fs } = await supabase.from('indices_fontes').select('codigo, fonte, serie, ultimo_ok, ultimo_erro').eq('ativo', true);
+    for (const f of (fs ?? []) as { codigo: string; fonte: string; serie: string | null; ultimo_ok: string | null; ultimo_erro: string | null }[]) {
+      if (f.fonte !== 'bcb' || !f.serie || !f.ultimo_erro) continue;
+      try {
+        const linhas = await buscarSgsNoNavegador(f.serie, f.ultimo_ok ? somarMeses(mesAtual(), -6) : '2000-01-01');
+        await supabase.rpc('salvar_indices_lote', { p_codigo: f.codigo, p_linhas: linhas, p_erro: linhas.length ? null : 'Nenhum dado retornado pelo Banco Central.' });
+      } catch {
+        await supabase.rpc('salvar_indices_lote', { p_codigo: f.codigo, p_linhas: [], p_erro: 'O Banco Central não respondeu nem pelo servidor nem pelo navegador. Tente mais tarde ou lance o mês à mão.' });
+      }
+    }
     setAtualizando(false);
-    if (r.erro) { avisar(r.erro, 'erro'); return; }
     await carregarFontes(); await carregarLinhas(sel);
     avisar('Índices atualizados.');
   }

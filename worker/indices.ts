@@ -25,7 +25,7 @@ async function buscarSgs(serie: string, desde: Date): Promise<{ mes: string; var
     const url = `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serie}/dados?formato=json&dataInicial=${ddmmaaaa(ini)}&dataFinal=${ddmmaaaa(ate < fim ? ate : fim)}`;
     const r = await fetch(url, { headers: { accept: 'application/json' } });
     if (r.status === 404) { ini = new Date(Date.UTC(ate.getUTCFullYear() + 1, 0, 1)); continue; } // janela sem dados
-    if (!r.ok) throw new Error(`Banco Central respondeu ${r.status}`);
+    if (!r.ok) throw new Error(r.status === 403 ? 'O Banco Central recusou a consulta do servidor: use "Atualizar agora" (o navegador busca e grava).' : `Banco Central respondeu ${r.status}`);
     const dados = (await r.json()) as { data: string; valor: string }[];
     if (!Array.isArray(dados)) throw new Error('Resposta inesperada do Banco Central');
     for (const d of dados) {
@@ -38,13 +38,25 @@ async function buscarSgs(serie: string, desde: Date): Promise<{ mes: string; var
   return saida;
 }
 
+/** Ipeadata (OData): série inteira; filtra a partir de 'desde'. */
+async function buscarIpeadata(serie: string, desde: Date): Promise<{ mes: string; variacao: number }[]> {
+  const r = await fetch(`http://www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='${encodeURIComponent(serie)}')`, { headers: { accept: 'application/json' } });
+  if (!r.ok) throw new Error(`Ipeadata respondeu ${r.status}`);
+  const j = (await r.json()) as { value?: { VALDATA: string; VALVALOR: number | null }[] };
+  if (!Array.isArray(j.value)) throw new Error('Resposta inesperada do Ipeadata');
+  const corte = desde.toISOString().slice(0, 7);
+  return j.value
+    .filter((v) => v.VALVALOR != null && Number.isFinite(Number(v.VALVALOR)) && String(v.VALDATA).slice(0, 7) >= corte)
+    .map((v) => ({ mes: `${String(v.VALDATA).slice(0, 7)}-01`, variacao: Number(v.VALVALOR) }));
+}
+
 async function atualizarFonte(adm: SupabaseClient, f: Fonte) {
   const agora = new Date().toISOString();
   try {
-    if (f.fonte === 'bcb' && f.serie) {
-      // primeira carga: desde 2000; depois, os últimos 6 meses (o BC às vezes revisa)
+    if ((f.fonte === 'bcb' || f.fonte === 'ipeadata') && f.serie) {
+      // primeira carga: desde 2000; depois, os últimos 6 meses (as fontes às vezes revisam)
       const desde = f.ultimo_ok ? new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 6, 1)) : new Date(Date.UTC(2000, 0, 1));
-      const dados = await buscarSgs(f.serie, desde);
+      const dados = f.fonte === 'ipeadata' ? await buscarIpeadata(f.serie, desde) : await buscarSgs(f.serie, desde);
       if (!dados.length) throw new Error('Nenhum dado retornado pela fonte');
       const linhas: Linha[] = dados.map((d) => ({ codigo: f.codigo, mes: d.mes, variacao: d.variacao, valor: null }));
       for (let i = 0; i < linhas.length; i += 500) {
