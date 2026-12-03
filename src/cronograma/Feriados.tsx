@@ -8,7 +8,7 @@ import type { Feriado } from './dados';
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const br = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
-/** /painel/gestao/feriados — nacionais (prontos) e locais (cadastrados pelo administrador), usados para contar dias úteis. */
+/** /painel/cronograma/feriados — nacionais (prontos) e locais (cadastrados pelo administrador), usados para contar dias úteis. */
 export function Feriados() {
   const { avisar, confirmar } = useDialogos();
   const [lista, setLista] = useState<Feriado[] | null>(null);
@@ -33,7 +33,7 @@ export function Feriados() {
   const anos = [...new Set((lista ?? []).map((f) => Number(f.data.slice(0, 4))))].sort();
   return (
     <section className="secao">
-      <a className="voltar" href="/painel/gestao" onClick={(e) => { e.preventDefault(); history.length > 1 ? history.back() : ir('/painel/gestao'); }}><ArrowLeft size={16} /> Voltar</a>
+      <a className="voltar" href="/painel/cronograma" onClick={(e) => { e.preventDefault(); ir('/painel/cronograma'); }}><ArrowLeft size={16} /> Voltar</a>
       <div className="secao-topo"><div><h2>Feriados</h2><p className="sub">Dias que não contam como dias úteis no cronograma. Os nacionais já vêm cadastrados (até 2035); os locais valem para os projetos daquela cidade.</p></div></div>
       <div className="cartao">
         <h3>Incluir feriado local</h3>

@@ -1,13 +1,14 @@
 import { Leads, DetalheLead } from './Leads';
 import { Manual } from './manual/Manual';
 import { Gestao } from './gestao/Gestao';
+import { Cronogramas } from './cronograma/Projetos';
 import { Indices } from './gestao/Indices';
 import type { ModuloManual, PapelManual } from './manual/conteudo';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
   Home, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap,
-  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2, ChevronDown, Briefcase, TrendingUp, Percent, Building, PieChart, SlidersHorizontal,
+  FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2, ChevronDown, Briefcase, TrendingUp, Percent, CalendarRange, Landmark, Building, PieChart, SlidersHorizontal,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
@@ -375,7 +376,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       add(leadsLigados || p === 'admin', 'leads');
       add(propostasLigadas || (p === 'admin' && propostasExiste), 'propostas', 'contratos');
       add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(meetingAtivo, 'meeting');
-      add(p === 'admin', 'imobiliarias', 'empreendimento', 'gestao');
+      add(p === 'admin', 'imobiliarias', 'empreendimento', 'gestao', 'cronograma');
       add(true, 'indices');
       add(true, 'tabela'); add(pastasAtivas, 'escolha');
       return m;
@@ -387,7 +388,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros]);
 
   type Item = ItemMenu;
-  const E = 'Empreendimentos', V = 'Vendas', C = 'Canal de vendas', R = 'Relatórios', K = 'Cadastros';
+  const E = 'Empreendimentos', V = 'Vendas', C = 'Canal de vendas', I = 'Incorporação', R = 'Relatórios', K = 'Cadastros';
   const menu: Item[] = recepcao
     ? (meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} /> }] : [])
     : equipe
@@ -406,8 +407,11 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} />, g: C }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} />, g: C }] : []),
       ...(meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} />, g: C }] : []),
+      ...(admin ? [
+        { c: '/painel/cronograma', r: 'Cronograma', i: <CalendarRange size={18} />, g: I },
+        { c: '/painel/gestao', r: 'Gestão do empreendimento', i: <TrendingUp size={18} />, g: I },
+      ] : []),
       ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} />, g: R }] : []),
-      ...(admin ? [{ c: '/painel/gestao', r: 'Gestão do empreendimento', i: <TrendingUp size={18} />, g: R }] : []),
       { c: '/painel/indices', r: 'Índices', i: <Percent size={18} />, g: R },
       ...(admin ? [
         { c: '/painel/empreendimento', r: 'Empreendimentos', i: <Settings size={18} />, g: K },
@@ -451,6 +455,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/tabela') pagina = <TabelaVendas perfil={perfil} />;
   else if (atual === '/painel/montar' && admin) pagina = <Assistente />;
   else if (atual.startsWith('/painel/gestao') && admin) pagina = <Gestao caminho={atual} />;
+  else if (atual.startsWith('/painel/cronograma') && admin) pagina = <Cronogramas caminho={atual} />;
   else if (atual === '/painel/indices' && equipe) pagina = <Indices admin={admin} />;
   else if (idProposta && propostasVisiveis) pagina = <PaginaProposta key={idProposta} id={idProposta} perfil={perfil} />;
   else if (atual === '/painel/propostas' && propostasVisiveis) pagina = <ListaPropostas perfil={perfil} />;
@@ -983,7 +988,7 @@ function resumoDetalhes(d: Record<string, unknown>) {
 type ItemMenu = { c: string; r: string; i: ReactNode; g?: string; tambem?: string[] };
 const ICONE_GRUPO: Record<string, ReactNode> = {
   'Empreendimentos': <Building size={18} />, 'Vendas': <Briefcase size={18} />, 'Canal de vendas': <Users size={18} />,
-  'Relatórios': <PieChart size={18} />, 'Cadastros': <SlidersHorizontal size={18} />,
+  'Incorporação': <Landmark size={18} />, 'Relatórios': <PieChart size={18} />, 'Cadastros': <SlidersHorizontal size={18} />,
 };
 
 /** Menu lateral em grupos: cada perfil vê os mesmos itens de antes; grupo sem item não aparece. */

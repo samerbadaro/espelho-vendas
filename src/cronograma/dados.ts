@@ -7,6 +7,19 @@ export type Tarefa = TarefaEntrada & {
   inicio_prev: string | null; fim_prev: string | null; folga: number | null; critica: boolean;
   observacao: string | null; atualizado_em: string; atualizado_por: string | null;
 };
+export type CronoProjeto = {
+  id: string; nome: string; cidade: string | null; empreendimento_id: string | null; gestao_projeto_id: string | null;
+  inicio: string | null; base_em: string | null; observacao: string | null; arquivado: boolean; criado_em: string;
+};
+export async function listarCronoProjetos(): Promise<CronoProjeto[]> {
+  const { data, error } = await supabase.from('crono_projetos').select('*').order('arquivado').order('criado_em', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as CronoProjeto[];
+}
+export async function lerCronoProjeto(id: string): Promise<CronoProjeto | null> {
+  const { data } = await supabase.from('crono_projetos').select('*').eq('id', id).maybeSingle();
+  return data as CronoProjeto | null;
+}
 export type Evento = { id: number; tarefa_id: string | null; quando: string; quem: string | null; o_que: string };
 export type Modelo = { id: string; nome: string; padrao: boolean };
 export type Feriado = { id: string; data: string; nome: string; cidade: string | null };

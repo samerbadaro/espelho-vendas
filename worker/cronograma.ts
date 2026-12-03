@@ -36,11 +36,11 @@ export async function avisarConclusao(env: EnvCrono, adm: SupabaseClient, projet
   const de = await remetente(adm);
   if (!de) return { enviados: 0, motivo: 'Configure o remetente em Leads › Configuração.' };
   const [{ data: proj }, { data: ts }] = await Promise.all([
-    adm.from('gestao_projetos').select('id, nome').eq('id', projetoId).maybeSingle(),
+    adm.from('crono_projetos').select('id, nome').eq('id', projetoId).maybeSingle(),
     adm.from('crono_tarefas').select('id, projeto_id, codigo, nome, responsavel, emails, fim_prev, status, aplica, ultimo_aviso').eq('projeto_id', projetoId).in('codigo', [concluida, ...liberadas]),
   ]);
   if (!proj || !ts) return { enviados: 0, motivo: 'Projeto não encontrado.' };
-  const link = de.url_app ? `${de.url_app.replace(/\/+$/, '')}/painel/gestao/${projetoId}/cronograma` : null;
+  const link = de.url_app ? `${de.url_app.replace(/\/+$/, '')}/painel/cronograma/${projetoId}` : null;
   let enviados = 0;
   const c = (ts as Tarefa[]).find((t) => t.codigo === concluida);
   if (c && c.status === 'concluida' && c.emails?.length) {
@@ -64,13 +64,13 @@ export async function rotinaCronograma(env: EnvCrono) {
   if (!pendentes.length) return;
   const de = await remetente(adm);
   if (!de) return;
-  const { data: projs } = await adm.from('gestao_projetos').select('id, nome, arquivado').in('id', [...new Set(pendentes.map((t) => t.projeto_id))]);
+  const { data: projs } = await adm.from('crono_projetos').select('id, nome, arquivado').in('id', [...new Set(pendentes.map((t) => t.projeto_id))]);
   const nome = new Map(((projs ?? []) as { id: string; nome: string; arquivado: boolean }[]).filter((p) => !p.arquivado).map((p) => [p.id, p.nome]));
   for (const t of pendentes) {
     const p = nome.get(t.projeto_id);
     if (!p) continue;
     const venceu = (t.fim_prev ?? '') < hoje;
-    const link = de.url_app ? `${de.url_app.replace(/\/+$/, '')}/painel/gestao/${t.projeto_id}/cronograma` : null;
+    const link = de.url_app ? `${de.url_app.replace(/\/+$/, '')}/painel/cronograma/${t.projeto_id}` : null;
     await enviar(env, de, t.emails, `${p}: ${venceu ? 'vencida' : 'vence em breve'} — ${t.nome}`,
       [p, venceu ? `A ação "${t.nome}" passou do término previsto (${dataBr(t.fim_prev)}).` : `A ação "${t.nome}" vence em ${dataBr(t.fim_prev)}.`, t.responsavel ? `Responsável: ${t.responsavel}.` : ''].filter(Boolean), link);
     await adm.from('crono_tarefas').update({ ultimo_aviso: hoje }).eq('id', t.id);

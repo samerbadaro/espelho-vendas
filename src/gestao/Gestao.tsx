@@ -7,15 +7,12 @@ import { listarProjetos, lerProjeto, listarFotografias, lerLancados, montar, men
 import { mesLongo, mesCurto, paraInputMes, deInputMes, real, pct, somarMeses, mesAtual } from './formatos';
 import { FotografiaEditor } from './Fotografia';
 import { Comparativo, Evolucao, type FotoMontada } from './Comparativo';
-import { Cronograma } from '../cronograma/Cronograma';
-import { Feriados } from '../cronograma/Feriados';
 
-type Aba = 'fotografias' | 'comparativo' | 'evolucao' | 'cronograma';
+type Aba = 'fotografias' | 'comparativo' | 'evolucao';
 
 /** /painel/gestao, /painel/gestao/<projeto>, /painel/gestao/<projeto>/f/<fotografia> */
 export function Gestao({ caminho }: { caminho: string }) {
-  if (caminho.startsWith('/painel/gestao/feriados')) return <Feriados />;
-  const m = caminho.match(/^\/painel\/gestao(?:\/([0-9a-f-]{36}))?(?:\/(comparativo|evolucao|cronograma))?(?:\/f\/([0-9a-f-]{36}))?/);
+  const m = caminho.match(/^\/painel\/gestao(?:\/([0-9a-f-]{36}))?(?:\/(comparativo|evolucao))?(?:\/f\/([0-9a-f-]{36}))?/);
   const projetoId = m?.[1], aba = (m?.[2] as Aba | undefined) ?? 'fotografias', fotoId = m?.[3];
   if (projetoId && fotoId) return <FotografiaEditor key={fotoId} projetoId={projetoId} fotoId={fotoId} />;
   if (projetoId) return <PaginaProjeto key={projetoId} id={projetoId} aba={aba} />;
@@ -195,9 +192,9 @@ function PaginaProjeto({ id, aba }: { id: string; aba: Aba }) {
         </div>
       </div>
       <div className="abas-pagina" role="tablist">
-        {(['cronograma', 'fotografias', 'comparativo', 'evolucao'] as const).map((a) => (
+        {(['fotografias', 'comparativo', 'evolucao'] as const).map((a) => (
           <a key={a} href={linkAba(a)} role="tab" aria-selected={aba === a} className={aba === a ? 'ativa' : ''} onClick={(e) => { e.preventDefault(); ir(linkAba(a)); }}>
-            {a === 'cronograma' ? 'Cronograma' : a === 'fotografias' ? 'Fotografias' : a === 'comparativo' ? 'Comparativo' : 'Evolução'}
+            {a === 'fotografias' ? 'Fotografias' : a === 'comparativo' ? 'Comparativo' : 'Evolução'}
           </a>
         ))}
       </div>
@@ -236,7 +233,6 @@ function PaginaProjeto({ id, aba }: { id: string; aba: Aba }) {
       )}
       {aba === 'comparativo' && (montadas ? <Comparativo projeto={projeto} fotos={montadas} /> : <p className="sub">Carregando…</p>)}
       {aba === 'evolucao' && (montadas ? <Evolucao projeto={projeto} fotos={montadas} /> : <p className="sub">Carregando…</p>)}
-      {aba === 'cronograma' && <Cronograma projeto={projeto} aoMudarProjeto={() => { lerProjeto(id).then((p) => p && setProjeto(p)); }} />}
 
       {editar && <DialogoProjeto inicial={projeto} aoFechar={() => setEditar(false)} aoSalvar={() => { setEditar(false); carregar(); }} />}
       {nova && (

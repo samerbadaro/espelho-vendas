@@ -1,4 +1,4 @@
--- Testes da 125 (cronograma de incorporação). Banco local, depois de todas as migrações.
+-- Testes da 125 (cronograma de incorporação; cadastro próprio desde a 126). Banco local, depois de todas as migrações.
 \set ON_ERROR_STOP 0
 \pset tuples_only on
 \set QUIET on
@@ -19,10 +19,10 @@ insert into r(teste, ok) select 'Feriados nacionais com Carnaval e Corpus Christ
 
 set role authenticated;
 select pg_temp.como('00000000-0000-0000-0000-0000000001f1');
-insert into gestao_projetos (nome, cidade, inicio, entrega, termino) values ('Projeto 125', 'Rio Verde', '2026-10-01', '2030-10-01', '2031-06-01');
-insert into ctx select 'p', id::text from gestao_projetos where nome = 'Projeto 125';
+insert into crono_projetos (nome, cidade) values ('Projeto 125', 'Rio Verde');
+insert into ctx select 'p', id::text from crono_projetos where nome = 'Projeto 125';
 insert into ctx select 'n', crono_criar((select v::uuid from ctx where k = 'p'), (select id from crono_modelos where padrao limit 1), '2026-10-07')::text;
-insert into r(teste, ok) select 'Cronograma criado a partir do modelo', (select v from ctx where k = 'n') = '137' and (select crono_inicio from gestao_projetos where id = (select v::uuid from ctx where k = 'p')) = '2026-10-07';
+insert into r(teste, ok) select 'Cronograma criado a partir do modelo', (select v from ctx where k = 'n') = '137' and (select inicio from crono_projetos where id = (select v::uuid from ctx where k = 'p')) = '2026-10-07';
 
 update crono_tarefas set status = 'em_andamento' where projeto_id = (select v::uuid from ctx where k = 'p') and codigo = 9;
 insert into r(teste, ok) select 'Iniciar preenche o início real', (select inicio_real = current_date from crono_tarefas where projeto_id = (select v::uuid from ctx where k = 'p') and codigo = 9);
@@ -39,7 +39,7 @@ select crono_salvar_previsao((select v::uuid from ctx where k = 'p'), '[{"codigo
 select crono_gravar_base((select v::uuid from ctx where k = 'p')) \g /dev/null
 insert into r(teste, ok) select 'Previsão e linha de base gravadas',
   (select fim_base = '2027-08-25' and critica from crono_tarefas where projeto_id = (select v::uuid from ctx where k = 'p') and codigo = 137)
-  and (select crono_base_em is not null from gestao_projetos where id = (select v::uuid from ctx where k = 'p'));
+  and (select base_em is not null from crono_projetos where id = (select v::uuid from ctx where k = 'p'));
 insert into r(teste, ok) select 'Predecessora com texto inválido é recusada',
   pg_temp.tenta(format('update crono_tarefas set predecessoras = ''5);'' where projeto_id = %L and codigo = 6', (select v from ctx where k = 'p')), 'check');
 insert into feriados (data, nome, cidade) values ('2026-08-05', 'Aniversário de Rio Verde', 'Rio Verde');

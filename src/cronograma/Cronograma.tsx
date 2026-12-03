@@ -3,7 +3,6 @@ import { Check, AlertOctagon, Flag, Search, Plus, Download, Save, CalendarDays, 
 import { supabase } from '../dados';
 import { useDialogos } from '../ui';
 import { chamarApi, ir } from '../util';
-import type { Projeto } from '../gestao/dados';
 import { calcularCronograma, Calendario, lerPredecessoras, type Cronograma as Calc, type Situacao, type Status, type TarefaCalculada } from './motor';
 import { lerTarefas, lerEventos, lerModelos, lerFeriados, atualizarTarefa, ROTULO_STATUS, mensagemCrono, type Tarefa, type Evento, type Modelo } from './dados';
 
@@ -18,8 +17,12 @@ export const ROTULO_SITUACAO: Record<Situacao, string> = {
   concluida: 'Concluída', em_andamento: 'Em andamento', impedida: 'Com impedimento', liberada: 'Liberada para começar', aguardando: 'Aguardando predecessora', nao_aplica: 'Não se aplica',
 };
 
-/** Aba "Cronograma" do projeto da Gestão do empreendimento. */
-export function Cronograma({ projeto, aoMudarProjeto }: { projeto: Projeto & { crono_inicio?: string | null; crono_base_em?: string | null }; aoMudarProjeto: () => void }) {
+/** Dados do cronograma que a tela usa (cadastro em crono_projetos). */
+export type ProjetoCrono = { id: string; nome: string; cidade: string | null; crono_inicio: string | null; crono_base_em: string | null };
+type Projeto = ProjetoCrono;
+
+/** Cronograma de incorporação de um projeto (antes do lançamento). */
+export function Cronograma({ projeto, aoMudarProjeto }: { projeto: ProjetoCrono; aoMudarProjeto: () => void }) {
   const { avisar, confirmar } = useDialogos();
   const [tarefas, setTarefas] = useState<Tarefa[] | null>(null);
   const [eventos, setEventos] = useState<Evento[]>([]);
@@ -123,7 +126,7 @@ export function Cronograma({ projeto, aoMudarProjeto }: { projeto: Projeto & { c
         <button className="botao" onClick={gravarBase} title={projeto.crono_base_em ? `Linha de base de ${new Date(projeto.crono_base_em).toLocaleDateString('pt-BR')}` : 'Ainda sem linha de base'}><Save size={16} /> {projeto.crono_base_em ? 'Regravar linha de base' : 'Gravar linha de base'}</button>
         <button className="botao" onClick={() => exportar(projeto, tarefas, calc)}><Download size={16} /> Excel</button>
         <button className="botao" onClick={salvarModelo}><Copy size={16} /> Salvar como modelo</button>
-        <button className="botao" onClick={() => ir('/painel/gestao/feriados')}><CalendarDays size={16} /> Feriados</button>
+        <button className="botao" onClick={() => ir('/painel/cronograma/feriados')}><CalendarDays size={16} /> Feriados</button>
       </div>
       {calc.avisos.length > 0 && <div className="alerta-indices"><AlertOctagon size={18} /><div>{calc.avisos.slice(0, 6).map((a, i) => <p key={i}>{a}</p>)}</div></div>}
       {aba !== 'resumo' && (
@@ -192,7 +195,7 @@ function Marcar({ t, c, concluir }: { t: Tarefa; c: TarefaCalculada; concluir: (
 }
 
 function Resumo({ projeto, tarefas, calc, eventos, hoje, abrir, concluir }: {
-  projeto: Projeto & { crono_base_em?: string | null }; tarefas: Tarefa[]; calc: Calc; eventos: Evento[]; hoje: string;
+  projeto: Projeto; tarefas: Tarefa[]; calc: Calc; eventos: Evento[]; hoje: string;
   abrir: (t: Tarefa) => void; concluir: (t: Tarefa) => void;
 }) {
   const folhas = tarefas.filter((t) => !t.grupo && t.aplica);

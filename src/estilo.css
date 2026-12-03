@@ -1733,3 +1733,6 @@ tr.mes-realizado td { background: color-mix(in srgb, var(--destaque) 7%, transpa
   .gantt-resp { display: none; }
   .quadro-crono { grid-template-columns: repeat(5, 82vw); }
 }
+.cartoes-crono { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.cartao-crono { text-align: left; cursor: pointer; font: inherit; color: inherit; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.cartao-crono:hover { border-color: var(--tinta-3); }

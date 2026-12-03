@@ -14,7 +14,7 @@ export type PapelManual = 'admin' | 'vendas' | 'imobiliaria' | 'corretor' | 'rec
 export type ModuloManual =
   | 'geral' | 'inicio' | 'espelho' | 'pastas' | 'funil' | 'propostas' | 'contratos' | 'leads'
   | 'portal' | 'rodadas' | 'treinamentos' | 'meeting' | 'tv' | 'corretores' | 'imobiliarias' | 'empreendimento'
-  | 'tabela' | 'escolha' | 'gestao' | 'indices';
+  | 'tabela' | 'escolha' | 'gestao' | 'indices' | 'cronograma';
 
 export interface Bloco {
   titulo: string;
@@ -51,7 +51,8 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
   {
     data: '02/12/2026', titulo: 'Cronograma de incorporação', papeis: ['admin'],
     itens: [
-      'Nova aba “Cronograma” em cada projeto da Gestão do empreendimento: todas as ações, da análise do terreno ao lançamento, com responsáveis, predecessoras e dias úteis (feriados nacionais e locais).',
+      'Novo grupo Incorporação no menu: “Cronograma” (antes do lançamento) e “Gestão do empreendimento” (depois do lançamento).',
+      'Cronograma: todas as ações, da análise do terreno ao lançamento, com responsáveis, predecessoras e dias úteis (feriados nacionais e locais).',
       'Resumo com visão macro das fases, lançamento previsto × linha de base, impedimentos, atrasadas, próximos 15 dias e o que foi feito recentemente.',
       'Linha do tempo com caminho crítico, quadro por situação, lista completa e visão por responsável. Um clique marca a ação como concluída.',
       'Avisos por e-mail para os endereços informados em cada ação: ao concluir, ao liberar a próxima e quando está para vencer.',
@@ -61,7 +62,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
   {
     data: '02/12/2026', titulo: 'Gestão do Empreendimento', papeis: ['admin'],
     itens: [
-      'Novo em Relatórios › Gestão do empreendimento: a viabilidade vira a Base 0 e cada acompanhamento vira uma fotografia, com o realizado e o a realizar mês a mês.',
+      'Novo em Incorporação › Gestão do empreendimento: a viabilidade vira a Base 0 e cada acompanhamento vira uma fotografia, com o realizado e o a realizar mês a mês.',
       'O a realizar é calculado: receita do estoque (preço da tabela corrigido, velocidade e fluxo de pagamento), comissões, premiações, impostos, inadimplência, construção pela curva de obra e financiamento com juros até a entrega e amortização depois.',
       'Comparativo entre fotografias (contra a Base 0 ou a anterior), gráficos de evolução, ponte do resultado e exportação para Excel.',
       'Importação de relatórios do ERP (contas pagas, a pagar, recebidas e a receber) com de-para de contas guardado por projeto.',
@@ -821,7 +822,7 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Criar o projeto',
         passos: [
-          'No menu, abra Relatórios › “Gestão do empreendimento” e clique em “Novo projeto”.',
+          'No menu, abra Incorporação › “Gestão do empreendimento” e clique em “Novo projeto”.',
           'Informe nome, cidade, tipo, “Início (mês)”, “Entrega (mês)” e “Término do fluxo (mês)”. O término é o último mês do fluxo: inclua os recebimentos e a quitação do financiamento depois da entrega.',
           'Em “Empreendimento ligado”, escolha o empreendimento do sistema para buscar o estoque e a tabela de vendas. Sem empreendimento ligado, o estoque é informado à mão.',
         ],
@@ -898,7 +899,7 @@ export const CAPITULOS: Capitulo[] = [
 
   // =========================================================================
   {
-    id: 'cronograma', modulo: 'gestao', titulo: 'Cronograma de incorporação', papeis: ['admin'],
+    id: 'cronograma', modulo: 'cronograma', titulo: 'Cronograma de incorporação', papeis: ['admin'],
     resumo: 'O passo a passo do desenvolvimento do empreendimento, da análise do terreno ao lançamento, com predecessoras, responsáveis, caminho crítico e o que está pendente.',
     responsabilidades: {
       admin: [
@@ -911,8 +912,8 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Criar o cronograma',
         passos: [
-          'Em Relatórios › “Gestão do empreendimento”, abra o projeto e clique na aba “Cronograma”.',
-          'Escolha o modelo (o padrão vem da planilha de lançamento, com 137 linhas) e a data de início, e clique em “Criar cronograma”.',
+          'No menu, abra Incorporação › “Cronograma” e clique em “Novo cronograma”.',
+          'Informe o nome, a cidade (para os feriados locais), o modelo (o padrão vem da planilha de lançamento, com 137 linhas) e a data de início, e clique em “Criar cronograma”. O vínculo com um empreendimento do sistema ou com um projeto da Gestão é opcional.',
           'Na aba “Lista”, desmarque “Aplica” nas ações que não valem para este projeto (elas passam a ter duração zero e não travam as outras).',
           'Clique em cada ação para informar o responsável e os e-mails para avisar.',
           'Quando o plano estiver certo, clique em “Gravar linha de base”: as datas de agora viram a referência para medir atrasos.',

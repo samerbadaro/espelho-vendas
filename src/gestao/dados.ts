@@ -5,7 +5,6 @@ import { CLASSES, calcular, deResultado, normalizarParametros, type Fotografia, 
 export type Projeto = {
   id: string; nome: string; cidade: string | null; tipo: 'vertical' | 'horizontal';
   inicio: string; entrega: string; termino: string; empreendimento_id: string | null; observacao: string | null; arquivado: boolean; criado_em: string;
-  crono_inicio?: string | null; crono_base_em?: string | null;
 };
 export type FotoRegistro = {
   id: string; projeto_id: string; nome: string; base: boolean; data_corte: string | null; status: 'aberta' | 'fechada';
