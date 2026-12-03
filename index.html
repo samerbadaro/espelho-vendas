@@ -8,6 +8,14 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icone-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Homologação: ícone "HOM" na aba, para não confundir com a produção
+      if (location.hostname.indexOf('homolog.') === 0) {
+        document.querySelectorAll('link[rel="icon"]').forEach(function (l) { l.remove(); });
+        var l = document.createElement('link'); l.rel = 'icon'; l.type = 'image/svg+xml'; l.href = '/icone-hom.svg';
+        document.head.appendChild(l);
+      }
+    </script>
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#000000" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
