@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '04/12/2026', titulo: 'Tabela de vendas com observações', itens: ['O PDF da tabela de vendas termina com as observações de correção, condições, comissão do corretor e registro do empreendimento.'] },
   {
     data: '04/12/2026', titulo: 'Simulação nos meses da tabela',
     itens: [
@@ -582,6 +583,7 @@ export const CAPITULOS: Capitulo[] = [
         passos: [
           'No menu, clique em “Tabela de vendas”. A tela mostra cada tabela com as parcelas e quantas unidades estão disponíveis.',
           'Clique em “Baixar PDF” para todas as unidades, ou em “PDF das disponíveis” para deixar de fora as já negociadas.',
+          'No fim do PDF saem as observações: correção pelo INCC-DI/FGV até o habite-se, condições no contrato, valores em reais, comissão do corretor sem devolução (art. 722 do Código Civil), valores sujeitos a alteração e o registro do empreendimento (R.03/M.122.224).',
           'Sai uma página por tabela, com o valor de cada parcela por unidade, pronta para mandar ao cliente.',
         ],
       },
