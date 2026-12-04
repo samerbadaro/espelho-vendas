@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '04/12/2026', titulo: 'Contrato: assinaturas e endereço do cônjuge', papeis: EQUIPE, itens: ['Casados ou em união estável: o cônjuge sai no contrato com o mesmo endereço do comprador.', 'A linha da VENDEDORA mostra a razão social da SPE.', 'Sem “p.p.” nas assinaturas: cada representante da empresa e o gestor da imobiliária assinam com o próprio nome.', 'No envelope, o quadro “Onde cada um assina” lista as páginas de assinatura de cada pessoa.'] },
   { data: '04/12/2026', titulo: 'Pix do sinal deixa de ser obrigatório', itens: ['A pasta pode ser submetida ao incorporador sem o comprovante do Pix; ele aparece como “Opcional” e continua podendo ser anexado.', 'Administrador: a exigência liga e desliga em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”.'] },
   {
     data: '04/12/2026', titulo: 'Contratos, pastas e funil', papeis: EQUIPE,
@@ -800,6 +801,8 @@ export const CAPITULOS: Capitulo[] = [
           'Com todos os documentos validados, clique em “Montar envelope na D4Sign”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
           'Confira a prévia (PDF do envelope ou o pacote completo em ZIP). Se algo estiver errado, use “Descartar e ajustar”.',
           'Revise os assinantes e a ordem: cliente e cônjuge, imobiliária (o gestor), coordenação de vendas, incorporadora e testemunhas. Cada um pode receber por e-mail ou WhatsApp.',
+          'Abaixo da lista, o quadro “Onde cada um assina” mostra as páginas do envelope em que cada assinante vai assinar (as mesmas posições enviadas à D4Sign). Se aparecer “nenhuma linha com este nome” ou “linhas sem assinante”, corrija o nome do assinante para ficar igual ao impresso no documento antes de enviar.',
+          'As assinaturas não usam “p.p.”: na pessoa jurídica cada representante assina na sua linha, com a razão social em cima; a imobiliária assina pelo gestor e a vendedora sai com a razão social da SPE.',
           'A assinatura de cada pessoa vai para a linha com o nome dela nos documentos gerados pelo sistema. Por isso, o nome do assinante tem que ser o mesmo que aparece embaixo da linha. Quem não tiver linha com o nome assina na folha de assinaturas da D4Sign.',
           'Clique em “Enviar para assinatura”. A unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
           'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',

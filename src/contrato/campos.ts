@@ -1,6 +1,6 @@
 // Campos do cadastro "Dados para contrato" do empreendimento (vendedora, registros, textos fixos).
 // Os valores-exemplo são FICTÍCIOS: servem para testar a emissão até chegar o modelo oficial.
-export interface CampoEmp { chave: string; rotulo: string; grupo: string; longo?: boolean; exemplo: string; soAssinatura?: boolean }
+export interface CampoEmp { chave: string; rotulo: string; grupo: string; longo?: boolean; exemplo: string; soAssinatura?: boolean; /** pode ficar vazio */ opcional?: boolean }
 
 export const CAMPOS_EMPREENDIMENTO: CampoEmp[] = [
   { grupo: 'Vendedora', chave: 'vendedora.razao_social', rotulo: 'Razão social', exemplo: 'INCORPORADORA EXEMPLO SPE LTDA' },
@@ -9,7 +9,7 @@ export const CAMPOS_EMPREENDIMENTO: CampoEmp[] = [
   { grupo: 'Vendedora', chave: 'vendedora.junta', rotulo: 'Junta comercial', exemplo: 'JUCEG' },
   { grupo: 'Vendedora', chave: 'vendedora.registro', rotulo: 'Nº do registro do contrato social', exemplo: '52200000000' },
   { grupo: 'Vendedora', chave: 'vendedora.registro_data', rotulo: 'Data do registro', exemplo: '02/01/2025' },
-  { grupo: 'Vendedora', chave: 'vendedora.assinante', rotulo: 'Nome na assinatura da vendedora', exemplo: 'INCORPORADORA EXEMPLO SPE LTDA' },
+  { grupo: 'Vendedora', chave: 'vendedora.assinante', rotulo: 'Nome na assinatura da vendedora (vazio = razão social)', exemplo: 'INCORPORADORA EXEMPLO SPE LTDA', opcional: true },
 
   { grupo: 'Incorporadora', chave: 'incorporadora.razao_social', rotulo: 'Razão social da incorporadora (item 1 do Quadro Resumo)', exemplo: 'CONSTRUTORA EXEMPLO LTDA' },
   { grupo: 'Incorporadora', chave: 'incorporadora.cnpj', rotulo: 'CNPJ da incorporadora', exemplo: '44.555.666/0001-81' },

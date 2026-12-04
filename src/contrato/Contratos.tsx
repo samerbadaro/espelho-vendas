@@ -264,7 +264,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const series = (prop.series ?? []).map((s) => ({ ...s, qtd: Number(s.qtd), valor: Number(s.valor) })).filter((s) => s.qtd > 0 && s.valor > 0);
   const total = series.reduce((t, s) => t + s.qtd * s.valor, 0);
   const difTotal = Math.abs(total - Number(prop.resumo?.total ?? total));
-  const camposVazios = CAMPOS_EMPREENDIMENTO.filter((c) => !c.soAssinatura && !emp[c.chave]?.trim());
+  const camposVazios = CAMPOS_EMPREENDIMENTO.filter((c) => !c.soAssinatura && !c.opcional && !emp[c.chave]?.trim());
   const ok = {
     partes: reg?.status === 'conferido',
     unidade: !!areas,

@@ -4,7 +4,7 @@
 import { formatarCNPJ, formatarCPF, formatarTelefone, soDigitos } from '../util';
 import { fmtNum } from '../proposta/motor';
 import { CAMPOS_EMPREENDIMENTO, DADOS_EXEMPLO, type Areas } from './campos';
-import { calcularPagamento, data, enderecoTexto, MESES, nomesCompradores, real, up, type ContextoContrato, type Endereco } from './gerador';
+import { calcularPagamento, data, enderecoTexto, MESES, nomesCompradores, nomeVendedora, real, up, type ContextoContrato, type Endereco } from './gerador';
 import type { Pessoa } from './leitura';
 
 type Dados = Record<string, unknown>;
@@ -45,7 +45,7 @@ export function dadosParaModelo(ctx: ContextoContrato): Dados {
   const com = ctx.comissao.filter((c) => c.nome || c.valor);
   const doc = (x: string) => { const s = soDigitos(x ?? ''); return s.length === 14 ? formatarCNPJ(s) : s.length === 11 ? formatarCPF(s) : x ?? ''; };
   const emp = ctx.empresa ?? {};
-  const base = aninhar(ctx.campos);
+  const base = aninhar({ ...ctx.campos, 'vendedora.assinante': nomeVendedora(ctx.campos) });
   return {
     ...base,
     eh_pf: !pj, eh_pj: pj, tem_conjuge: temConj, tem_representante2: pj && !!ctx.representante2?.nome,

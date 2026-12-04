@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Sparkles } from 'lucide-react';
 import { supabase, formatarDataHora } from '../dados';
 import { useDialogos } from '../ui';
-import { CAMPOS_EMPRESA, CAMPOS_ENDERECO, CAMPOS_PESSOA, lerDocumentosComIA, MODELO_IA, padronizar, type Alerta, type DadosContrato as Dados, type Empresa, type Pessoa } from './leitura';
+import { CAMPOS_EMPRESA, CAMPOS_ENDERECO, CAMPOS_PESSOA, lerDocumentosComIA, mesmoEndereco, MODELO_IA, padronizar, type Alerta, type DadosContrato as Dados, type Empresa, type Pessoa } from './leitura';
 
 interface Registro {
   dados: Dados; fontes: Record<string, string>; alertas: Alerta[]; status: 'rascunho' | 'conferido';
@@ -140,7 +140,9 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pa
                   <input value={(p as Record<string, string>)[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value)} />
                 </label>
               ))}
-              {CAMPOS_ENDERECO.map(([k, rot]) => (
+              {quem === 'conjuge' && mesmoEndereco(dados.comprador?.estado_civil) && dados.comprador?.endereco
+                ? <p className="sub dc-largo">Endereço: o mesmo do comprador (casados ou em união estável). Para mudar, altere o endereço do comprador.</p>
+                : CAMPOS_ENDERECO.map(([k, rot]) => (
                 <label key={k} className={k === 'logradouro' ? 'dc-largo' : ''}>
                   <span>{rot}{fonte(`endereco.${k}`) && <small className="dc-fonte">{fonte(`endereco.${k}`)}</small>}</span>
                   <input value={p.endereco?.[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value, true)} />

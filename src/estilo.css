@@ -1186,3 +1186,7 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .series-tabela { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }
 .check-linha { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; cursor: pointer; }
 .check-linha input { margin-top: 4px; }
+.onde-assina { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--borda, #ddd); border-radius: 8px; }
+.onde-assina h4 { margin: 0 0 6px; }
+.onde-assina ul { margin: 0 0 6px; padding-left: 18px; }
+.erro-texto { color: #b42318; }

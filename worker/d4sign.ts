@@ -6,6 +6,7 @@
  * própria D4Sign (e confere o HMAC quando D4SIGN_HMAC existe).
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { quemAssinaLinha } from '../src/contrato/pinos';
 import { PDFDocument } from 'pdf-lib';
 
 export interface EnvD4 {
@@ -326,29 +327,18 @@ async function hmacHex(chave: string, texto: string) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-
 /** Pinos de assinatura: para cada linha de assinatura gravada na emissão, o assinante com o mesmo nome. */
 async function pinosDoEnvelope(adm: SupabaseClient, e: Envelope, assinantes: { nome: string; email: string; papel: string }[]) {
   const ids = e.documentos.filter((d) => d.tipo === 'contrato' && d.d4sign_uuid).map((d) => d.id);
   if (!ids.length) return [];
   const { data } = await adm.from('contratos').select('id, dados').in('id', ids);
-  // a linha da VENDEDORA traz o nome da empresa (SPE), não o de quem assina por ela: casa pelo papel
   const { data: ec } = await adm.from('empreendimento_contrato').select('dados').eq('id', 1).maybeSingle();
   const emp = ((ec as { dados?: Record<string, string> } | null)?.dados ?? {});
-  const daVendedora = [emp['vendedora.assinante'], emp['vendedora.razao_social'], emp['incorporadora.razao_social'], 'VENDEDORA']
-    .filter(Boolean).map((x) => normal(String(x)));
-  const daCoordenacao = [emp['coordenacao.razao_social']].filter(Boolean).map((x) => normal(String(x)));
   const pinos: Record<string, string>[] = [];
   for (const c of (data ?? []) as { id: string; dados: { assinaturas?: { pagina: number; x: number; y: number; largura: number; nomes: string[] }[] } | null }[]) {
     const doc = e.documentos.find((d) => d.id === c.id);
     for (const p of c.dados?.assinaturas ?? []) {
-      const nomes = (p.nomes ?? []).map(normal).filter((n) => n.length >= 3);
-      const quem = assinantes.find((a) => {
-        const n = normal(a.nome || '');
-        return n.length >= 3 && nomes.some((x) => x === n || x.includes(n) || (x.length >= 8 && n.includes(x)));
-      }) ?? (nomes.some((x) => daVendedora.includes(x)) ? assinantes.find((a) => /incorporadora|vendedora/i.test(a.papel)) : undefined)
-        ?? (nomes.some((x) => daCoordenacao.includes(x)) ? assinantes.find((a) => /coordena/i.test(a.papel)) : undefined);
+      const quem = quemAssinaLinha(p, assinantes, emp);
       if (!quem || !doc?.d4sign_uuid) continue;
       // A D4Sign desenha o carimbo com tamanho fixo (cerca de 150 × 78 na escala da página que recebe).
       // Mandamos a página na escala de pixels de um A4 (794 × 1123) para o carimbo ficar com ~40 × 21 mm,

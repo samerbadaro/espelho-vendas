@@ -190,8 +190,12 @@ class EscritorPdf {
 }
 
 // ---------- blocos ----------
+/** Nome na linha de assinatura da vendedora: o campo próprio ou, vazio, a razão social da SPE. */
+export function nomeVendedora(campos: Record<string, string>): string {
+  return (campos['vendedora.assinante'] || '').trim() || (campos['vendedora.razao_social'] || '').trim();
+}
 export function nomesCompradores(c: ContextoContrato): string[][] {
-  if (c.tipoPessoa === 'pj') return [[up(c.empresa?.razao_social), `p.p. ${up(c.comprador.nome)}${c.representante2?.nome ? ` e ${up(c.representante2.nome)}` : ''}`]];
+  if (c.tipoPessoa === 'pj') return [c.comprador, ...(c.representante2?.nome ? [c.representante2] : [])].map((r) => [up(c.empresa?.razao_social), up(r?.nome)]);
   return [[up(c.comprador.nome), 'COMPRADOR(A)'], ...(c.conjuge?.nome ? [[up(c.conjuge.nome), 'COMPRADOR(A)']] : [])];
 }
 
@@ -345,7 +349,7 @@ function blocoLocalData(e: Escritor) {
 function blocoAssinaturasFinais(e: Escritor) {
   e.espaco(4);
   e.para('VENDEDORA', { negrito: true, secao: true });
-  e.assinaturas([[up(e.campo('{{vendedora.assinante}}')), 'VENDEDORA']], 1);
+  e.assinaturas([[up(nomeVendedora(e.ctx.campos) || e.campo('{{vendedora.razao_social}}')), 'VENDEDORA']], 1);
   e.para('COMPRADOR(ES):', { negrito: true, secao: true });
   e.assinaturas(nomesCompradores(e.ctx));
   e.para('TESTEMUNHAS', { negrito: true, secao: true });
@@ -494,7 +498,7 @@ function blocoAssinaturasIntermediacao(e: Escritor) {
   e.assinaturas(nomesCompradores(e.ctx));
   e.para('CONTRATADAS:', { negrito: true, secao: true });
   e.assinaturas([
-    [up(e.campo('{{intermediacao.imobiliaria}}')), `p.p. ${up(e.campo('{{intermediacao.gestor_nome}}'))}`],
+    [up(e.campo('{{intermediacao.imobiliaria}}')), up(e.campo('{{intermediacao.gestor_nome}}'))],
     [up(e.campo('{{coordenacao.razao_social}}')), up(e.campo('{{coordenacao.signatario_nome}}'))],
   ]);
   e.para('TESTEMUNHAS', { negrito: true, secao: true });
