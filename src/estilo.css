@@ -1184,3 +1184,5 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 /* Tabela de vendas */
 .tabela-vendas .cartao h3 small { font-weight: 400; margin-left: 6px; }
 .series-tabela { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }
+.check-linha { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; cursor: pointer; }
+.check-linha input { margin-top: 4px; }

@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '04/12/2026', titulo: 'Pix do sinal deixa de ser obrigatório', itens: ['A pasta pode ser submetida ao incorporador sem o comprovante do Pix; ele aparece como “Opcional” e continua podendo ser anexado.', 'Administrador: a exigência liga e desliga em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”.'] },
   {
     data: '04/12/2026', titulo: 'Contratos, pastas e funil', papeis: EQUIPE,
     itens: [
@@ -471,7 +472,8 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Pix do sinal',
         itens: [
           'Modo “comprovante”: anexe o comprovante do Pix do sinal como um documento da pasta.',
-          'Modo “Pix gerado pelo sistema” (quando ligado pelo administrador): a pasta mostra o QR Code e o “copia e cola”. Assim que o pagamento é confirmado, o recibo entra na pasta sozinho. Sem o Pix pago, a pasta não pode ser submetida.',
+          'Modo “Pix gerado pelo sistema” (quando ligado pelo administrador): a pasta mostra o QR Code e o “copia e cola”. Assim que o pagamento é confirmado, o recibo entra na pasta sozinho.',
+          'O Pix do sinal hoje é opcional: aparece como “Opcional” na lista de documentos e a pasta pode ser submetida ao incorporador sem ele. Se houver Pix, anexe normalmente. O administrador volta a exigir em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”.',
         ],
       },
       {

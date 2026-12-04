@@ -479,7 +479,7 @@ export function DetalhePasta({ id, perfil }: { id: string; perfil: Perfil }) {
       {!nova && perfil.papel === 'admin' && !desistiu(pasta!.status) && <AprovacaoSemPix pasta={pasta!} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && !desistiu(pasta!.status) && <Submissao pasta={pasta!} equipe={equipe} aoSubmeter={() => setRecarga((n) => n + 1)} />}
       {!nova && pixIntegrado && <PixDaPasta pastaId={id} codigoPasta={pasta!.codigo} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
-      {!nova && <Documentos pixIntegrado={pixIntegrado} pasta={pasta!} estadoCivil={pasta!.estado_civil} conjuge={conjugeNoContrato(pasta!.estado_civil, pasta!.regime_bens, pasta!.conjuge_participa, pasta!.tipo_pessoa)} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
+      {!nova && <Documentos pixIntegrado={pixIntegrado} pixOpcional={cfgPix?.pix_obrigatorio === false} pasta={pasta!} estadoCivil={pasta!.estado_civil} conjuge={conjugeNoContrato(pasta!.estado_civil, pasta!.regime_bens, pasta!.conjuge_participa, pasta!.tipo_pessoa)} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && <HistoricoPasta pastaId={id} recarga={recarga} />}
     </section>
   );
@@ -667,7 +667,7 @@ const PESSOAS: { valor: Tipo['pessoa']; titulo: string }[] = [
   { valor: 'geral', titulo: 'Documentos complementares' },
 ];
 
-function Documentos({ pasta, estadoCivil, conjuge, equipe, aoMudar, pixIntegrado }: { pasta: Pasta; estadoCivil: EstadoCivil; conjuge: boolean; equipe: boolean; aoMudar: () => void; pixIntegrado: boolean }) {
+function Documentos({ pasta, estadoCivil, conjuge, equipe, aoMudar, pixIntegrado, pixOpcional }: { pasta: Pasta; estadoCivil: EstadoCivil; conjuge: boolean; equipe: boolean; aoMudar: () => void; pixIntegrado: boolean; pixOpcional: boolean }) {
   const [tipos, setTipos] = useState<Tipo[]>([]);
   const [docs, setDocs] = useState<Documento[]>([]);
   const [recarga, setRecarga] = useState(0);
@@ -735,7 +735,7 @@ function Documentos({ pasta, estadoCivil, conjuge, equipe, aoMudar, pixIntegrado
             <ul className="docs">
               {lista.map((t) => (
                 <LinhaDocumento key={t.id} tipo={t} pasta={pasta} equipe={equipe}
-                  obrigatorio={pj ? t.obrigatorio_pj : t.obrigatorio_para.includes(estadoCivil)}
+                  obrigatorio={(pj ? t.obrigatorio_pj : t.obrigatorio_para.includes(estadoCivil)) && !(t.eh_pix && pixOpcional)}
                   docs={docs.filter((d) => d.tipo_id === t.id)} aoMudar={atualizar} />
               ))}
             </ul>
