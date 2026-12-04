@@ -9,6 +9,15 @@ const real = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2
 const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 const hex = (c: string) => { const m = c.replace('#', '').match(/.{2}/g) ?? ['94', '87', '4A']; return m.map((x) => parseInt(x, 16)) as [number, number, number]; };
 
+const OBSERVACOES = [
+  'As parcelas serão corrigidas mensalmente pelo INCC DI - FGV até a data de emissão do habite-se. Após o Habite-se, a correção será conforme contrato de compromisso de compra e venda.',
+  'As condições de venda estão explicitadas e detalhadas no contrato de compromisso de compra e venda na ocasião da comercialização.',
+  'Os valores acima estão representados em Reais (R$).',
+  'Conforme disposição legal, constante no artigo 722 e seguintes do código civil brasileiro, os valores pagos diretamente ao corretor, não serão passíveis de devolução em caso de distrato ou cancelamento da venda por se tratar de serviços de intermediação efetivamente prestados.',
+  'Valores e disponibilidade sujeitos a alteração sem aviso prévio.',
+  'Empreendimento registrado no Registro de Imóveis da cidade de Rio Verde, sob número R.03/M.122.224.',
+];
+
 export async function baixarTabelaVendas(opcoes: { soDisponiveis: boolean }) {
   const ctx = await carregarContexto();
   if ('erro' in ctx) throw new Error(ctx.erro);
@@ -62,10 +71,21 @@ export async function baixarTabelaVendas(opcoes: { soDisponiveis: boolean }) {
     });
     y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 10;
   }
+  // observações no fim da tabela (texto pedido em 04/12/2026)
+  const larguraTexto = L - 2 * m;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+  const linhas = OBSERVACOES.map((o, i) => doc.splitTextToSize(`${i + 1}. ${o}`, larguraTexto) as string[]);
+  const altura = 6 + linhas.reduce((t, l) => t + l.length * 3.8 + 1.2, 0);
+  if (y - 4 + altura > A - 12) { doc.addPage(); desenharLogo(); y = Math.max(15, 8 + logoH + 6) + 4; }
+  y -= 4;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text('Observações', m, y); y += 5;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5);
+  for (const l of linhas) { doc.text(l, m, y); y += l.length * 3.8 + 1.2; }
+
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
     doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(110);
-    doc.text('Valor de cada parcela, em R$. Valores sujeitos a alteração sem aviso prévio e a reajuste conforme o contrato.', m, A - 7);
+    doc.text('Valor de cada parcela, em R$.', m, A - 7);
     doc.text(`${i}/${n}`, L - m, A - 7, { align: 'right' });
   }
   doc.save(`Tabela de vendas - ${ctx.nome.split(/\s+[–—-]\s+/)[0]} - ${fmtMes(cfg.mesTabela).replace('/', '-')}.pdf`);
