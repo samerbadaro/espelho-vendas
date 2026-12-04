@@ -51,7 +51,7 @@ export async function baixarTabelaVendas(opcoes: { soDisponiveis: boolean }) {
     const largura = (L - 2 * m) / colunas;
     const columnStyles = Object.fromEntries(Array.from({ length: colunas }, (_, i) => [i, { cellWidth: largura, ...(i === 0 ? { halign: 'center' as const, fontStyle: 'bold' as const } : i === 1 ? { halign: 'center' as const } : {}) }]));
     if (y > 165) { doc.addPage(); desenharLogo(); y = Math.max(15, 8 + logoH + 6); }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5); doc.text(`${t} — ${us.length} unidade${us.length > 1 ? 's' : ''}`, m, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5); doc.text(t, m, y);
     autoTable(doc, {
       startY: y + 2.5, head, body, theme: 'grid', margin: { left: m, right: m, top: Math.max(15, 8 + logoH + 6) }, tableWidth: L - 2 * m,
       styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 1.6, halign: 'right', valign: 'middle', lineColor: [210, 210, 210], lineWidth: 0.1, overflow: 'linebreak' },
