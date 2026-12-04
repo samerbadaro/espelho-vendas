@@ -1177,3 +1177,6 @@ th > button.ordenar { all: unset; cursor: pointer; display: inline; text-align: 
 th > button.ordenar:hover { text-decoration: underline; }
 th > button.ordenar:focus-visible { outline: 2px solid var(--destaque, #F07F40); outline-offset: 2px; border-radius: 2px; }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--texto, #1d1d1b); }
+/* Tabela de vendas */
+.tabela-vendas .cartao h3 small { font-weight: 400; margin-left: 6px; }
+.series-tabela { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }
