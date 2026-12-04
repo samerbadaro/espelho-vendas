@@ -59,6 +59,12 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
     ],
   },
   {
+    data: '04/12/2026', titulo: 'Simulação nos meses da tabela',
+    itens: [
+      'A simulação começa cada série no mês que está na tabela (Parâmetros da proposta e PDF da tabela de vendas). Antes ela andava um mês para cada mês passado desde o mês da tabela. Mês que já passou vai para o primeiro vencimento possível.',
+    ],
+  },
+  {
     data: '04/12/2026', titulo: 'Tabela de vendas no menu',
     itens: [
       'Novo menu “Tabela de vendas”: resumo de cada tabela e os botões “Baixar PDF” e “PDF das disponíveis”. O PDF traz a logo no canto superior direito, cabeçalhos maiores e colunas de largura igual.',
