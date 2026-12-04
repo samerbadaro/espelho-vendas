@@ -393,18 +393,20 @@ export interface OpcoesModelo {
 
 /** Primeiro vencimento no mês indicado, nunca antes de hoje (se cair antes, vai para o mês seguinte). */
 function vencimentoValido(mes: string, dia: number, hoje: string) {
-  const d = dataNoMes(mes, dia);
-  return d >= hoje ? d : dataNoMes(somarMeses(mes, 1), dia);
+  // mês da tabela que já passou: vai para o mês de hoje (ou o seguinte, se o dia já passou)
+  const m = mes.slice(0, 7) < hoje.slice(0, 7) ? hoje.slice(0, 7) : mes;
+  const d = dataNoMes(m, dia);
+  return d >= hoje ? d : dataNoMes(somarMeses(m, 1), dia);
 }
 
 export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Modelo, op: OpcoesModelo): Serie[] {
   const preco = precoUnidade(cfg, u);
   const tab = cfg.tabelas[u.tabela];
   const mesHoje = op.hoje.slice(0, 7);
-  // a proposta anda junto com o calendário da tabela, a partir do mês de hoje
-  const deslocamento = Math.max(0, mesesEntre(cfg.mesTabela, mesHoje));
+  // as séries começam nos meses da tabela (Parâmetros da proposta e PDF da tabela de vendas), sem deslocar pelo
+  // mês de hoje; um mês que já passou vai para o primeiro vencimento possível (vencimentoValido)
   const mesInicio = (s: SerieTabela) =>
-    s.inicio.base === 'venda' ? somarMeses(cfg.mesTabela, s.inicio.meses + deslocamento) : somarMeses(cfg.mesEntrega, s.inicio.meses);
+    s.inicio.base === 'venda' ? somarMeses(cfg.mesTabela, s.inicio.meses) : somarMeses(cfg.mesEntrega, s.inicio.meses);
 
   const daTabela = tab.map((s) => ({
     id: novoId(),
