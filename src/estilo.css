@@ -1181,3 +1181,6 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--texto, #1d1
 /* trocar imobiliária da pasta */
 p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cartao.trocar-imob h3 { margin-top: 0; }
+/* Tabela de vendas */
+.tabela-vendas .cartao h3 small { font-weight: 400; margin-left: 6px; }
+.series-tabela { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }

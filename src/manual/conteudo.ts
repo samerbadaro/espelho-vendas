@@ -59,6 +59,12 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
     ],
   },
   {
+    data: '04/12/2026', titulo: 'Tabela de vendas no menu',
+    itens: [
+      'Novo menu “Tabela de vendas”: resumo de cada tabela e os botões “Baixar PDF” e “PDF das disponíveis”, no mesmo modelo da versão com vários empreendimentos (logo, resumo das parcelas, preço, R$ por m2 e valor de cada parcela por unidade).',
+    ],
+  },
+  {
     data: '01/12/2026', titulo: 'Atalhos no espelho, vínculos na pasta e relatório gerencial',
     itens: [
       'Pasta: guias “Reservas”, “Propostas” e “Contratos” com tudo o que está ligado a ela, e botão “Abrir” para cada proposta e contrato.',
@@ -590,6 +596,14 @@ export const CAPITULOS: Capitulo[] = [
     },
     blocos: [
       {
+        titulo: 'Tabela de vendas em PDF', papeis: TODOS,
+        passos: [
+          'No menu, clique em “Tabela de vendas”. A tela mostra cada tabela com as parcelas e quantas unidades estão disponíveis.',
+          'Clique em “Baixar PDF” para todas as unidades, ou em “PDF das disponíveis” para deixar de fora as já negociadas.',
+          'Sai uma página por tabela, com o valor de cada parcela por unidade, pronta para mandar ao cliente.',
+        ],
+      },
+      {
         titulo: 'Montar uma proposta', papeis: TODOS,
         passos: [
           'Em Propostas, clique em “Nova proposta” e escolha a unidade.',
@@ -648,7 +662,7 @@ export const CAPITULOS: Capitulo[] = [
         passos: [
           'Em “Tabelas de venda” (no fim de Parâmetros da proposta), ajuste o mês da tabela e o mês da entrega e clique em “Salvar meses”.',
           'Escolha a tabela (TABELA 1, TABELA 2) e edite cada série: nome, periodicidade, número de parcelas, % do preço, a partir de quando (tabela ou entrega) e quantos meses depois (use número negativo para antes da entrega; ex.: Única 12 meses antes = entrega, −12). As colunas “1ª parcela” e “Última” mostram o mês de cada uma.',
-          'Para tirar a tabela em PDF, clique em “Baixar tabela de vendas (PDF)” (marque “só disponíveis” para deixar de fora as unidades já negociadas). Sai uma seção por tabela, com preço total e o valor de cada parcela por unidade.',
+          'Para tirar a tabela em PDF, use o menu “Tabela de vendas” (ou “Baixar tabela de vendas (PDF)” aqui). Sai uma página por tabela, com a logo, o resumo das parcelas, e por unidade: andar, tipologia, área, preço, R$ por m2 e o valor de cada parcela.',
           'Os percentuais precisam somar 100%, e só as parcelas do financiamento podem passar da entrega. Clique em “Salvar TABELA …”. A mudança vale para as próximas propostas abertas e para o PV calculado no envio.',
           'Em Propostas, clique em “Parâmetros da proposta”.',
           'Dias de vencimento: marque os dias do mês permitidos nas parcelas (o ato, na data da proposta, fica de fora). Esses dias aparecem como opção em “Vencimento” no editor.',
