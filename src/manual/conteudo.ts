@@ -44,9 +44,20 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '01/12/2026';
+export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '04/12/2026', titulo: 'Contratos, pastas e funil', papeis: EQUIPE,
+    itens: [
+      'Emissão na ordem do PDF final: Carta Proposta, Intermediação, Quadro Resumo, Normas e os anexos fixos (Memorial Descritivo) no fim.',
+      'Intermediação: a coordenação de vendas assina pelo sócio, sem “p.p.”.',
+      'Carta Proposta: a parcela de financiamento mostra correção pelo INCC até o habite-se, e a vaga aparece como no Quadro Resumo (uso rotativo, não exclusiva).',
+      'Cadastro da pasta e dados conferidos do contrato ficam sempre iguais (inclusive o cônjuge).',
+      'Pastas: “Alterar imobiliária”, levando o corretor, a reserva e as propostas em andamento.',
+      'Propostas abre com “Todas”; no funil, os cards mais recentes ficam em cima.',
+    ],
+  },
   {
     data: '01/12/2026', titulo: 'Atalhos no espelho, vínculos na pasta e relatório gerencial',
     itens: [
@@ -496,6 +507,19 @@ export const CAPITULOS: Capitulo[] = [
         texto: 'Na pasta, escolha o corretor que acompanha a venda. Ele passa a ver a pasta, o funil e o andamento das unidades daquela venda. A imobiliária vê as pastas de todos os seus corretores.',
       },
       {
+        titulo: 'Alterar a imobiliária da pasta', papeis: EQUIPE,
+        passos: [
+          'Abra a pasta e clique em “Alterar imobiliária”, ao lado do nome da imobiliária atual.',
+          'Escolha a nova imobiliária e, se quiser, o corretor responsável dela; informe o motivo (opcional) e clique em “Alterar imobiliária”.',
+          'A reserva no espelho e as propostas em andamento (rascunho, em análise, devolvidas e aprovadas) passam para a nova imobiliária. Documentos de contrato já emitidos precisam ser emitidos de novo.',
+        ],
+        atencao: 'Com contrato em assinatura ou assinado, a troca é bloqueada: cancele o envelope antes.',
+      },
+      {
+        titulo: 'Dados do comprador sempre iguais', papeis: EQUIPE,
+        texto: 'O cadastro da pasta e os dados conferidos do contrato andam juntos: mudou nome, CPF, nascimento, profissão, telefone, e-mail, estado civil, regime de bens ou cônjuge na pasta, os dados do contrato são atualizados (RG, endereço e o resto da conferência continuam); corrigiu na conferência do contrato, a pasta é atualizada. O nome do cliente na reserva do espelho acompanha. Documentos já emitidos não mudam: emita de novo se precisar.',
+      },
+      {
         titulo: 'O que o corretor vê', papeis: ['corretor'],
         texto: 'Você vê as pastas que criou e as que a imobiliária atribuiu a você. O resumo por corretor e a exportação ficam com a imobiliária.',
       },
@@ -737,7 +761,7 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: '4. Emissão',
         passos: [
-          'Marque o que emitir: Intermediação Imobiliária, Quadro Resumo, Normas e Carta Proposta. O sistema sugere só o que ainda não foi emitido.',
+          'Marque o que emitir. A lista segue a ordem do PDF final: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas e, no fim, os anexos fixos (como o Memorial Descritivo), que entram sempre e sem assinatura. O sistema sugere só o que ainda não foi emitido.',
           'A Intermediação Imobiliária sai pronta: contratante(s) da pasta conferida; imobiliária (nome, CNPJ, CRECI-J) e coordenação de vendas com percentual e valor; valor total da negociação dividido em preço do imóvel + intermediação; e uma linha por parcela do sinal com a parte da imobiliária e da coordenação, tiradas da proposta aprovada. O pagamento é descrito como cobrança mensal única pela Imobitech, que distribui para cada parte.',
           'Pela imobiliária assina sempre o gestor, nunca o corretor. Se a proposta foi feita pelo próprio gestor, é ele; senão, o gestor da imobiliária da proposta. A vendedora não assina a intermediação.',
           'Use “Pré-visualizar” para conferir antes.',

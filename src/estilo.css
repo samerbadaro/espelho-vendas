@@ -1177,3 +1177,7 @@ th > button.ordenar { all: unset; cursor: pointer; display: inline; text-align: 
 th > button.ordenar:hover { text-decoration: underline; }
 th > button.ordenar:focus-visible { outline: 2px solid var(--destaque, #F07F40); outline-offset: 2px; border-radius: 2px; }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--texto, #1d1d1b); }
+.ct-doc.fixo { font-weight: 500; color: var(--texto-suave, #6b6f66); }
+/* trocar imobiliária da pasta */
+p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cartao.trocar-imob h3 { margin-top: 0; }

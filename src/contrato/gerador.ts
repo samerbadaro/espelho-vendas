@@ -495,7 +495,7 @@ function blocoAssinaturasIntermediacao(e: Escritor) {
   e.para('CONTRATADAS:', { negrito: true, secao: true });
   e.assinaturas([
     [up(e.campo('{{intermediacao.imobiliaria}}')), `p.p. ${up(e.campo('{{intermediacao.gestor_nome}}'))}`],
-    [up(e.campo('{{coordenacao.razao_social}}')), `p.p. ${up(e.campo('{{coordenacao.signatario_nome}}'))}`],
+    [up(e.campo('{{coordenacao.razao_social}}')), up(e.campo('{{coordenacao.signatario_nome}}'))],
   ]);
   e.para('TESTEMUNHAS', { negrito: true, secao: true });
   e.assinaturas([

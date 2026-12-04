@@ -341,6 +341,7 @@ export function DetalhePasta({ id, perfil }: { id: string; perfil: Perfil }) {
       </div>
 
       {!nova && podeAtribuir && <CorretorResponsavel pasta={pasta!} corretores={corretoresImob} aoMudar={() => setRecarga((n) => n + 1)} />}
+      {!nova && equipe && !desistiu(pasta!.status) && <TrocarImobiliaria pasta={pasta!} imobiliarias={imobiliarias} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && equipe && <VincularUnidade pasta={pasta!} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && !equipe && pasta!.unidades_numeros && <p className="sub">{pasta!.unidades_numeros.includes(',') ? 'Unidades' : 'Unidade'}: <strong>{pasta!.unidades_numeros}</strong></p>}
       {!nova && <VinculosPasta pastaId={id} equipe={equipe} recarga={recarga} />}
@@ -881,6 +882,62 @@ function useCorretoresDaImobiliaria(imobiliariaId: string) {
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))));
   }, [imobiliariaId]);
   return lista;
+}
+
+// Trocar a imobiliária da pasta (equipe): leva junto o corretor, a reserva e as propostas em andamento
+function TrocarImobiliaria({ pasta, imobiliarias, aoMudar }: { pasta: Pasta; imobiliarias: { id: string; nome: string }[]; aoMudar: () => void }) {
+  const { avisar, confirmar } = useDialogos();
+  const [aberto, setAberto] = useState(false);
+  const [imob, setImob] = useState('');
+  const [corretor, setCorretor] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const corretores = useCorretoresDaImobiliaria(imob);
+  useEffect(() => { setCorretor(''); }, [imob]);
+  const atual = imobiliarias.find((i) => i.id === pasta.imobiliaria_id)?.nome ?? pasta.imobiliarias?.nome ?? '—';
+  if (!aberto) return (
+    <p className="sub trocar-imob">Imobiliária: <strong>{atual}</strong> <button type="button" className="botao pequeno" onClick={() => setAberto(true)}>Alterar imobiliária</button></p>
+  );
+  const salvar = async () => {
+    if (!imob) { avisar('Escolha a nova imobiliária.', 'erro'); return; }
+    const nova = imobiliarias.find((i) => i.id === imob)?.nome;
+    if (!(await confirmar({ titulo: `Passar a pasta para ${nova}?`, texto: 'O corretor, a reserva no espelho e as propostas em andamento (rascunho, em análise, devolvidas e aprovadas) passam para a nova imobiliária. Documentos de contrato já emitidos precisam ser emitidos de novo, porque a intermediação muda.', confirmar: 'Alterar imobiliária' }))) return;
+    setSalvando(true);
+    const { error } = await supabase.rpc('alterar_imobiliaria_pasta', { p_pasta: pasta.id, p_imobiliaria: imob, p_corretor: corretor || null, p_motivo: motivo || null });
+    setSalvando(false);
+    if (error) {
+      const m = error.message;
+      avisar(m.includes('ENVELOPE_ATIVO') ? (error.hint ?? 'Há contrato em assinatura: cancele o envelope antes.') : m.includes('CORRETOR_INVALIDO') ? 'Esse corretor não é da nova imobiliária.'
+        : m.includes('MESMA_IMOBILIARIA') ? 'A pasta já é dessa imobiliária.' : m.includes('SEM_PERMISSAO') ? 'Só a equipe de vendas altera a imobiliária.' : 'Não foi possível alterar a imobiliária.', 'erro');
+      return;
+    }
+    avisar(`Pasta passada para ${nova}.`); setAberto(false); setImob(''); setMotivo(''); aoMudar();
+  };
+  return (
+    <div className="cartao trocar-imob">
+      <h3>Alterar imobiliária</h3>
+      <p className="sub">Hoje: <strong>{atual}</strong></p>
+      <div className="grade-campos">
+        <label>Nova imobiliária
+          <select value={imob} onChange={(e) => setImob(e.target.value)}>
+            <option value="">Escolha…</option>
+            {imobiliarias.filter((i) => i.id !== pasta.imobiliaria_id).map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
+          </select>
+        </label>
+        <label>Corretor responsável
+          <select value={corretor} onChange={(e) => setCorretor(e.target.value)} disabled={!imob}>
+            <option value="">Sem corretor</option>
+            {corretores.map((c) => <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}
+          </select>
+        </label>
+        <label className="largo">Motivo (opcional)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} /></label>
+      </div>
+      <div className="acoes">
+        <button type="button" className="botao" onClick={() => setAberto(false)}>Cancelar</button>
+        <button type="button" className="botao principal" disabled={salvando || !imob} onClick={salvar}>{salvando ? 'Alterando…' : 'Alterar imobiliária'}</button>
+      </div>
+    </div>
+  );
 }
 
 function CorretorResponsavel({ pasta, corretores, aoMudar }: { pasta: Pasta; corretores: { user_id: string; nome: string }[]; aoMudar: () => void }) {

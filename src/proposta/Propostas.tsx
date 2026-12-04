@@ -31,7 +31,7 @@ const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) =>
 export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const equipe = perfil.papel === 'admin' || perfil.papel === 'vendas';
   const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string } | null; imobiliarias: { nome: string } | null })[] | null>(null);
-  const [filtro, setFiltro] = useState<StatusProposta | ''>(equipe ? 'enviada' : '');
+  const [filtro, setFiltro] = useState<StatusProposta | ''>('');
   const [busca, setBusca] = useState('');
   const [verParametros, setVerParametros] = useState(false);
   const [erro, setErro] = useState('');
