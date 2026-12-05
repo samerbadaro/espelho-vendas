@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '04/12/2026', titulo: 'Responsável da imobiliária', papeis: ['admin'], itens: ['Em Imobiliárias e logins › Dados: veja e troque o responsável que assina pela imobiliária, com nome, CPF e CRECI.'] },
   { data: '04/12/2026', titulo: 'Carta proposta e intermediação revisadas', papeis: EQUIPE, itens: ['Carta: vaga “01 (uma) vaga de uso rotativo”, todas as parcelas por boleto e assinaturas do cliente, da imobiliária e da vendedora.', 'Carta e contrato: no máximo 4 parcelas fixas de sinal; da 5ª em diante saem como parcelas únicas reajustáveis.', 'Carta e intermediação trazem a imobiliária da pasta, com o gestor assinando por ela.', 'Intermediação 1.1 com a sede da vendedora, a cidade, o registro da incorporação e a matrícula, como no Quadro Resumo.'] },
   { data: '04/12/2026', titulo: 'Propostas e pastas', itens: ['Proposta: ao trocar, adicionar ou tirar unidade, escolha “Manter o fluxo” (mesmas parcelas, PV recalculado) ou “Recomeçar pela tabela”.', 'Corretores e imobiliárias: a proposta passa a ser um simulador nas unidades disponíveis; salve o rascunho e a equipe de vendas dá sequência.', 'Pastas: nova aba “Pasta cancelada e devolução Pix”; “Todas as pastas” mostra só as ativas.'] },
   { data: '04/12/2026', titulo: 'Preços pela tela', papeis: ['admin'], itens: ['Em Parâmetros da proposta › Preços: mude o preço do m² de cada tipologia ou reajuste todas por um percentual.', 'Mude o preço de uma unidade ou de um grupo (por filtro): reajuste em %, preço definido em R$ ou volta ao preço da tabela, com prévia antes de salvar.'] },
@@ -825,7 +826,7 @@ export const CAPITULOS: Capitulo[] = [
           'Em “Data do contrato”, escolha “Hoje” ou “Outra data” e informe a data. Ela sai no local e data de todos os documentos (Intermediação, Quadro Resumo, Normas e Carta Proposta).',
           'Clique em “Emitir documentos” e confira a data na confirmação. Cada documento ganha um número e fica aguardando validação. Todos saem em PDF e em Word, com os mesmos quadros. Com modelo próprio em Word, o PDF é gerado a partir do Word preenchido.',
           'Sinal na carta e no contrato: no máximo 4 parcelas fixas. Da 5ª parcela do sinal em diante, elas saem como parcelas únicas reajustáveis (INCC até o habite-se); na proposta continuam como sinal. Todas as parcelas da carta saem com pagamento por boleto.',
-          'A imobiliária dos documentos é a da pasta do comprador (mesmo quando a proposta foi feita pela equipe). Confira em Imobiliárias e logins se ela tem CNPJ, CRECI e o login do gestor (perfil Imobiliária): ele assina por ela.',
+          'A imobiliária dos documentos é a da pasta do comprador (mesmo quando a proposta foi feita pela equipe). Confira em Imobiliárias e logins › Dados se ela tem CNPJ, CRECI e o responsável: ele assina por ela.',
           'Quem assina: Carta Proposta — cliente(s), imobiliária e vendedora. Intermediação — cliente(s), imobiliária, gerenciadora (coordenação de vendas) e 2 testemunhas. Quadro Resumo — cliente(s) nas páginas de aceite; na última, vendedora, cliente(s) e testemunhas. Normas — cliente(s) no aceite; na última, cliente(s), vendedora e testemunhas. Memorial Descritivo — sem assinaturas.',
           'Precisa ajustar a formatação? Baixe o Word, edite e use “Enviar ajuste”. Pode enviar só o Word: o sistema gera o PDF dele sozinho. A versão sobe e a validação volta para pendente.',
           'Para conferir tudo de uma vez, clique em “Baixar tudo em um PDF”: os documentos ativos e os anexos fixos saem num arquivo só, na mesma ordem do envelope da D4Sign. Documento que só existe em Word fica de fora, e o sistema avisa qual.',
@@ -1131,6 +1132,16 @@ export const CAPITULOS: Capitulo[] = [
           'O pedido aparece em “Solicitações”. Confira CNPJ, CRECI e o responsável.',
           'Aprovar: cadastre como nova imobiliária ou vincule a uma já existente. O responsável entra com a senha que criou.',
           'Recusar: escreva o motivo. O responsável vê o motivo e pode corrigir e enviar de novo.',
+        ],
+      },
+      {
+        titulo: 'Responsável da imobiliária',
+        texto: 'O responsável é o login que assina pela imobiliária na Carta Proposta, na Intermediação e no envelope da D4Sign. A lista mostra o responsável de cada imobiliária; “Sem responsável” aparece em amarelo.',
+        passos: [
+          'Em Imobiliárias e logins, clique em “Dados” na imobiliária.',
+          'Em “Responsável (assina pela imobiliária)”, escolha o login em “Login do responsável” (os logins daquela imobiliária).',
+          'Confira ou corrija o nome completo, o CPF e o CRECI PF do responsável e clique em “Salvar”.',
+          'Se a imobiliária ainda não tem login, crie em “Novo login” com o perfil Imobiliária e volte para escolher.',
         ],
       },
       {
