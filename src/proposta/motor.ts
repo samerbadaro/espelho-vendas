@@ -394,6 +394,8 @@ export interface OpcoesModelo {
   hoje: string; // data da proposta
   /** Para semestrais/anuais: % do preço pago até as chaves (sinal incluso); o resto vai para o financiamento. */
   preChaves?: number;
+  /** “Ajustar para” da tela: 'pv' (padrão) calcula a série principal para zerar o PV; 'nominal', para o total igualar o preço. */
+  meta?: 'pv' | 'nominal';
 }
 
 /** Primeiro vencimento no mês indicado, nunca antes de hoje (se cair antes, vai para o mês seguinte). */
@@ -459,6 +461,8 @@ export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Mod
       id: novoId(), qtd: 1, periodicidade: 'Financiamento',
       vencimento: fin?.vencimento ?? dataNoMes(somarMeses(cfg.mesEntrega, 1), op.dia), valor: centavosAcima(restoFin),
     });
+  // zerar nominal: a série já fecha o preço (sinal + principal + financiamento); o PV fica positivo
+  if (op.meta === 'nominal') return limitarAoPreco(cfg, u, lista);
   const pvZero = redistribuir(cfg, u, lista, principal.id);
   return limitarAoPreco(cfg, u, 'erro' in pvZero ? lista : 'aviso' in pvZero ? pvZero.series : pvZero);
 }
