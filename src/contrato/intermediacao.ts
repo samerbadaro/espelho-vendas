@@ -25,6 +25,16 @@ export async function imobiliariaDaProposta(p: { imobiliaria_id?: string | null;
  * Se a proposta foi feita pelo próprio gestor, é ele; senão, o gestor da imobiliária da proposta.
  */
 export async function gestorDaProposta(p: { imobiliaria_id?: string | null; criado_por_id?: string | null }): Promise<{ nome: string; email: string } | null> {
+  // 1º o responsável definido no cadastro da imobiliária (068)
+  if (p.imobiliaria_id) {
+    const { data: im } = await supabase.from('imobiliarias').select('*').eq('id', p.imobiliaria_id).maybeSingle();
+    const rid = (im as { responsavel_id?: string | null } | null)?.responsavel_id;
+    if (rid) {
+      const { data } = await supabase.from('perfis').select('nome, email').eq('user_id', rid).maybeSingle();
+      const r = data as { nome: string | null; email: string } | null;
+      if (r) return { nome: r.nome ?? '', email: r.email };
+    }
+  }
   if (p.criado_por_id) {
     const { data } = await supabase.from('perfis').select('nome, email, papel, imobiliaria_id').eq('user_id', p.criado_por_id).maybeSingle();
     const autor = data as { nome: string | null; email: string; papel: string } | null;

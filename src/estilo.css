@@ -1204,3 +1204,4 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .historico-precos { margin-top: 12px; }
 .precos .grade-campos.filtros-precos { grid-template-columns: 2fr repeat(3, 1fr) .7fr .7fr; }
 @media (max-width: 900px) { .precos .grade-campos.filtros-precos { grid-template-columns: 1fr 1fr; } }
+.dialogo-sub { font-size: 1rem; margin: 16px 0 6px; }

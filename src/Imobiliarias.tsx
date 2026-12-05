@@ -4,7 +4,7 @@ import { supabase } from './dados';
 import { chamarApi, gerarSenha, CAMPOS_PERFIL, formatarCPF, formatarCNPJ, cpfValido, cnpjValido, nomeCompleto, ERROS_CADASTRO, type Perfil } from './util';
 import { useDialogos } from './ui';
 
-interface Imob { id: string; nome: string; ativa: boolean; cnpj: string | null; creci_pj: string | null }
+interface Imob { id: string; nome: string; ativa: boolean; cnpj: string | null; creci_pj: string | null; /** desde a 068 */ responsavel_id?: string | null }
 
 const semAcento = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -23,7 +23,7 @@ export function Imobiliarias({ perfil }: { perfil: Perfil }) {
 
   const carregar = useCallback(async () => {
     const [i, u] = await Promise.all([
-      supabase.from('imobiliarias').select('id, nome, ativa, cnpj, creci_pj').order('nome'),
+      supabase.from('imobiliarias').select('*').order('nome'),
       supabase.from('perfis').select(CAMPOS_PERFIL).order('email'),
     ]);
     setImobs((i.data as Imob[]) ?? []);
@@ -100,6 +100,10 @@ export function Imobiliarias({ perfil }: { perfil: Perfil }) {
                     {i.cnpj && i.creci_pj
                       ? <small>CNPJ {formatarCNPJ(i.cnpj)} · CRECI {i.creci_pj}</small>
                       : <small className="pendente">CNPJ ou CRECI PJ pendente</small>}
+                    {'responsavel_id' in i && (() => {
+                      const r = usuarios.find((u) => u.user_id === i.responsavel_id);
+                      return r ? <small>Responsável: {r.nome || r.email}</small> : <small className="pendente">Sem responsável (quem assina pela imobiliária)</small>;
+                    })()}
                   </div>
                   <div className="acoes-linha">
                     <button className="botao pequeno" onClick={() => setEditImob(i)}>Dados</button>
@@ -150,23 +154,46 @@ export function Imobiliarias({ perfil }: { perfil: Perfil }) {
           </tbody>
         </table>}
       </div>
-      {editImob && <EditarImob imob={editImob === 'nova' ? null : editImob} aoFechar={() => setEditImob(null)} aoSalvar={() => { setEditImob(null); avisar('Imobiliária salva.'); carregar(); }} />}
+      {editImob && <EditarImob imob={editImob === 'nova' ? null : editImob} logins={editImob === 'nova' ? [] : usuarios.filter((u) => u.imobiliaria_id === editImob.id && (u.papel === 'imobiliaria' || u.papel === 'corretor'))} aoFechar={() => setEditImob(null)} aoSalvar={() => { setEditImob(null); avisar('Imobiliária salva.'); carregar(); }} />}
       {editLogin && <EditarDadosLogin login={editLogin} aoFechar={() => setEditLogin(null)} aoSalvar={() => { setEditLogin(null); avisar('Dados salvos.'); carregar(); }} />}
     </section>
   );
 }
 
 /** Nome, CNPJ e CRECI PJ da imobiliária (administrador). */
-function EditarImob({ imob, aoFechar, aoSalvar }: { imob: Imob | null; aoFechar: () => void; aoSalvar: () => void }) {
+function EditarImob({ imob, logins, aoFechar, aoSalvar }: { imob: Imob | null; logins: Perfil[]; aoFechar: () => void; aoSalvar: () => void }) {
   const [nome, setNome] = useState(imob?.nome ?? '');
   const [cnpj, setCnpj] = useState(formatarCNPJ(imob?.cnpj));
   const [creci, setCreci] = useState(imob?.creci_pj ?? '');
   const [erro, setErro] = useState('');
+  // responsável: o login que assina pela imobiliária (068)
+  const temResp = !!imob && 'responsavel_id' in imob;
+  const [respId, setRespId] = useState(imob?.responsavel_id ?? '');
+  const resp = logins.find((u) => u.user_id === respId) ?? null;
+  const [rNome, setRNome] = useState(resp?.nome ?? '');
+  const [rCpf, setRCpf] = useState(formatarCPF(resp?.cpf));
+  const [rCreci, setRCreci] = useState(resp?.creci ?? '');
+  const escolher = (id: string) => {
+    const u = logins.find((x) => x.user_id === id);
+    setRespId(id); setRNome(u?.nome ?? ''); setRCpf(formatarCPF(u?.cpf)); setRCreci(u?.creci ?? '');
+  };
   const salvar = async (e: FormEvent) => {
     e.preventDefault(); setErro('');
     if (!cnpjValido(cnpj)) { setErro(ERROS_CADASTRO.CNPJ_INVALIDO); return; }
+    if (resp && !nomeCompleto(rNome)) { setErro(`Responsável: ${ERROS_CADASTRO.NOME_COMPLETO_OBRIGATORIO}`); return; }
+    if (resp && !cpfValido(rCpf)) { setErro(`Responsável: ${ERROS_CADASTRO.CPF_INVALIDO}`); return; }
     const { error } = await supabase.rpc('salvar_dados_imobiliaria', { p_id: imob?.id ?? null, p_nome: nome, p_cnpj: cnpj, p_creci_pj: creci });
     if (error) { setErro(ERROS_CADASTRO[error.message] ?? 'Não foi possível salvar.'); return; }
+    if (imob && temResp) {
+      if (resp && (rNome !== (resp.nome ?? '') || rCpf !== formatarCPF(resp.cpf) || rCreci !== (resp.creci ?? ''))) {
+        const r = await supabase.rpc('salvar_dados_login', { p_user: resp.user_id, p_nome: rNome, p_cpf: rCpf, p_creci: rCreci });
+        if (r.error) { setErro(`Responsável: ${ERROS_CADASTRO[r.error.message] ?? 'não foi possível salvar os dados.'}`); return; }
+      }
+      if ((imob.responsavel_id ?? '') !== respId) {
+        const r = await supabase.rpc('definir_responsavel_imobiliaria', { p_imobiliaria: imob.id, p_user: respId || null });
+        if (r.error) { setErro('Não foi possível trocar o responsável.'); return; }
+      }
+    }
     aoSalvar();
   };
   return (
@@ -178,6 +205,30 @@ function EditarImob({ imob, aoFechar, aoSalvar }: { imob: Imob | null; aoFechar:
           <label>CNPJ<input value={cnpj} onChange={(e) => setCnpj(formatarCNPJ(e.target.value))} inputMode="numeric" required /></label>
           <label>CRECI PJ<input value={creci} onChange={(e) => setCreci(e.target.value)} maxLength={30} required /></label>
         </div>
+        {imob && temResp && (
+          <>
+            <h3 className="dialogo-sub">Responsável (assina pela imobiliária)</h3>
+            {logins.length === 0 ? (
+              <p className="dica">Esta imobiliária ainda não tem login. Crie em “Novo login” (perfil Imobiliária) e volte aqui para escolher o responsável.</p>
+            ) : (
+              <div className="campos">
+                <label className="largo">Login do responsável
+                  <select value={respId} onChange={(e) => escolher(e.target.value)}>
+                    <option value="">— sem responsável —</option>
+                    {logins.map((u) => <option key={u.user_id} value={u.user_id}>{u.nome || u.email} · {u.email}{u.papel === 'corretor' ? ' (corretor)' : ''}</option>)}
+                  </select>
+                </label>
+                {resp && (
+                  <>
+                    <label className="largo">Nome completo<input value={rNome} onChange={(e) => setRNome(e.target.value)} maxLength={120} required /></label>
+                    <label>CPF<input value={rCpf} onChange={(e) => setRCpf(formatarCPF(e.target.value))} inputMode="numeric" required /></label>
+                    <label>CRECI PF<input value={rCreci} onChange={(e) => setRCreci(e.target.value)} maxLength={30} required /></label>
+                  </>
+                )}
+              </div>
+            )}
+          </>
+        )}
         {erro && <p className="erro">{erro}</p>}
         <div className="dialogo-acoes">
           <button type="button" className="botao" onClick={aoFechar}>Cancelar</button>
