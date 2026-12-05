@@ -61,7 +61,7 @@ export function EditorProposta({
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [verFluxo, setVerFluxo] = useState(false);
   // "⟲ ajustar": iguala o PV (valor presente) ou o valor nominal ao da tabela
-  const [meta, setMeta] = useState<'pv' | 'nominal'>('pv');
+  const [meta, setMeta] = useState<'pv' | 'nominal'>('nominal');
 
   const r = useMemo(
     () => calcular(CFG, unidade, series, {
