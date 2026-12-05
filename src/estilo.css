@@ -1190,3 +1190,17 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .onde-assina h4 { margin: 0 0 6px; }
 .onde-assina ul { margin: 0 0 6px; padding-left: 18px; }
 .erro-texto { color: #b42318; }
+.precos { margin-top: 28px; }
+.precos h5 { margin: 16px 0 6px; font-size: 1rem; }
+.acoes-precos { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0; padding: 10px; background: var(--fundo-suave, #f6f5f1); border-radius: 8px; }
+.acoes-precos label { display: flex; flex-direction: column; font-size: .85rem; gap: 2px; }
+.precos .acoes-precos input { width: 160px; }
+.precos-rolagem { max-height: 460px; overflow: auto; }
+.precos-rolagem thead th { position: sticky; top: 0; background: var(--fundo, #fff); z-index: 1; }
+.precos tr.selecionada td { background: #fff7e0; }
+.precos td.mudou { font-weight: 700; color: #1a7f37; }
+.resumo-precos { display: flex; flex-wrap: wrap; gap: 24px; margin: 10px 0; }
+.descricao-precos { display: flex; flex-direction: column; max-width: 420px; gap: 2px; margin: 6px 0; }
+.historico-precos { margin-top: 12px; }
+.precos .grade-campos.filtros-precos { grid-template-columns: 2fr repeat(3, 1fr) .7fr .7fr; }
+@media (max-width: 900px) { .precos .grade-campos.filtros-precos { grid-template-columns: 1fr 1fr; } }

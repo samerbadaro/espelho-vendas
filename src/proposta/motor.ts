@@ -24,6 +24,8 @@ export interface Unidade {
   area: number;
   tipo: string;
   peso: number;
+  /** ajuste próprio da unidade (1 = preço da tabela); desde a 066 */
+  ajuste?: number;
   tabela: string;
 }
 
@@ -112,7 +114,7 @@ const centavosAcima = (v: number) => Math.ceil(Math.round(v * 1e6) / 1e4) / 100;
 export function precoUnidade(cfg: ConfigEmpreendimento, u: Unidade) {
   const doTipo = cfg.unidades.filter((x) => x.tipo === u.tipo);
   const pesoMedio = doTipo.reduce((s, x) => s + x.peso, 0) / doTipo.length;
-  return (cfg.precoM2PorTipo[u.tipo] * u.peso * u.area) / pesoMedio;
+  return (cfg.precoM2PorTipo[u.tipo] * u.peso * u.area * (u.ajuste ?? 1)) / pesoMedio;
 }
 
 /** Fluxo da tabela da unidade, como séries (vencimento no dia 1º, como a planilha). */

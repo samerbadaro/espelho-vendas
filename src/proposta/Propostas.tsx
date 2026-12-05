@@ -14,6 +14,7 @@ import {
   type ConfigEmpreendimento, type Resultado, type Serie, type Unidade,
 } from './motor';
 import { TabelasVenda } from './TabelasVenda';
+import { Precos } from './Precos';
 
 const CLASSE: Record<StatusProposta, string> = {
   rascunho: 'spr-rascunho', enviada: 'spr-enviada', devolvida: 'spr-devolvida', aprovada: 'spr-aprovada', recusada: 'spr-recusada', cancelada: 'spr-cancelada',
@@ -800,6 +801,7 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
           </div>
           <div className="botoes"><button className="botao principal" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar parâmetros'}</button></div>
           {msg && <p className={msg.ok ? 'ok' : 'erro'}>{msg.t}</p>}
+          <Precos />
           <TabelasVenda />
         </>
       )}
