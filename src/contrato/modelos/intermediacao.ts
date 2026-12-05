@@ -21,7 +21,7 @@ As partes acima têm entre si justo e contratado o presente instrumento, que se 
 
 == CLÁUSULA PRIMEIRA – DO OBJETO
 
-1.1 – O(s) CONTRATANTE(S), por intermédio das CONTRATADAS, prometeu(ram) adquirir de {{vendedora.razao_social}}, inscrita no CNPJ sob o nº {{vendedora.cnpj}} (VENDEDORA), a unidade autônoma nº {{unidade.numero}} do empreendimento {{empreendimento.nome}}, situado em {{empreendimento.endereco}}, objeto da matrícula nº {{empreendimento.matricula}} do {{empreendimento.cartorio}}, conforme o Quadro Resumo e as Normas Contratuais do Contrato de Promessa de Compra e Venda assinado no mesmo ato deste instrumento (CONTRATO).
+1.1 – O(s) CONTRATANTE(S), por intermédio das CONTRATADAS, prometeu(ram) adquirir de {{vendedora.razao_social}}, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº {{vendedora.cnpj}}, com sede na {{vendedora.endereco}} (VENDEDORA), a unidade autônoma nº {{unidade.numero}} do empreendimento {{empreendimento.nome}}, localizado na cidade de {{empreendimento.cidade}}, com Memorial de Incorporação devidamente registrado sob o nº {{empreendimento.registro_incorporacao}} da matrícula nº {{empreendimento.matricula}} do {{empreendimento.cartorio}}, conforme o Quadro Resumo e as Normas Contratuais do Contrato de Promessa de Compra e Venda assinado no mesmo ato deste instrumento (CONTRATO).
 
 1.2 – Valor total da negociação: {{negociacao.total}}, sendo {{negociacao.preco_imovel}} referentes ao preço da unidade, devidos à VENDEDORA na forma do CONTRATO, e {{intermediacao.total}} referentes à remuneração das CONTRATADAS pelos serviços de intermediação, na forma deste instrumento.
 

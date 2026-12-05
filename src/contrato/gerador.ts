@@ -4,7 +4,7 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import type { RowInput, UserOptions } from 'jspdf-autotable';
 import { formatarCNPJ, formatarCPF, soDigitos } from '../util';
-import { dataDaParcela, fmtData, fmtNum, fmtReal, type Periodicidade } from '../proposta/motor';
+import { dataDaParcela, fmtData, fmtNum, fmtReal, MAX_SINAL_FIXO, type Periodicidade } from '../proposta/motor';
 import { extensoReais, qtdExtenso } from './extenso';
 import type { Areas } from './campos';
 import type { Pessoa } from './leitura';
@@ -260,8 +260,19 @@ export const TEXTO_BOLETOS = 'Todas as parcelas deverão ser pagas através de b
 
 /** Números, textos e numeração do item 4 (preço e pagamento), a partir das séries da proposta.
  *  Cada série (mesmo várias mensais) vira um item próprio; tipos ausentes não geram item. */
+/** Abre o sinal em parcelas e passa da 5ª em diante para parcelas únicas reajustáveis. */
+export function limitarSinal(series: SerieContrato[]): SerieContrato[] {
+  const sinal = series.filter((x) => x.periodicidade === 'Sinal')
+    .flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ ...x, qtd: 1, vencimento: dataDaParcela(x, k) })))
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  if (sinal.length <= MAX_SINAL_FIXO) return series;
+  const extras: SerieContrato[] = sinal.slice(MAX_SINAL_FIXO).map((x) => ({ ...x, periodicidade: 'Unica' as Periodicidade }));
+  const resto = series.filter((x) => x.periodicidade !== 'Sinal');
+  return [...sinal.slice(0, MAX_SINAL_FIXO), ...[...extras, ...resto].sort((a, b) => a.vencimento.localeCompare(b.vencimento))];
+}
+
 export function calcularPagamento(series: SerieContrato[]) {
-  const s = series.filter((x) => x.qtd > 0 && x.valor > 0);
+  const s = limitarSinal(series.filter((x) => x.qtd > 0 && x.valor > 0));
   const total = s.reduce((t, x) => t + x.qtd * x.valor, 0);
   const pct = (v: number) => `${fmtNum((v * 100) / (total || 1), 2)}%`;
   const tabela = s.map((x, i) => ({
@@ -410,12 +421,15 @@ function blocoPagamentoQuadro(e: Escritor) {
       return { valor: Math.round((p.bruto - c) * 100) / 100, venc: p.venc };
     })
     .filter((p) => p.valor > 0);
+  // no máximo 4 parcelas fixas de sinal; da 5ª em diante viram parcelas únicas reajustáveis (item b)
+  const sinalComoUnica: SerieContrato[] = parcSinal.splice(MAX_SINAL_FIXO).map((p) => ({ periodicidade: 'Unica', qtd: 1, valor: p.valor, vencimento: p.venc }));
   const totalSinal = parcSinal.reduce((t, p) => t + p.valor, 0);
   const soma = (l: SerieContrato[]) => l.reduce((t, x) => t + x.qtd * x.valor, 0);
-  const total = totalSinal + soma(s.filter((x) => x.periodicidade !== 'Sinal'));
+  const total = totalSinal + soma(sinalComoUnica) + soma(s.filter((x) => x.periodicidade !== 'Sinal'));
   const pct = (v: number) => `${fmtNum((v * 100) / (total || 1), 2)}%`;
   const fins = s.filter((x) => x.periodicidade === 'Financiamento');
-  const meio = s.filter((x) => x.periodicidade !== 'Sinal' && x.periodicidade !== 'Financiamento');
+  const meio = [...sinalComoUnica, ...s.filter((x) => x.periodicidade !== 'Sinal' && x.periodicidade !== 'Financiamento')]
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
 
   e.para(`O preço ajustado para aquisição da unidade autônoma objeto deste contrato é de ${valorExt(total)} e deverá ser pago pelo COMPRADOR conforme previsto no item 4.1 abaixo.`);
   e.para('4.1 – FORMA DE PAGAMENTO DO PREÇO', { negrito: true, secao: true });

@@ -4,10 +4,10 @@
 import type { RowInput } from 'jspdf-autotable';
 import type { Item } from '../contrato/gerador';
 import type { Comercial } from './dadosProposta';
-import { dataDaParcela, fmtData, fmtNum, fmtReal, type Resultado, type Serie } from './motor';
+import { dataDaParcela, fmtData, fmtNum, fmtReal, MAX_SINAL_FIXO, type Resultado, type Serie } from './motor';
 
 /** Mesmo texto do Quadro Resumo (item 3): no Duo Haus a vaga é rotativa, sem vaga vinculada. */
-const VAGA_ROTATIVA = '01 (uma) vaga de uso rotativo – vaga não exclusiva – dependente da ocupação';
+const VAGA_ROTATIVA = '01 (uma) vaga de uso rotativo';
 
 export interface DadosPasta {
   codigo: string; comprador_nome: string; comprador_cpf: string; comprador_nascimento: string | null;
@@ -19,7 +19,7 @@ export interface DadosPasta {
 export interface DadosCarta {
   codigo: string; dataProposta: string; empreendimento: string; comercial: Comercial;
   unidade: { numero: string; area: number; andar: number | null }; pasta: DadosPasta | null;
-  imobiliaria: string; corretor: string; series: Serie[]; resultado: Resultado; observacoes: string | null;
+  imobiliaria: string; corretor: string; /** gestor que assina pela imobiliária */ gestor?: string; series: Serie[]; resultado: Resultado; observacoes: string | null;
   logoUrl?: string | null; corDestaque?: string;
   /** Dados conferidos (leitura com IA) — quando informados, substituem os da pasta e preenchem tudo (RG, endereço, regime…). */
   partes?: PartesCarta | null;
@@ -148,17 +148,22 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     return [
       ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
       s.periodicidade === 'Sinal' ? 'Fixa' : s.periodicidade === 'Permuta' ? '—' : 'INCC até o habite-se',
-      s.periodicidade === 'Sinal' ? c.forma_sinal : fin ? 'Financiamento bancário' : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
+      fin ? 'Financiamento bancário' : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
     ];
   };
   const ordenar = (l: Serie[]) => [...l].sort((a, z) => a.vencimento.localeCompare(z.vencimento));
   // Como no contrato: o sinal aparece líquido (o que fica para a vendedora). A intermediação sai do sinal
   // e vem separada logo abaixo; preço do imóvel + intermediação = total da proposta.
   const destacada = d.resultado.comissao.destacada;
-  const sinalLiquido = d.resultado.comissao.linhas.filter((l) => l.incorporador > 0.004)
-    .map((l): RowInput => ['Sinal', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'Fixa', c.forma_sinal]);
+  // no máximo 4 parcelas fixas de sinal; da 5ª em diante viram parcelas únicas reajustáveis (como no contrato)
+  const parcelasSinal = d.resultado.comissao.linhas.filter((l) => l.incorporador > 0.004).sort((a, z) => a.data.localeCompare(z.data));
+  const sinalLiquido = parcelasSinal.slice(0, MAX_SINAL_FIXO)
+    .map((l): RowInput => ['Sinal', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'Fixa', c.forma_parcelas]);
+  const sinalComoUnica = parcelasSinal.slice(MAX_SINAL_FIXO)
+    .map((l) => ({ data: l.data, linha: ['Única', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'INCC até o habite-se', c.forma_parcelas] as RowInput }));
   const somaSinal = d.resultado.comissao.linhas.reduce((t, l) => t + l.incorporador, 0);
   const direto = ordenar(d.series.filter((s) => s.periodicidade !== 'Financiamento' && s.periodicidade !== 'Sinal'));
+  const intermediarias = [...sinalComoUnica, ...direto.map((s) => ({ data: s.vencimento, linha: linhaSerie(s) }))].sort((a, z) => a.data.localeCompare(z.data)).map((x) => x.linha);
   const fin = ordenar(d.series.filter((s) => s.periodicidade === 'Financiamento'));
   const soma = (l: Serie[]) => l.reduce((t, s) => t + s.valor * s.qtd, 0);
   const precoImovel = d.resultado.proposta.total - destacada;
@@ -167,7 +172,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     head: ['Série', 'Parc.', 'Vencimentos', 'Valor da parcela', 'Total da série', 'Correção', 'Pagamento'],
     body: [
       ...sinalLiquido,
-      ...direto.map(linhaSerie),
+      ...intermediarias,
       totalLinha('Total até as chaves', fmtReal(somaSinal + soma(direto)), 7, 4),
       ...fin.map(linhaSerie),
       ...(fin.length ? [totalLinha('Total pós-chaves / financiamento', fmtReal(soma(fin)), 7, 4)] : []),
@@ -219,7 +224,8 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
         { nome: p?.comprador_nome || 'Proponente', sub: `Proponente${p?.comprador_cpf ? ` · CPF ${cpf(p.comprador_cpf)}` : ''}` },
         ...(p?.conjuge_nome ? [{ nome: p.conjuge_nome, sub: `Proponente${p.conjuge_cpf ? ` · CPF ${cpf(p.conjuge_cpf)}` : ''}` }] : []),
       ];
-    b.push({ k: 'assinaturas', quem: quem.slice(0, 2), corretor: { nome: d.corretor || 'Corretor', sub: `Corretor${d.imobiliaria ? ` · ${d.imobiliaria}` : ''}` }, vendedora: c.vendedora || 'Vendedora' });
+    // assinam: proponente(s), a imobiliária (pelo gestor) e a vendedora
+    b.push({ k: 'assinaturas', quem: quem.slice(0, 2), corretor: { nome: d.imobiliaria || 'Imobiliária', sub: d.gestor ? `${d.gestor} · Imobiliária` : 'Imobiliária' }, vendedora: c.vendedora || 'Vendedora' });
   }
   return b;
 }

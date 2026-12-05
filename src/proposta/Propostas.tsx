@@ -445,7 +445,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const { data } = await supabase.from('pastas').select('codigo, comprador_nome, comprador_cpf, comprador_nascimento, comprador_telefone, comprador_email, comprador_profissao, estado_civil, conjuge_nome, conjuge_cpf, conjuge_nascimento, conjuge_telefone, conjuge_email, conjuge_profissao').eq('id', pastaId).maybeSingle();
       dadosPasta = data as DadosPasta | null;
     }
-    const imobId = proposta?.imobiliaria_id ?? pasta?.imobiliaria_id;
+    const imobId = pasta?.imobiliaria_id ?? proposta?.imobiliaria_id;
     const { data: im } = imobId ? await supabase.from('imobiliarias').select('nome').eq('id', imobId).maybeSingle() : { data: null };
     const juntas = conjunta && unidadesSel.length > 1;
     const uCarta = juntas
