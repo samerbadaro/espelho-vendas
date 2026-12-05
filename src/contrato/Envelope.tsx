@@ -80,7 +80,7 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
       // sempre o gestor da imobiliária (o próprio, se foi ele quem fez a proposta), nunca o corretor
       const { data: pr } = propostaId ? await supabase.from('propostas').select('criado_por_id, imobiliaria_id').eq('id', propostaId).maybeSingle() : { data: null };
       const p0 = pr as { criado_por_id: string | null; imobiliaria_id: string | null } | null;
-      gestor = await gestorDaProposta({ criado_por_id: p0?.criado_por_id, imobiliaria_id: p0?.imobiliaria_id ?? imobiliariaId });
+      gestor = await gestorDaProposta({ criado_por_id: p0?.criado_por_id, imobiliaria_id: imobiliariaId ?? p0?.imobiliaria_id });
     }
     const tel = (t?: string) => (t ? formatarTelefone(t) : '');
     setLista(([

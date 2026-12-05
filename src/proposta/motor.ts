@@ -19,6 +19,9 @@ export const PERIODICIDADES: { valor: Periodicidade; rotulo: string }[] = [
   { valor: 'Financiamento', rotulo: 'Financiamento' },
 ];
 
+/** Carta proposta e contrato: no máximo 4 parcelas fixas de sinal; da 5ª em diante saem como parcelas únicas reajustáveis. */
+export const MAX_SINAL_FIXO = 4;
+
 export interface Unidade {
   numero: string;
   area: number;
