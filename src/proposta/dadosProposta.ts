@@ -22,7 +22,7 @@ export async function carregarContexto(): Promise<Contexto | { erro: string }> {
     supabase.from('comercial').select('*').eq('id', 1).maybeSingle(),
     supabase.from('precos_tipo').select('tipo, preco_m2'),
     supabase.from('tabelas_series').select('tabela, ordem, rotulo, periodicidade, qtd, percentual, base, meses').order('ordem'),
-    supabase.from('unidades').select('id, numero, andar, area_privativa, tipo_preco, peso, tabela, status, versao').order('andar').order('posicao'),
+    supabase.from('unidades').select('id, numero, andar, area_privativa, tipo_preco, peso, ajuste_preco, tabela, status, versao').order('andar').order('posicao'),
     supabase.from('config').select('nome_empreendimento, logo_url, cor_destaque').eq('id', 1).maybeSingle(),
   ]);
   const erro = c.error || p.error || s.error || u.error;
@@ -36,10 +36,10 @@ export async function carregarContexto(): Promise<Contexto | { erro: string }> {
   }
   const precoM2PorTipo = Object.fromEntries(((p.data ?? []) as { tipo: string; preco_m2: number }[]).map((x) => [x.tipo, Number(x.preco_m2)]));
   const unidades: UnidadeComercial[] = ((u.data ?? []) as {
-    id: string; numero: string; andar: number | null; area_privativa: number | null; tipo_preco: string | null; peso: number | null; tabela: string | null; status: string; versao: number;
+    id: string; numero: string; andar: number | null; area_privativa: number | null; tipo_preco: string | null; peso: number | null; ajuste_preco?: number | null; tabela: string | null; status: string; versao: number;
   }[])
     .filter((x) => x.area_privativa && x.tipo_preco && x.peso && x.tabela && tabelas[x.tabela] && precoM2PorTipo[x.tipo_preco])
-    .map((x) => ({ id: x.id, numero: x.numero, area: Number(x.area_privativa), tipo: x.tipo_preco!, peso: Number(x.peso), tabela: x.tabela!, status: x.status, versao: x.versao, andar: x.andar }));
+    .map((x) => ({ id: x.id, numero: x.numero, area: Number(x.area_privativa), tipo: x.tipo_preco!, peso: Number(x.peso), ajuste: Number(x.ajuste_preco ?? 1), tabela: x.tabela!, status: x.status, versao: x.versao, andar: x.andar }));
   if (!unidades.length) return { erro: 'Nenhuma unidade com preço configurado (tipo, peso e tabela).' };
 
   const marca = cfgMarca.data as { nome_empreendimento: string; logo_url: string | null; cor_destaque: string | null } | null;

@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '04/12/2026', titulo: 'Preços pela tela', papeis: ['admin'], itens: ['Em Parâmetros da proposta › Preços: mude o preço do m² de cada tipologia ou reajuste todas por um percentual.', 'Mude o preço de uma unidade ou de um grupo (por filtro): reajuste em %, preço definido em R$ ou volta ao preço da tabela, com prévia antes de salvar.'] },
   { data: '04/12/2026', titulo: 'Tabela de vendas com observações', itens: ['O PDF da tabela de vendas termina com as observações de correção, condições, comissão do corretor e registro do empreendimento.'] },
   {
     data: '04/12/2026', titulo: 'Simulação nos meses da tabela',
@@ -640,6 +641,18 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Buscar propostas', papeis: TODOS,
         texto: 'Na lista de Propostas, use o campo de busca para encontrar pelo nome da proposta, unidade, nome do cliente, imobiliária, corretor ou código. A busca não diferencia acentos nem maiúsculas e funciona junto com o filtro de status.',
+      },
+      {
+        titulo: 'Mudar preços', papeis: ['admin'],
+        texto: 'O preço de cada unidade é o preço do m² da tipologia × área × peso da unidade, com o ajuste próprio da unidade quando houver. Nada grava antes de “Salvar preços”: a coluna “Novo preço” mostra a prévia. Propostas já feitas não mudam; vale para as novas simulações, a tabela em PDF e o relatório do espelho.',
+        passos: [
+          'Em Propostas, clique em “Parâmetros da proposta” e desça até “Preços”.',
+          'Para reajustar tudo: em “Preço do m² por tipologia”, digite o novo valor de cada tipologia, ou informe um percentual em “Reajustar todas as tipologias (%)” e clique em “Aplicar às tipologias”.',
+          'Para uma unidade ou um grupo: em “Preço por unidade”, filtre (unidades separadas por vírgula, tipologia, tabela, situação, andar de/até) e marque as unidades — a caixa do cabeçalho marca todas as da lista.',
+          'Com as unidades marcadas, use “Aplicar reajuste” (um percentual, ex.: 3 ou -2,5), “Definir preço” (o preço final em R$ de cada unidade marcada) ou “Voltar ao preço da tabela”.',
+          'Confira a coluna “Novo preço” e o total no rodapé, escreva o motivo se quiser e clique em “Salvar preços”. “Descartar” desfaz o que não foi salvo.',
+          'O ajuste da unidade acompanha os reajustes de m²: uma unidade com +3% continua 3% acima da tabela quando o m² muda. As últimas alterações ficam em “Últimas alterações de preço”.',
+        ],
       },
       {
         titulo: 'Parâmetros da proposta', papeis: ['admin'],
