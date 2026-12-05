@@ -523,7 +523,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       <label className="prop-nome">
         <span>Nome da proposta</span>
         <input type="text" value={nomeProposta} maxLength={120} onChange={(e) => setNomeProposta(e.target.value)} disabled={!editavel || modoContra}
-          placeholder="Ex.: Samer – Lote do Parque do Cerrado" aria-describedby="prop-nome-dica" />
+          placeholder="Ex: Nome Completo - Empresa" aria-describedby="prop-nome-dica" />
         <small id="prop-nome-dica" className="dica">Para achar a proposta na lista (busca) e saber de qual tratativa ela é.</small>
       </label>
 
