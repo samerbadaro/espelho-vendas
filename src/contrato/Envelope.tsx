@@ -8,8 +8,9 @@ import { supabase, formatarDataHora } from '../dados';
 import { useDialogos } from '../ui';
 import { formatarTelefone } from '../util';
 import type { DadosContrato as Dados } from './leitura';
+import { quemAssinaLinha, type LinhaAssinatura } from './pinos';
 
-export interface DocEmitido { id: string; numero: number; documento: string; nome: string; versao: number; validacao: string; assinatura: string; cancelado_em: string | null }
+export interface DocEmitido { id: string; numero: number; documento: string; nome: string; versao: number; validacao: string; assinatura: string; cancelado_em: string | null; dados?: { assinaturas?: LinhaAssinatura[] } | null }
 interface Fixo { id: string; nome: string; arquivo: string | null; ordem: number }
 interface EnvelopeRow {
   id: string; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado'; documentos: { tipo: string; id: string; nome: string; versao?: number; arquivo: string; pagina_inicial?: number }[];
@@ -243,6 +244,7 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
           </table>
         </div>
       )}
+      {ativo && lista.length > 0 && <OndeAssina envelope={ativo} documentos={documentos} lista={lista} emp={emp} />}
 
       {editavel && (
         <>
@@ -270,6 +272,37 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
       {ativo?.status === 'assinado' && ativo.caminho_assinado && (
         <div className="acoes"><button type="button" className="botao principal" onClick={baixarAssinado}><Download size={16} /> Baixar pacote assinado (ZIP)</button></div>
       )}
+    </div>
+  );
+}
+
+/** Páginas de assinatura de cada assinante no envelope (as mesmas posições que vão para a D4Sign). */
+function OndeAssina({ envelope, documentos, lista, emp }: { envelope: EnvelopeRow; documentos: DocEmitido[]; lista: Assinante[]; emp: Record<string, string> }) {
+  const porPessoa = new Map<Assinante, string[]>();
+  const soltas: string[] = [];
+  let semPosicao = 0;
+  for (const d of envelope.documentos.filter((x) => x.tipo === 'contrato')) {
+    const linhas = documentos.find((c) => c.id === d.id)?.dados?.assinaturas ?? [];
+    if (!linhas.length) { semPosicao++; continue; }
+    for (const l of linhas) {
+      const pag = (d.pagina_inicial ?? 1) - 1 + l.pagina;
+      const quem = quemAssinaLinha(l, lista, emp);
+      if (quem) porPessoa.set(quem, [...(porPessoa.get(quem) ?? []), String(pag)]);
+      else soltas.push(`${l.nomes.filter((n) => !/^_+$/.test(n)).join(' · ') || 'linha sem nome'} (p. ${pag})`);
+    }
+  }
+  const unicas = (ps: string[]) => [...new Set(ps)].sort((a, b) => Number(a) - Number(b));
+  return (
+    <div className="onde-assina">
+      <h4>Onde cada um assina (páginas do envelope)</h4>
+      <ul>
+        {lista.map((a, i) => {
+          const ps = unicas(porPessoa.get(a) ?? []);
+          return <li key={a.id ?? i}><strong>{a.nome || a.papel}</strong> ({a.papel}): {ps.length ? `${ps.length === 1 ? 'página' : 'páginas'} ${ps.join(', ')}` : <span className="erro-texto">nenhuma linha com este nome — a D4Sign põe a assinatura só na página final dela</span>}</li>;
+        })}
+      </ul>
+      {soltas.length > 0 && <p className="erro-texto">Linhas de assinatura sem assinante no envelope: {soltas.join('; ')}. Confira o nome do assinante (tem de ser igual ao impresso na linha).</p>}
+      {semPosicao > 0 && <p className="sub">{semPosicao} documento(s) vieram de modelo próprio em Word e não têm as linhas mapeadas.</p>}
     </div>
   );
 }

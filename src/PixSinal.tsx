@@ -5,7 +5,7 @@ import { supabase, formatarDataHora } from './dados';
 import { useDialogos } from './ui';
 import { formatarCNPJ, formatarCPF } from './util';
 
-export interface ConfigPix { pix_modo: 'comprovante' | 'integrado'; pix_valor: number; pix_validade_horas: number; pix_provedor: 'simulado' | 'itau' | 'infinitepay' | 'mercadopago' }
+export interface ConfigPix { pix_modo: 'comprovante' | 'integrado'; pix_valor: number; pix_validade_horas: number; pix_provedor: 'simulado' | 'itau' | 'infinitepay' | 'mercadopago'; /** desde a 065; ausente = obrigatório */ pix_obrigatorio?: boolean }
 interface Cobranca {
   id: string; valor: number; provedor: string; txid: string; copia_cola: string; status: 'pendente' | 'pago' | 'cancelado';
   expira_em: string; pago_em: string | null; pagador_nome: string | null; pagador_documento: string | null; e2e_id: string | null; criado_em: string;
@@ -21,7 +21,7 @@ const real = (v: number) => Number(v).toLocaleString('pt-BR', { style: 'currency
 export function useConfigPix() {
   const [c, setC] = useState<ConfigPix | null>(null);
   const carregar = useCallback(async () => {
-    const { data } = await supabase.from('config').select('pix_modo, pix_valor, pix_validade_horas, pix_provedor').eq('id', 1).maybeSingle();
+    const { data } = await supabase.from('config').select('*').eq('id', 1).maybeSingle();
     setC((data as ConfigPix) ?? null);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -37,7 +37,8 @@ export function ConfigPixSinal() {
   if (!f) return null;
   const salvar = async () => {
     if (!(f.pix_valor > 0)) { avisar('Informe o valor do Pix.', 'erro'); return; }
-    const { error } = await supabase.from('config').update({ pix_modo: f.pix_modo, pix_valor: f.pix_valor, pix_validade_horas: f.pix_validade_horas, pix_provedor: f.pix_provedor }).eq('id', 1);
+    const { error } = await supabase.from('config').update({ pix_modo: f.pix_modo, pix_valor: f.pix_valor, pix_validade_horas: f.pix_validade_horas, pix_provedor: f.pix_provedor,
+      ...('pix_obrigatorio' in f ? { pix_obrigatorio: f.pix_obrigatorio } : {}) }).eq('id', 1);
     if (error) avisar('Não foi possível salvar.', 'erro'); else { avisar('Configuração do Pix salva.'); recarregar(); }
   };
   return (
@@ -63,6 +64,12 @@ export function ConfigPixSinal() {
             </select>
           </label>
         </div>
+      )}
+      {'pix_obrigatorio' in f && (
+        <label className="check-linha">
+          <input type="checkbox" checked={!!f.pix_obrigatorio} onChange={(e) => setF({ ...f, pix_obrigatorio: e.target.checked })} />
+          <span><strong>Exigir o Pix para submeter a pasta</strong><br /><span className="sub">Desmarcado, o Pix do sinal fica opcional: a pasta pode ser submetida e aprovada sem ele, e o comprovante (ou o Pix gerado) continua disponível.</span></span>
+        </label>
       )}
       <div className="acoes"><button type="button" className="botao principal" onClick={salvar}>Salvar configuração do Pix</button></div>
     </div>

@@ -112,7 +112,7 @@ export function Logo({ escuro, className }: { escuro?: boolean; className?: stri
 // =====================================================================
 // Confirmações e avisos do próprio sistema (substituem as janelas do navegador)
 // =====================================================================
-interface OpcoesConfirmar { titulo: string; texto?: string; confirmar?: string; perigo?: boolean }
+interface OpcoesConfirmar { titulo: string; texto?: string; confirmar?: string; cancelar?: string; perigo?: boolean }
 interface Aviso { id: number; texto: string; tipo: 'ok' | 'erro' }
 
 const DialogoCtx = createContext<{
@@ -150,7 +150,7 @@ export function ProvedorDialogos({ children }: { children: ReactNode }) {
             <h2 id="conf-titulo">{pedido.titulo}</h2>
             {pedido.texto && <p>{pedido.texto}</p>}
             <div className="dialogo-acoes">
-              <button className="botao" onClick={() => fechar(false)}>Cancelar</button>
+              <button className="botao" onClick={() => fechar(false)}>{pedido.cancelar ?? 'Cancelar'}</button>
               <button ref={botao} className={`botao ${pedido.perigo ? 'perigo' : 'principal'}`} onClick={() => fechar(true)}>
                 {pedido.confirmar ?? 'Confirmar'}
               </button>

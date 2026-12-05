@@ -29,7 +29,10 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
   const [imob, setImob] = useState('');
   const [erro, setErro] = useState('');
   const equipe = ehEquipe(perfil);
-  const [aba, setAba] = useState<'submetidas' | 'todas'>(equipe ? 'submetidas' : 'todas');
+  const [aba, setAba] = useState<'submetidas' | 'todas' | 'canceladas'>(equipe ? 'submetidas' : 'todas');
+  // canceladas e devolução de Pix ficam numa guia própria; “Todas as pastas” mostra só as ativas
+  const inativa = (p: PastaResumo) => p.status === 'cancelada' || p.status === 'devolucao_pix';
+  const naAba = (p: PastaResumo) => (aba === 'submetidas' ? !!p.codigo_aprovacao : aba === 'canceladas' ? inativa(p) : !inativa(p));
   const verCriador = equipe || perfil.papel === 'imobiliaria';
   const [corretores, setCorretores] = useState<Record<string, string>>({});
   /** Corretor responsável pela pasta (vazio quando ninguém foi atribuído). */
@@ -63,7 +66,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
     const t = busca.trim().toLowerCase();
     const d = soDigitos(busca);
     return (pastas ?? []).filter((p) =>
-      (aba === 'todas' || p.codigo_aprovacao)
+      naAba(p)
       && (!t || p.comprador_nome.toLowerCase().includes(t) || (p.empresa_razao_social ?? '').toLowerCase().includes(t) || p.codigo.toLowerCase().includes(t)
                 || (p.codigo_aprovacao ?? '').toLowerCase().includes(t)
         || (d.length >= 3 && p.comprador_cpf.includes(d)) || (p.unidades_numeros ?? '').includes(t)
@@ -106,18 +109,23 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
         </div>
       </div>
       {verResumo && pastas && (
-        <ResumoPastas pastas={pastas.filter((p) => (aba === 'todas' || p.codigo_aprovacao) && (!imob || p.imobiliaria_id === imob))}
+        <ResumoPastas pastas={pastas.filter((p) => naAba(p) && (!imob || p.imobiliaria_id === imob))}
           chave={(p) => (equipe ? p.imobiliarias?.nome ?? '—' : nomeCriador(p) || 'Sem corretor')}
           titulo={equipe ? 'Imobiliária' : 'Corretor'}
-          escopo={aba === 'submetidas' ? 'pastas submetidas ao incorporador' : 'todas as pastas criadas'} />
+          escopo={aba === 'submetidas' ? 'pastas submetidas ao incorporador' : aba === 'canceladas' ? 'pastas canceladas e em devolução de Pix' : 'pastas ativas'} />
       )}
-      {equipe && pastas && (
+      {pastas && (equipe || pastas.some(inativa)) && (
         <div className="abas" role="tablist">
-          <button role="tab" aria-selected={aba === 'submetidas'} className={aba === 'submetidas' ? 'ativa' : ''} onClick={() => setAba('submetidas')}>
-            Submetidas ao incorporador <span className="contagem">{pastas.filter((p) => p.codigo_aprovacao).length}</span>
-          </button>
+          {equipe && (
+            <button role="tab" aria-selected={aba === 'submetidas'} className={aba === 'submetidas' ? 'ativa' : ''} onClick={() => setAba('submetidas')}>
+              Submetidas ao incorporador <span className="contagem">{pastas.filter((p) => p.codigo_aprovacao).length}</span>
+            </button>
+          )}
           <button role="tab" aria-selected={aba === 'todas'} className={aba === 'todas' ? 'ativa' : ''} onClick={() => setAba('todas')}>
-            Todas as pastas criadas <span className="contagem">{pastas.length}</span>
+            Todas as pastas <span className="contagem">{pastas.filter((p) => !inativa(p)).length}</span>
+          </button>
+          <button role="tab" aria-selected={aba === 'canceladas'} className={aba === 'canceladas' ? 'ativa' : ''} onClick={() => setAba('canceladas')}>
+            Pasta cancelada e devolução Pix <span className="contagem">{pastas.filter(inativa).length}</span>
           </button>
         </div>
       )}
@@ -136,7 +144,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
       </div>
       {erro && <p className="erro">{erro}</p>}
       {pastas === null ? <p className="vazio">Carregando…</p> : filtradas.length === 0 ? (
-        <p className="vazio">{pastas.length === 0 ? 'Nenhuma pasta cadastrada ainda. Use “Nova pasta” para começar.' : aba === 'submetidas' && !busca && !status && !imob ? 'Nenhuma pasta foi submetida ao incorporador ainda.' : 'Nenhuma pasta encontrada com esses filtros.'}</p>
+        <p className="vazio">{pastas.length === 0 ? 'Nenhuma pasta cadastrada ainda. Use “Nova pasta” para começar.' : aba === 'submetidas' && !busca && !status && !imob ? 'Nenhuma pasta foi submetida ao incorporador ainda.' : aba === 'canceladas' && !busca && !status && !imob ? 'Nenhuma pasta cancelada ou em devolução de Pix.' : 'Nenhuma pasta encontrada com esses filtros.'}</p>
       ) : (
         <table className="tabela">
           <thead>
@@ -341,6 +349,7 @@ export function DetalhePasta({ id, perfil }: { id: string; perfil: Perfil }) {
       </div>
 
       {!nova && podeAtribuir && <CorretorResponsavel pasta={pasta!} corretores={corretoresImob} aoMudar={() => setRecarga((n) => n + 1)} />}
+      {!nova && equipe && !desistiu(pasta!.status) && <TrocarImobiliaria pasta={pasta!} imobiliarias={imobiliarias} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && equipe && <VincularUnidade pasta={pasta!} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && !equipe && pasta!.unidades_numeros && <p className="sub">{pasta!.unidades_numeros.includes(',') ? 'Unidades' : 'Unidade'}: <strong>{pasta!.unidades_numeros}</strong></p>}
       {!nova && <VinculosPasta pastaId={id} equipe={equipe} recarga={recarga} />}
@@ -478,7 +487,7 @@ export function DetalhePasta({ id, perfil }: { id: string; perfil: Perfil }) {
       {!nova && perfil.papel === 'admin' && !desistiu(pasta!.status) && <AprovacaoSemPix pasta={pasta!} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && !desistiu(pasta!.status) && <Submissao pasta={pasta!} equipe={equipe} aoSubmeter={() => setRecarga((n) => n + 1)} />}
       {!nova && pixIntegrado && <PixDaPasta pastaId={id} codigoPasta={pasta!.codigo} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
-      {!nova && <Documentos pixIntegrado={pixIntegrado} pasta={pasta!} estadoCivil={pasta!.estado_civil} conjuge={conjugeNoContrato(pasta!.estado_civil, pasta!.regime_bens, pasta!.conjuge_participa, pasta!.tipo_pessoa)} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
+      {!nova && <Documentos pixIntegrado={pixIntegrado} pixOpcional={cfgPix?.pix_obrigatorio === false} pasta={pasta!} estadoCivil={pasta!.estado_civil} conjuge={conjugeNoContrato(pasta!.estado_civil, pasta!.regime_bens, pasta!.conjuge_participa, pasta!.tipo_pessoa)} equipe={equipe} aoMudar={() => setRecarga((n) => n + 1)} />}
       {!nova && <HistoricoPasta pastaId={id} recarga={recarga} />}
     </section>
   );
@@ -666,7 +675,7 @@ const PESSOAS: { valor: Tipo['pessoa']; titulo: string }[] = [
   { valor: 'geral', titulo: 'Documentos complementares' },
 ];
 
-function Documentos({ pasta, estadoCivil, conjuge, equipe, aoMudar, pixIntegrado }: { pasta: Pasta; estadoCivil: EstadoCivil; conjuge: boolean; equipe: boolean; aoMudar: () => void; pixIntegrado: boolean }) {
+function Documentos({ pasta, estadoCivil, conjuge, equipe, aoMudar, pixIntegrado, pixOpcional }: { pasta: Pasta; estadoCivil: EstadoCivil; conjuge: boolean; equipe: boolean; aoMudar: () => void; pixIntegrado: boolean; pixOpcional: boolean }) {
   const [tipos, setTipos] = useState<Tipo[]>([]);
   const [docs, setDocs] = useState<Documento[]>([]);
   const [recarga, setRecarga] = useState(0);
@@ -734,7 +743,7 @@ function Documentos({ pasta, estadoCivil, conjuge, equipe, aoMudar, pixIntegrado
             <ul className="docs">
               {lista.map((t) => (
                 <LinhaDocumento key={t.id} tipo={t} pasta={pasta} equipe={equipe}
-                  obrigatorio={pj ? t.obrigatorio_pj : t.obrigatorio_para.includes(estadoCivil)}
+                  obrigatorio={(pj ? t.obrigatorio_pj : t.obrigatorio_para.includes(estadoCivil)) && !(t.eh_pix && pixOpcional)}
                   docs={docs.filter((d) => d.tipo_id === t.id)} aoMudar={atualizar} />
               ))}
             </ul>
@@ -881,6 +890,62 @@ function useCorretoresDaImobiliaria(imobiliariaId: string) {
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))));
   }, [imobiliariaId]);
   return lista;
+}
+
+// Trocar a imobiliária da pasta (equipe): leva junto o corretor, a reserva e as propostas em andamento
+function TrocarImobiliaria({ pasta, imobiliarias, aoMudar }: { pasta: Pasta; imobiliarias: { id: string; nome: string }[]; aoMudar: () => void }) {
+  const { avisar, confirmar } = useDialogos();
+  const [aberto, setAberto] = useState(false);
+  const [imob, setImob] = useState('');
+  const [corretor, setCorretor] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [salvando, setSalvando] = useState(false);
+  const corretores = useCorretoresDaImobiliaria(imob);
+  useEffect(() => { setCorretor(''); }, [imob]);
+  const atual = imobiliarias.find((i) => i.id === pasta.imobiliaria_id)?.nome ?? pasta.imobiliarias?.nome ?? '—';
+  if (!aberto) return (
+    <p className="sub trocar-imob">Imobiliária: <strong>{atual}</strong> <button type="button" className="botao pequeno" onClick={() => setAberto(true)}>Alterar imobiliária</button></p>
+  );
+  const salvar = async () => {
+    if (!imob) { avisar('Escolha a nova imobiliária.', 'erro'); return; }
+    const nova = imobiliarias.find((i) => i.id === imob)?.nome;
+    if (!(await confirmar({ titulo: `Passar a pasta para ${nova}?`, texto: 'O corretor, a reserva no espelho e as propostas em andamento (rascunho, em análise, devolvidas e aprovadas) passam para a nova imobiliária. Documentos de contrato já emitidos precisam ser emitidos de novo, porque a intermediação muda.', confirmar: 'Alterar imobiliária' }))) return;
+    setSalvando(true);
+    const { error } = await supabase.rpc('alterar_imobiliaria_pasta', { p_pasta: pasta.id, p_imobiliaria: imob, p_corretor: corretor || null, p_motivo: motivo || null });
+    setSalvando(false);
+    if (error) {
+      const m = error.message;
+      avisar(m.includes('ENVELOPE_ATIVO') ? (error.hint ?? 'Há contrato em assinatura: cancele o envelope antes.') : m.includes('CORRETOR_INVALIDO') ? 'Esse corretor não é da nova imobiliária.'
+        : m.includes('MESMA_IMOBILIARIA') ? 'A pasta já é dessa imobiliária.' : m.includes('SEM_PERMISSAO') ? 'Só a equipe de vendas altera a imobiliária.' : 'Não foi possível alterar a imobiliária.', 'erro');
+      return;
+    }
+    avisar(`Pasta passada para ${nova}.`); setAberto(false); setImob(''); setMotivo(''); aoMudar();
+  };
+  return (
+    <div className="cartao trocar-imob">
+      <h3>Alterar imobiliária</h3>
+      <p className="sub">Hoje: <strong>{atual}</strong></p>
+      <div className="grade-campos">
+        <label>Nova imobiliária
+          <select value={imob} onChange={(e) => setImob(e.target.value)}>
+            <option value="">Escolha…</option>
+            {imobiliarias.filter((i) => i.id !== pasta.imobiliaria_id).map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
+          </select>
+        </label>
+        <label>Corretor responsável
+          <select value={corretor} onChange={(e) => setCorretor(e.target.value)} disabled={!imob}>
+            <option value="">Sem corretor</option>
+            {corretores.map((c) => <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}
+          </select>
+        </label>
+        <label className="largo">Motivo (opcional)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} /></label>
+      </div>
+      <div className="acoes">
+        <button type="button" className="botao" onClick={() => setAberto(false)}>Cancelar</button>
+        <button type="button" className="botao principal" disabled={salvando || !imob} onClick={salvar}>{salvando ? 'Alterando…' : 'Alterar imobiliária'}</button>
+      </div>
+    </div>
+  );
 }
 
 function CorretorResponsavel({ pasta, corretores, aoMudar }: { pasta: Pasta; corretores: { user_id: string; nome: string }[]; aoMudar: () => void }) {

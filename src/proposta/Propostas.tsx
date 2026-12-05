@@ -32,10 +32,15 @@ const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) =>
 export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const equipe = perfil.papel === 'admin' || perfil.papel === 'vendas';
   const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string } | null; imobiliarias: { nome: string } | null })[] | null>(null);
-  const [filtro, setFiltro] = useState<StatusProposta | ''>(equipe ? 'enviada' : '');
+  const [filtro, setFiltro] = useState<StatusProposta | ''>('');
   const [busca, setBusca] = useState('');
   const [verParametros, setVerParametros] = useState(false);
   const [erro, setErro] = useState('');
+  const [soSimula, setSoSimula] = useState(false);
+  useEffect(() => {
+    if (equipe) return;
+    supabase.from('comercial').select('*').eq('id', 1).maybeSingle().then(({ data }) => setSoSimula((data as { corretor_envia_proposta?: boolean } | null)?.corretor_envia_proposta === false));
+  }, [equipe]);
 
   useEffect(() => {
     let q = supabase.from('propostas')
@@ -79,7 +84,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       <div className="secao-topo">
         <div>
           <h2>Propostas</h2>
-          <p className="sub">{equipe ? 'Analise as propostas enviadas pelas imobiliárias.' : 'Monte a proposta, confira o PV e envie para análise.'}</p>
+          <p className="sub">{equipe ? 'Analise as propostas enviadas pelas imobiliárias e dê sequência aos rascunhos de simulação.' : soSimula ? 'Simule o fluxo nas unidades disponíveis e salve o rascunho; a equipe de vendas dá sequência.' : 'Monte a proposta, confira o PV e envie para análise.'}</p>
         </div>
         <div className="botoes">
           {perfil.papel === 'admin' && <button className="botao" onClick={() => setVerParametros((v) => !v)}>Parâmetros da proposta</button>}
@@ -151,6 +156,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const [analise, setAnalise] = useState<null | 'devolvida' | 'recusada' | 'cancelada' | 'cancelar-unidade'>(null);
   const [motivo, setMotivo] = useState('');
   const [chaveEditor, setChaveEditor] = useState(0);
+  /** fluxo que o usuário pediu para manter ao mudar as unidades */
+  const [fluxoMantido, setFluxoMantido] = useState<EstadoEditor | null>(null);
   /** reserva (negociação ativa) e propostas em andamento de cada unidade escolhida */
   const [situacao, setSituacao] = useState<Record<string, { reserva: { pasta_id: string | null; codigo: string; cliente: string } | null; outras: { codigo: string; status: string; pasta: string; data: string | null }[] }>>({});
   /** a equipe está montando uma contraproposta na grade */
@@ -168,7 +175,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const q = new URLSearchParams(window.location.search);
       const un = q.get('unidade');
       setUnidadeIds([c.unidades.find((u) => u.numero === un || u.id === un)?.id ?? c.unidades.find((u) => u.status === 'disponivel')?.id ?? c.unidades[0].id]);
-      setPastaId(q.get('pasta') ?? '');
+      setPastaId(!(perfil.papel === 'admin' || perfil.papel === 'vendas') && c.comercial.corretor_envia_proposta === false ? '' : q.get('pasta') ?? '');
       return;
     }
     const { data, error } = await supabase.from('propostas').select('*').eq('id', id).maybeSingle();
@@ -179,7 +186,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const { data: gs } = await supabase.from('propostas').select('*').eq('grupo_id', p.grupo_id).neq('status', 'cancelada').order('codigo');
       grupo = (gs ?? []) as PropostaSalva[];
     }
-    setProposta(p); setMembros(grupo); setPastaId(p.pasta_id ?? ''); setObs(p.observacoes ?? ''); setNomeProposta(p.nome ?? ''); setModoContra(false); setVerOriginal(false);
+    setProposta(p); setMembros(grupo); setPastaId(p.pasta_id ?? ''); setObs(p.observacoes ?? ''); setNomeProposta(p.nome ?? ''); setModoContra(false); setVerOriginal(false); setFluxoMantido(null);
     const conjunta = grupo.length > 0 && p.status !== 'cancelada';
     setUnidadeIds(conjunta ? grupo.map((m) => m.unidade_id) : [p.unidade_id]);
     // a proposta cancelada de um grupo abre sozinha; o resto abre na visão conjunta (que também serve para uma unidade só)
@@ -231,6 +238,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   }, [ctx, conjunta, unidadeVista, unidadesSel]);
 
   const statusAtual = propostaVista?.status;
+  /** corretor e imobiliária só simulam e salvam rascunho (067) */
+  const soSimula = !equipe && ctx?.comercial.corretor_envia_proposta === false;
   const editavel = modoContra || (!verOriginal && (!proposta || ((statusAtual === 'rascunho' || statusAtual === 'devolvida') && (!grupoId || conjunta))));
   // contraproposta: as propostas da visão (todas do grupo, na visão conjunta)
   const daVisao = proposta ? (conjunta ? (membros.length ? membros : [proposta]) : propostaVista ? [propostaVista] : []) : [];
@@ -455,12 +464,25 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   };
 
   const recomecar = () => setChaveEditor((k) => k + 1);
-  const trocarUnidade = (i: number, novo: string) => { setUnidadeIds((l) => l.map((x, k) => (k === i ? novo : x))); recomecar(); };
-  const adicionarUnidade = () => {
-    const livre = ctx.unidades.find((u) => u.status === 'disponivel' && !unidadeIds.includes(u.id)) ?? ctx.unidades.find((u) => !unidadeIds.includes(u.id));
-    if (livre) { setUnidadeIds((l) => [...l, livre.id]); recomecar(); }
+  /** Ao trocar, somar ou tirar unidade: pergunta se mantém o fluxo preenchido (os mesmos valores, para ver o PV na nova unidade). */
+  const mudarUnidades = async (novas: string[]) => {
+    let manter: EstadoEditor | null = null;
+    if (estado && editavel && !modoContra) {
+      manter = (await confirmar({
+        titulo: 'Manter o fluxo preenchido?',
+        texto: 'As parcelas continuam com os mesmos valores e datas na nova seleção de unidades, e o PV é recalculado sobre o novo preço. Ou recomece pelo fluxo da tabela da unidade.',
+        confirmar: 'Manter o fluxo', cancelar: 'Recomeçar pela tabela',
+      })) ? estado : null;
+    }
+    setFluxoMantido(manter);
+    setUnidadeIds(novas); recomecar();
   };
-  const removerUnidade = (i: number) => { setUnidadeIds((l) => l.filter((_, k) => k !== i)); recomecar(); };
+  const trocarUnidade = (i: number, novo: string) => void mudarUnidades(unidadeIds.map((x, k) => (k === i ? novo : x)));
+  const adicionarUnidade = () => {
+    const livre = ctx.unidades.find((u) => u.status === 'disponivel' && !unidadeIds.includes(u.id)) ?? (soSimula ? undefined : ctx.unidades.find((u) => !unidadeIds.includes(u.id)));
+    if (livre) void mudarUnidades([...unidadeIds, livre.id]);
+  };
+  const removerUnidade = (i: number) => void mudarUnidades(unidadeIds.filter((_, k) => k !== i));
   const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta_enviada: 'com proposta enviada', proposta: 'com proposta aprovada', confeccao: 'em confecção de contrato', contrato: 'com contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', permutante: 'em permuta' } as Record<string, string>)[s] ?? s;
   const precoTotal = unidadesSel.reduce((t, u) => t + precoUnidade(ctx.cfg, u), 0);
   const titulo = !proposta ? (unidadesSel.length > 1 ? 'Nova proposta conjunta' : 'Nova proposta')
@@ -494,7 +516,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
           <button className="botao" onClick={() => carta('pdf')} disabled={!estado} title="Resumo da proposta em PDF, sem campos em branco e sem assinaturas"><FileDown size={16} /> Resumo da proposta</button>
           <button className="botao" onClick={() => carta('docx')} disabled={!estado} title="O mesmo resumo em Word"><FileDown size={16} /> Word</button>
           {editavel && !modoContra && <button className="botao" onClick={aoSalvar} disabled={salvando || !estado}>Salvar rascunho</button>}
-          {editavel && !modoContra && <button className="botao principal" onClick={enviar} disabled={salvando || !estado}><Send size={16} /> Enviar para análise</button>}
+          {editavel && !modoContra && !soSimula && <button className="botao principal" onClick={enviar} disabled={salvando || !estado}><Send size={16} /> Enviar para análise</button>}
         </div>
       </div>
 
@@ -606,7 +628,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
             <span>{unidadeIds.length > 1 && conjunta ? `Unidade ${i + 1}` : 'Unidade'}</span>
             <span className="prop-unidade-escolha">
               <select value={uid} onChange={(e) => trocarUnidade(i, e.target.value)} disabled={!editavel || !conjunta || modoContra}>
-                {ctx.unidades.filter((u) => u.id === uid || !unidadeIds.includes(u.id)).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
+                {ctx.unidades.filter((u) => u.id === uid || (!unidadeIds.includes(u.id) && (!soSimula || u.status === 'disponivel'))).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
               </select>
               {editavel && !modoContra && conjunta && unidadeIds.length > 1 && (
                 <button type="button" className="botao-icone" onClick={() => removerUnidade(i)} aria-label={`Tirar a unidade ${ctx.unidades.find((u) => u.id === uid)?.numero ?? ''}`} title="Tirar esta unidade"><X size={14} /></button>
@@ -621,6 +643,9 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         <div><span>Tabela</span><strong>{conjunta && unidadesSel.length > 1 ? [...new Set(unidadesSel.map((u) => u.tabela))].join(', ') : alvo.unidade.tabela}</strong></div>
         <div><span>Preço de tabela{conjunta && unidadesSel.length > 1 ? ' (soma)' : ''}</span><strong>{fmtReal(conjunta ? precoTotal : precoUnidade(alvo.cfg, alvo.unidade))}</strong></div>
         <div><span>Entrega</span><strong>{fmtData(ctx.comercial.mes_entrega).slice(3)}</strong></div>
+        {soSimula ? (
+          <div className="prop-pasta"><span>Pasta do comprador</span><strong className="sub">vinculada pela equipe de vendas</strong></div>
+        ) : (
         <label className="prop-pasta">
           <span>Pasta do comprador</span>
           <select value={pastaId} onChange={(e) => setPastaId(e.target.value)} disabled={!editavel || modoContra}>
@@ -628,7 +653,11 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
             {pastas.map((p) => <option key={p.id} value={p.id}>{codigoPasta(p)} · {p.comprador_nome}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
           </select>
         </label>
+        )}
       </div>
+      {soSimula && editavel && (
+        <p className="dica prop-simulacao">Simulação: monte o fluxo e clique em “Salvar rascunho”. A equipe de vendas abre o rascunho, ajusta se for preciso, vincula a pasta e envia para aprovação.</p>
+      )}
       {conjunta && unidadesSel.length > 1 && (
         <p className="dica prop-divisao">
           {editavel && !modoContra ? 'Simulação conjunta: monte o fluxo sobre o total. Ao salvar, cada unidade vira uma proposta, com as parcelas divididas pelo preço de tabela: ' : modoContra ? 'Contraproposta conjunta: monte o fluxo sobre o total; ao devolver, ele é dividido entre as unidades pelo preço de tabela: ' : 'Divisão entre as unidades, pelo preço de tabela: '}
@@ -647,9 +676,9 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         cfg={alvo.cfg} unidade={alvo.unidade} hoje={hoje}
         dataMinima={proposta?.data_proposta ?? hoje}
         dias={ctx.comercial.dias_vencimento}
-        seriesIniciais={seriesIniciais ?? aplicarModelo(alvo.cfg, alvo.unidade, 'tabela', { dia: 10, hoje })}
-        comissaoInicial={proposta?.comissao_pct} parteInicial={proposta?.parte_sinal}
-        coordParcelasInicial={proposta?.coordenacao_parcelas ?? undefined} nomeCoordenacao={ctx.comercial.coordenacao_comercial} coordPctInicial={proposta?.coordenacao_pct ?? undefined}
+        seriesIniciais={fluxoMantido?.series ?? seriesIniciais ?? aplicarModelo(alvo.cfg, alvo.unidade, 'tabela', { dia: 10, hoje })}
+        comissaoInicial={fluxoMantido?.comissaoPct ?? proposta?.comissao_pct} parteInicial={fluxoMantido?.parteSinal ?? proposta?.parte_sinal}
+        coordParcelasInicial={fluxoMantido?.coordenacaoParcelas ?? proposta?.coordenacao_parcelas ?? undefined} nomeCoordenacao={ctx.comercial.coordenacao_comercial} coordPctInicial={fluxoMantido?.coordenacaoPct ?? proposta?.coordenacao_pct ?? undefined}
         somenteLeitura={!editavel} podeEditarComissao={equipe}
         aoMudar={setEstado}
         observacoes={obs}
@@ -733,11 +762,12 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
   const [coordPct, setCoordPct] = useState('0,5');
   const [coordParc, setCoordParc] = useState(2);
   const [parteSinal, setParteSinal] = useState('70');
+  const [corretorEnvia, setCorretorEnvia] = useState<boolean | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    supabase.from('comercial').select('dias_vencimento, alcada_automatica, alcada_auto_pv, alcada_vendas_pv, comissao_pct, coordenacao_pct, coordenacao_parcelas, parte_sinal').eq('id', 1).maybeSingle().then(({ data, error }) => {
+    supabase.from('comercial').select('*').eq('id', 1).maybeSingle().then(({ data, error }) => {
       if (error || !data) { setMsg({ ok: false, t: error?.message ?? 'Parâmetros comerciais não encontrados.' }); return; }
       setDias([...(data.dias_vencimento as number[])].sort((a, b) => a - b));
       setAuto(data.alcada_automatica !== false);
@@ -746,6 +776,7 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
       const pct = (v: unknown, casas = 2) => String(Math.round(Number(v ?? 0) * 100 * 10 ** casas) / 10 ** casas).replace('.', ',');
       setImobPct(pct(data.comissao_pct)); setCoordPct(pct(data.coordenacao_pct));
       setCoordParc(Number(data.coordenacao_parcelas ?? 2)); setParteSinal(pct(data.parte_sinal, 0));
+      setCorretorEnvia('corretor_envia_proposta' in data ? data.corretor_envia_proposta !== false : null);
     });
   }, []);
 
@@ -765,6 +796,7 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
     const { error } = await supabase.from('comercial').update({
       dias_vencimento: dias, alcada_automatica: auto, alcada_auto_pv: a, alcada_vendas_pv: v,
       comissao_pct: ci / 100, coordenacao_pct: cc / 100, coordenacao_parcelas: coordParc, parte_sinal: ps / 100,
+      ...(corretorEnvia == null ? {} : { corretor_envia_proposta: corretorEnvia }),
     }).eq('id', 1);
     setSalvando(false);
     setMsg(error ? { ok: false, t: error.message } : { ok: true, t: 'Parâmetros salvos. Valem para as próximas propostas abertas.' });
@@ -781,6 +813,9 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
               <button key={d} type="button" className={dias.includes(d) ? 'ativo' : ''} aria-pressed={dias.includes(d)} onClick={() => alternar(d)}>{String(d).padStart(2, '0')}</button>
             ))}
           </div>
+          {corretorEnvia != null && (
+            <label className="param-check"><input type="checkbox" checked={corretorEnvia} onChange={(e) => setCorretorEnvia(e.target.checked)} /> Corretores e imobiliárias enviam propostas e vinculam pastas (desmarcado: só simulam nas unidades disponíveis e salvam o rascunho; a equipe dá sequência)</label>
+          )}
           <p className="dica">Alçadas de aprovação, pelo PV da proposta em % do VPL da tabela:</p>
           <label className="param-check"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Aprovar sozinha quando o PV atingir o mínimo e o sinal cobrir a comissão</label>
           <div className="grade-campos">

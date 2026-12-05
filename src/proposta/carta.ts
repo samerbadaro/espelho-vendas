@@ -6,6 +6,9 @@ import type { Item } from '../contrato/gerador';
 import type { Comercial } from './dadosProposta';
 import { dataDaParcela, fmtData, fmtNum, fmtReal, type Resultado, type Serie } from './motor';
 
+/** Mesmo texto do Quadro Resumo (item 3): no Duo Haus a vaga é rotativa, sem vaga vinculada. */
+const VAGA_ROTATIVA = '01 (uma) vaga de uso rotativo – vaga não exclusiva – dependente da ocupação';
+
 export interface DadosPasta {
   codigo: string; comprador_nome: string; comprador_cpf: string; comprador_nascimento: string | null;
   comprador_telefone: string | null; comprador_email: string | null; comprador_profissao: string | null;
@@ -92,7 +95,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
   b.push({ k: 'secao', t: 'Imóvel' });
   campos([
     [{ r: 'Empreendimento', v: d.empreendimento, span: 2 }, { r: 'Unidade', v: d.unidade.numero }],
-    [{ r: 'Pavimento', v: d.unidade.andar != null ? `${d.unidade.andar}º` : '—' }, { r: 'Área privativa', v: `${fmtNum(d.unidade.area)} m²` }, { r: 'Vaga', v: c.vaga ?? 'Não inclui' }],
+    [{ r: 'Pavimento', v: d.unidade.andar != null ? `${d.unidade.andar}º` : '—' }, { r: 'Área privativa', v: `${fmtNum(d.unidade.area)} m²` }, { r: 'Vaga', v: VAGA_ROTATIVA }],
     [{ r: 'Escaninho', v: c.escaninho ?? 'Não inclui' }, { r: 'Valor da proposta', v: fmtReal(d.resultado.proposta.total) }],
   ]);
 
@@ -144,7 +147,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     const fin = s.periodicidade === 'Financiamento';
     return [
       ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
-      s.periodicidade === 'Sinal' ? 'Fixa' : fin || s.periodicidade === 'Permuta' ? '—' : 'INCC até o habite-se',
+      s.periodicidade === 'Sinal' ? 'Fixa' : s.periodicidade === 'Permuta' ? '—' : 'INCC até o habite-se',
       s.periodicidade === 'Sinal' ? c.forma_sinal : fin ? 'Financiamento bancário' : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
     ];
   };
@@ -210,7 +213,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
   if (!simples) {
     const quem = pt
       ? pt.empresa
-        ? [{ nome: pt.empresa.razao_social || 'Proponente', sub: `p.p. ${pt.proponentes.map((x) => x.nome).filter(Boolean).join(' e ')}${pt.empresa.cnpj ? ` · CNPJ ${cnpj(pt.empresa.cnpj)}` : ''}` }]
+        ? pt.proponentes.filter((x) => x.nome).map((x) => ({ nome: pt.empresa!.razao_social || 'Proponente', sub: `${x.nome}${pt.empresa!.cnpj ? ` · CNPJ ${cnpj(pt.empresa!.cnpj)}` : ''}` }))
         : pt.proponentes.map((x) => ({ nome: x.nome || 'Proponente', sub: `Proponente${x.cpf ? ` · CPF ${cpf(x.cpf.replace(/\D/g, ''))}` : ''}` }))
       : [
         { nome: p?.comprador_nome || 'Proponente', sub: `Proponente${p?.comprador_cpf ? ` · CPF ${cpf(p.comprador_cpf)}` : ''}` },

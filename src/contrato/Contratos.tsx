@@ -32,6 +32,8 @@ type ComissaoUI = Omit<Comissao, 'valor'> & { valor: string };
 const paraTxt = (v: number) => fmtNum(Number(v) || 0, 2);
 const doTxt = (t: string) => Number(t.replace(/\./g, '').replace(',', '.')) || 0;
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+/** Ordem do PDF final (depois da Carta Proposta): Intermediação, Quadro Resumo, Normas; os anexos fixos vêm no fim. */
+const ORDEM_EMISSAO: TipoDocumento[] = ['intermediacao', 'quadro_resumo', 'normas'];
 
 /** Converte no servidor o Word já guardado em PDF (CloudConvert). Devolve o caminho do PDF, ou null se não deu. */
 let ultimoErroPdf = '';
@@ -197,6 +199,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const [abrirCanc, setAbrirCanc] = useState(false);
   const [erro, setErro] = useState('');
   const [comCarta, setComCarta] = useState(true);
+  const [fixos, setFixos] = useState<{ nome: string }[]>([]);
   // data do contrato: vale para todos os documentos emitidos (Quadro Resumo, Normas e Carta Proposta)
   const [dataHoje, setDataHoje] = useState(true);
   const [outraData, setOutraData] = useState('');
@@ -217,6 +220,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       supabase.from('comercial').select('coordenacao_comercial, coordenacao_documento, parte_sinal').eq('id', 1).maybeSingle(),
     ]);
     const { data: ms } = await supabase.from('modelos_contrato').select('documento, caminho').eq('ativo', true);
+    const { data: fx } = await supabase.from('contrato_anexos_fixos').select('nome, ordem').eq('ativo', true).order('ordem');
+    setFixos((fx as { nome: string }[]) ?? []);
     setModelos(Object.fromEntries(((ms as { documento: TipoDocumento; caminho: string }[]) ?? []).map((m) => [m.documento, m.caminho])));
     const pc = pa as unknown as PastaC;
     setPasta(pc);
@@ -259,7 +264,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const series = (prop.series ?? []).map((s) => ({ ...s, qtd: Number(s.qtd), valor: Number(s.valor) })).filter((s) => s.qtd > 0 && s.valor > 0);
   const total = series.reduce((t, s) => t + s.qtd * s.valor, 0);
   const difTotal = Math.abs(total - Number(prop.resumo?.total ?? total));
-  const camposVazios = CAMPOS_EMPREENDIMENTO.filter((c) => !c.soAssinatura && !emp[c.chave]?.trim());
+  const camposVazios = CAMPOS_EMPREENDIMENTO.filter((c) => !c.soAssinatura && !c.opcional && !emp[c.chave]?.trim());
   const ok = {
     partes: reg?.status === 'conferido',
     unidade: !!areas,
@@ -326,12 +331,35 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   };
 
   const emitir = async () => {
-    const tipos = (Object.keys(escolha) as TipoDocumento[]).filter((t) => escolha[t]);
-    const nomes = [...tipos.map((t) => NOME_DOCUMENTO[t]), ...(comCarta ? ['Carta Proposta'] : [])];
+    const tipos = ORDEM_EMISSAO.filter((t) => escolha[t]);
+    const nomes = [...(comCarta ? ['Carta Proposta'] : []), ...tipos.map((t) => NOME_DOCUMENTO[t])];
     if (!dataHoje && !outraData) { avisar('Informe a data do contrato ou escolha "Hoje".', 'erro'); return; }
     if (!(await confirmar({ titulo: `Emitir ${nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')}?`, texto: `Data do contrato: ${fmtData(dataContrato)}${dataHoje ? ' (hoje)' : ''}, em todos os documentos. Eles ficam registrados na pasta, com número, aguardando validação.`, confirmar: 'Emitir' }))) return;
     try {
       const { gerarDocumento } = await import('./gerador');
+      // ordem do PDF final: Carta Proposta, Intermediação, Quadro Resumo, Normas (e os anexos fixos)
+      if (comCarta) {
+        setOcupado('Gerando a Carta Proposta…');
+        const { cartaDaProposta, partesDaLeitura } = await import('./cartaContrato');
+        const partes = partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj);
+        let posCarta: unknown[] = [];
+        const [pdf, docx] = await Promise.all([
+          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, aoAssinaturas: (p) => { posCarta = p; } }),
+          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, formato: 'docx' }),
+        ]);
+        const base = `${pasta.id}/${crypto.randomUUID()}`;
+        const caminho = `${base}.pdf`, caminhoDocx = `${base}.docx`;
+        const [e1, e2] = await Promise.all([
+          supabase.storage.from('contratos').upload(caminho, pdf, { contentType: 'application/pdf' }),
+          supabase.storage.from('contratos').upload(caminhoDocx, docx, { contentType: DOCX }),
+        ]);
+        if (e1.error || e2.error) throw new Error('Falha ao guardar a carta proposta.');
+        const { error } = await supabase.rpc('registrar_contrato', {
+          p_pasta: pasta.id, p_proposta: prop.id, p_documento: 'carta_proposta', p_nome: `Carta Proposta ${prop.codigo} — Unidade ${prop.unidades?.numero ?? ''}`,
+          p_caminho: caminho, p_caminho_docx: caminhoDocx, p_dados: { proposta: prop.codigo, data_contrato: dataContrato, assinaturas: posCarta },
+        });
+        if (error) throw new Error('Não foi possível registrar a carta proposta.');
+      }
       const semPdf: string[] = [];
       for (const t of tipos) {
         setOcupado(`Gerando ${NOME_DOCUMENTO[t]}…`);
@@ -357,28 +385,6 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
         });
         if (error) throw new Error(error.message.includes('NAO_CONFERIDO') ? 'Confira as partes e o pagamento antes de emitir.' : 'Não foi possível registrar o documento.');
-      }
-      if (comCarta) {
-        setOcupado('Gerando a Carta Proposta…');
-        const { cartaDaProposta, partesDaLeitura } = await import('./cartaContrato');
-        const partes = partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj);
-        let posCarta: unknown[] = [];
-        const [pdf, docx] = await Promise.all([
-          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, aoAssinaturas: (p) => { posCarta = p; } }),
-          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, formato: 'docx' }),
-        ]);
-        const base = `${pasta.id}/${crypto.randomUUID()}`;
-        const caminho = `${base}.pdf`, caminhoDocx = `${base}.docx`;
-        const [e1, e2] = await Promise.all([
-          supabase.storage.from('contratos').upload(caminho, pdf, { contentType: 'application/pdf' }),
-          supabase.storage.from('contratos').upload(caminhoDocx, docx, { contentType: DOCX }),
-        ]);
-        if (e1.error || e2.error) throw new Error('Falha ao guardar a carta proposta.');
-        const { error } = await supabase.rpc('registrar_contrato', {
-          p_pasta: pasta.id, p_proposta: prop.id, p_documento: 'carta_proposta', p_nome: `Carta Proposta ${prop.codigo} — Unidade ${prop.unidades?.numero ?? ''}`,
-          p_caminho: caminho, p_caminho_docx: caminhoDocx, p_dados: { proposta: prop.codigo, data_contrato: dataContrato, assinaturas: posCarta },
-        });
-        if (error) throw new Error('Não foi possível registrar a carta proposta.');
       }
       avisar(semPdf.length ? `Documentos emitidos. Não foi possível converter para PDF: ${semPdf.join(', ')} (o PDF sai na D4Sign). ${ultimoErroPdf}` : 'Documentos emitidos. Confira e valide.');
     } catch (e) { avisar((e as Error).message, 'erro'); }
@@ -597,18 +603,24 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           {!ok.empreendimento && <li>Faltam {camposVazios.length} dado(s) em Empreendimento → Dados para contrato ({camposVazios.map((c) => c.rotulo).join('; ')}). Dá para emitir assim: esses pontos saem em branco (____) no documento, para completar no Word ou emitir de novo depois de preencher.</li>}
         </ul>
         <div className="ct-escolha">
-          {(Object.keys(NOME_DOCUMENTO) as TipoDocumento[]).map((t) => (
+          <label className="ct-doc">
+            <input type="checkbox" checked={comCarta} onChange={(e) => setComCarta(e.target.checked)} />
+            <FileText size={16} /> Carta Proposta <small className="sub">modelo da proposta, com os dados conferidos (PDF e Word)</small>
+            <button type="button" className="botao pequeno" disabled={!!ocupado} onClick={previaCarta}><Eye size={14} /> Pré-visualizar</button>
+          </label>
+          {ORDEM_EMISSAO.map((t) => (
             <label key={t} className="ct-doc">
               <input type="checkbox" checked={escolha[t]} onChange={(e) => setEscolha({ ...escolha, [t]: e.target.checked })} />
               <FileText size={16} /> {NOME_DOCUMENTO[t]} <small className="sub">{modelos[t] ? 'modelo do empreendimento (Word)' : 'modelo padrão'}</small>
               <button type="button" className="botao pequeno" disabled={!!ocupado} onClick={() => previa(t)}><Eye size={14} /> {modelos[t] ? 'Prévia em Word' : 'Pré-visualizar'}</button>
             </label>
           ))}
-          <label className="ct-doc">
-            <input type="checkbox" checked={comCarta} onChange={(e) => setComCarta(e.target.checked)} />
-            <FileText size={16} /> Carta Proposta <small className="sub">modelo da proposta, com os dados conferidos (PDF e Word)</small>
-            <button type="button" className="botao pequeno" disabled={!!ocupado} onClick={previaCarta}><Eye size={14} /> Pré-visualizar</button>
-          </label>
+          {fixos.map((f) => (
+            <div key={f.nome} className="ct-doc fixo">
+              <input type="checkbox" checked disabled aria-label={`${f.nome} (anexo fixo)`} />
+              <FileText size={16} /> {f.nome} <small className="sub">anexo fixo: entra no envelope e no “Baixar tudo”, sem assinatura</small>
+            </div>
+          ))}
         </div>
         <div className="ct-data">
           <span>Data do contrato</span>

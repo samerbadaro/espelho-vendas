@@ -145,7 +145,17 @@ export function padronizar(d: DadosContrato): DadosContrato {
       if (emp.endereco.uf) emp.endereco.uf = emp.endereco.uf.trim().toUpperCase();
     }
   }
-  return { ...d, comprador: um(d.comprador), conjuge: um(d.conjuge), representante2: um(d.representante2), empresa: emp };
+  const comprador = um(d.comprador);
+  let conjuge = um(d.conjuge);
+  // casado(a) ou em união estável: o cônjuge mora no mesmo endereço do comprador (pedido de 04/12/2026)
+  if (conjuge && comprador?.endereco && mesmoEndereco(comprador.estado_civil)) conjuge = { ...conjuge, endereco: { ...comprador.endereco } };
+  return { ...d, comprador, conjuge, representante2: um(d.representante2), empresa: emp };
+}
+
+/** Casado(a) ou união estável (texto livre da leitura ou do cadastro). */
+export function mesmoEndereco(estadoCivil?: string | null): boolean {
+  const t = (estadoCivil ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /casad|uniao estavel|uniao_estavel/.test(t);
 }
 
 export interface ResultadoLeitura { dados: DadosContrato; fontes: Record<string, string>; alertas: Alerta[]; lidos: number; ignorados: string[]; tokensEntrada: number; tokensSaida: number }

@@ -47,8 +47,22 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '04/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '04/12/2026', titulo: 'Propostas e pastas', itens: ['Proposta: ao trocar, adicionar ou tirar unidade, escolha “Manter o fluxo” (mesmas parcelas, PV recalculado) ou “Recomeçar pela tabela”.', 'Corretores e imobiliárias: a proposta passa a ser um simulador nas unidades disponíveis; salve o rascunho e a equipe de vendas dá sequência.', 'Pastas: nova aba “Pasta cancelada e devolução Pix”; “Todas as pastas” mostra só as ativas.'] },
   { data: '04/12/2026', titulo: 'Preços pela tela', papeis: ['admin'], itens: ['Em Parâmetros da proposta › Preços: mude o preço do m² de cada tipologia ou reajuste todas por um percentual.', 'Mude o preço de uma unidade ou de um grupo (por filtro): reajuste em %, preço definido em R$ ou volta ao preço da tabela, com prévia antes de salvar.'] },
   { data: '04/12/2026', titulo: 'Tabela de vendas com observações', itens: ['O PDF da tabela de vendas termina com as observações de correção, condições, comissão do corretor e registro do empreendimento.'] },
+  { data: '04/12/2026', titulo: 'Contrato: assinaturas e endereço do cônjuge', papeis: EQUIPE, itens: ['Casados ou em união estável: o cônjuge sai no contrato com o mesmo endereço do comprador.', 'A linha da VENDEDORA mostra a razão social da SPE.', 'Sem “p.p.” nas assinaturas: cada representante da empresa e o gestor da imobiliária assinam com o próprio nome.', 'No envelope, o quadro “Onde cada um assina” lista as páginas de assinatura de cada pessoa.'] },
+  { data: '04/12/2026', titulo: 'Pix do sinal deixa de ser obrigatório', itens: ['A pasta pode ser submetida ao incorporador sem o comprovante do Pix; ele aparece como “Opcional” e continua podendo ser anexado.', 'Administrador: a exigência liga e desliga em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”.'] },
+  {
+    data: '04/12/2026', titulo: 'Contratos, pastas e funil', papeis: EQUIPE,
+    itens: [
+      'Emissão na ordem do PDF final: Carta Proposta, Intermediação, Quadro Resumo, Normas e os anexos fixos (Memorial Descritivo) no fim.',
+      'Intermediação: a coordenação de vendas assina pelo sócio, sem “p.p.”.',
+      'Carta Proposta: a parcela de financiamento mostra correção pelo INCC até o habite-se, e a vaga aparece como no Quadro Resumo (uso rotativo, não exclusiva).',
+      'Cadastro da pasta e dados conferidos do contrato ficam sempre iguais (inclusive o cônjuge).',
+      'Pastas: “Alterar imobiliária”, levando o corretor, a reserva e as propostas em andamento.',
+      'Propostas abre com “Todas”; no funil, os cards mais recentes ficam em cima.',
+    ],
+  },
   {
     data: '04/12/2026', titulo: 'Simulação nos meses da tabela',
     itens: [
@@ -462,7 +476,8 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Pix do sinal',
         itens: [
           'Modo “comprovante”: anexe o comprovante do Pix do sinal como um documento da pasta.',
-          'Modo “Pix gerado pelo sistema” (quando ligado pelo administrador): a pasta mostra o QR Code e o “copia e cola”. Assim que o pagamento é confirmado, o recibo entra na pasta sozinho. Sem o Pix pago, a pasta não pode ser submetida.',
+          'Modo “Pix gerado pelo sistema” (quando ligado pelo administrador): a pasta mostra o QR Code e o “copia e cola”. Assim que o pagamento é confirmado, o recibo entra na pasta sozinho.',
+          'O Pix do sinal hoje é opcional: aparece como “Opcional” na lista de documentos e a pasta pode ser submetida ao incorporador sem ele. Se houver Pix, anexe normalmente. O administrador volta a exigir em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”.',
         ],
       },
       {
@@ -510,6 +525,19 @@ export const CAPITULOS: Capitulo[] = [
         texto: 'Na pasta, escolha o corretor que acompanha a venda. Ele passa a ver a pasta, o funil e o andamento das unidades daquela venda. A imobiliária vê as pastas de todos os seus corretores.',
       },
       {
+        titulo: 'Alterar a imobiliária da pasta', papeis: EQUIPE,
+        passos: [
+          'Abra a pasta e clique em “Alterar imobiliária”, ao lado do nome da imobiliária atual.',
+          'Escolha a nova imobiliária e, se quiser, o corretor responsável dela; informe o motivo (opcional) e clique em “Alterar imobiliária”.',
+          'A reserva no espelho e as propostas em andamento (rascunho, em análise, devolvidas e aprovadas) passam para a nova imobiliária. Documentos de contrato já emitidos precisam ser emitidos de novo.',
+        ],
+        atencao: 'Com contrato em assinatura ou assinado, a troca é bloqueada: cancele o envelope antes.',
+      },
+      {
+        titulo: 'Dados do comprador sempre iguais', papeis: EQUIPE,
+        texto: 'O cadastro da pasta e os dados conferidos do contrato andam juntos: mudou nome, CPF, nascimento, profissão, telefone, e-mail, estado civil, regime de bens ou cônjuge na pasta, os dados do contrato são atualizados (RG, endereço e o resto da conferência continuam); corrigiu na conferência do contrato, a pasta é atualizada. O nome do cliente na reserva do espelho acompanha. Documentos já emitidos não mudam: emita de novo se precisar.',
+      },
+      {
         titulo: 'O que o corretor vê', papeis: ['corretor'],
         texto: 'Você vê as pastas que criou e as que a imobiliária atribuiu a você. O resumo por corretor e a exportação ficam com a imobiliária.',
       },
@@ -521,7 +549,7 @@ export const CAPITULOS: Capitulo[] = [
           'Quando todos os obrigatórios estiverem aprovados, a pasta fica “Documentação aprovada” e já pode reservar no espelho.',
           'Use “Baixar todos (.zip)” para levar os documentos ao incorporador ou ao banco.',
         ],
-        dica: 'A aba “Todas as pastas criadas” mostra também o que ainda está em preparação nas imobiliárias. O “Resumo por imobiliária” e o “Exportar planilha” respeitam os filtros da tela.',
+        dica: 'A aba “Todas as pastas” mostra as pastas ativas, inclusive o que ainda está em preparação nas imobiliárias; as canceladas e as que aguardam devolução do Pix ficam na aba “Pasta cancelada e devolução Pix”. O “Resumo por imobiliária” e o “Exportar planilha” respeitam os filtros da tela.',
       },
       {
         titulo: 'Resumo e exportação', papeis: ['imobiliaria'],
@@ -601,10 +629,26 @@ export const CAPITULOS: Capitulo[] = [
           'Confira a comissão. Ela sai das parcelas do sinal: de cada parcela, 70% vai para a comissão e 30% para o incorporador. Dentro da comissão, a coordenação de vendas (0,5%) recebe primeiro, dividida em 2 parcelas (0,25% + 0,25%), e o restante vai para a imobiliária (5%), até completar 5,5%. A tabela mostra quanto vai para cada um em cada parcela.',
           'Se o sinal cobre a comissão inteira numa parcela só, a coordenação recebe os 0,5% nela. A equipe pode mudar, numa proposta, em quantas parcelas a coordenação recebe (1, 2 ou 3).',
           'O sinal precisa ser de pelo menos 7,86% do valor (5,5% ÷ 70%). Se não cobrir, use “Aumentar o ato para cobrir a comissão”.',
-          'Vincule a pasta do comprador (só pastas da sua imobiliária) e escreva as observações (saem na carta).',
+          'Vincule a pasta do comprador (só pastas da sua imobiliária; no modo simulador, quem vincula é a equipe) e escreva as observações (saem na carta).',
           'Clique em “Salvar rascunho” ou “Enviar para análise”.',
         ],
         atencao: 'Permuta exige descrição nas observações (bem, valor de avaliação). A grade precisa estar sem erros (vencimentos e parcelas) para enviar.',
+      },
+      {
+        titulo: 'Simulação (corretores e imobiliárias)', papeis: ['imobiliaria', 'corretor'],
+        texto: 'Quando o administrador deixa a proposta como simulador, corretores e imobiliárias simulam o fluxo só nas unidades disponíveis e salvam o rascunho. Não aparecem o botão “Enviar para análise” nem a escolha da pasta.',
+        passos: [
+          'Monte a simulação como em “Montar uma proposta” e clique em “Salvar rascunho”.',
+          'A equipe de vendas abre o rascunho, ajusta o fluxo se for preciso, vincula a pasta do comprador e envia para aprovação.',
+        ],
+      },
+      {
+        titulo: 'Dar sequência aos rascunhos dos corretores', papeis: EQUIPE,
+        passos: [
+          'Em Propostas, filtre por “Rascunho” (ou busque pelo nome da proposta, cliente ou corretor) e abra a simulação.',
+          'Ajuste o fluxo, escolha a pasta em “Pasta do comprador” e clique em “Enviar para análise”.',
+          'O administrador liga e desliga o modo simulador em Parâmetros da proposta › “Corretores e imobiliárias enviam propostas e vinculam pastas”.',
+        ],
       },
       {
         titulo: 'Quem aprova (alçada)', papeis: TODOS,
@@ -621,6 +665,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Proposta conjunta (várias unidades para o mesmo cliente)', papeis: TODOS,
         passos: [
           'Na proposta, depois de escolher a primeira unidade, clique em “Adicionar unidade” para cada unidade a mais. Para tirar uma, clique no “×” ao lado dela.',
+          'Ao trocar, adicionar ou tirar uma unidade com o fluxo já preenchido, o sistema pergunta: “Manter o fluxo” deixa as parcelas com os mesmos valores e datas e recalcula o PV sobre o novo preço (ex.: testar a mesma condição na 704 em vez da 904); “Recomeçar pela tabela” volta ao fluxo da tabela da nova seleção.',
           'A simulação passa a ser do conjunto: área, preço de tabela e fluxo da tabela somados. Monte o fluxo sobre 100% do total, como numa proposta comum (modelos, “⟲ ajustar”, comissão).',
           'Abaixo das unidades aparece a divisão: o peso de cada uma é o preço de tabela dela dividido pela soma. Ex.: unidades de R$ 400 mil, R$ 400 mil e R$ 200 mil ficam com 40%, 40% e 20%.',
           'Ao clicar em “Salvar rascunho” ou “Enviar para análise”, cada unidade vira uma proposta própria, com as mesmas datas e quantidades e cada parcela dividida pelo peso. Os centavos do arredondamento ficam na última unidade, para a soma bater com a simulação.',
@@ -772,7 +817,7 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: '4. Emissão',
         passos: [
-          'Marque o que emitir: Intermediação Imobiliária, Quadro Resumo, Normas e Carta Proposta. O sistema sugere só o que ainda não foi emitido.',
+          'Marque o que emitir. A lista segue a ordem do PDF final: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas e, no fim, os anexos fixos (como o Memorial Descritivo), que entram sempre e sem assinatura. O sistema sugere só o que ainda não foi emitido.',
           'A Intermediação Imobiliária sai pronta: contratante(s) da pasta conferida; imobiliária (nome, CNPJ, CRECI-J) e coordenação de vendas com percentual e valor; valor total da negociação dividido em preço do imóvel + intermediação; e uma linha por parcela do sinal com a parte da imobiliária e da coordenação, tiradas da proposta aprovada. O pagamento é descrito como cobrança mensal única pela Imobitech, que distribui para cada parte.',
           'Pela imobiliária assina sempre o gestor, nunca o corretor. Se a proposta foi feita pelo próprio gestor, é ele; senão, o gestor da imobiliária da proposta. A vendedora não assina a intermediação.',
           'Use “Pré-visualizar” para conferir antes.',
@@ -789,6 +834,8 @@ export const CAPITULOS: Capitulo[] = [
           'Com todos os documentos validados, clique em “Montar envelope na D4Sign”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
           'Confira a prévia (PDF do envelope ou o pacote completo em ZIP). Se algo estiver errado, use “Descartar e ajustar”.',
           'Revise os assinantes e a ordem: cliente e cônjuge, imobiliária (o gestor), coordenação de vendas, incorporadora e testemunhas. Cada um pode receber por e-mail ou WhatsApp.',
+          'Abaixo da lista, o quadro “Onde cada um assina” mostra as páginas do envelope em que cada assinante vai assinar (as mesmas posições enviadas à D4Sign). Se aparecer “nenhuma linha com este nome” ou “linhas sem assinante”, corrija o nome do assinante para ficar igual ao impresso no documento antes de enviar.',
+          'As assinaturas não usam “p.p.”: na pessoa jurídica cada representante assina na sua linha, com a razão social em cima; a imobiliária assina pelo gestor e a vendedora sai com a razão social da SPE.',
           'A assinatura de cada pessoa vai para a linha com o nome dela nos documentos gerados pelo sistema. Por isso, o nome do assinante tem que ser o mesmo que aparece embaixo da linha. Quem não tiver linha com o nome assina na folha de assinaturas da D4Sign.',
           'Clique em “Enviar para assinatura”. A unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
           'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',

@@ -9,6 +9,8 @@ export interface Comercial {
   cidade_carta: string | null; forma_sinal: string; forma_parcelas: string; validade_dias: number;
   texto_abertura: string; texto_condicoes: string;
   vaga?: string; escaninho?: string; coordenacao_comercial?: string | null;
+  /** desde a 067: false = corretor e imobiliária só simulam e salvam rascunho */
+  corretor_envia_proposta?: boolean;
   coordenacao_pct?: number; coordenacao_parcelas?: number; coordenacao_documento?: string | null;
   alcada_automatica?: boolean; alcada_auto_pv?: number; alcada_vendas_pv?: number;
 }
@@ -115,6 +117,9 @@ let seq = 0;
 export const doBanco = (series: Omit<Serie, 'id'>[]): Serie[] => series.map((s) => ({ ...s, id: `b${seq++}`, valor: Number(s.valor), qtd: Number(s.qtd) }));
 
 const ERROS: Record<string, string> = {
+  SO_SIMULACAO_PASTA: 'Só a equipe de vendas vincula a pasta.',
+  SO_SIMULACAO: 'Só a equipe de vendas envia a proposta.',
+  UNIDADE_NAO_DISPONIVEL: 'A unidade não está disponível.',
   VENCIMENTO_ANTERIOR: 'Há vencimento anterior à data da proposta.',
   SERIE_INVALIDA: 'Há série sem parcelas ou com valor zerado.',
   PROPOSTA_BLOQUEADA: 'Esta proposta já foi enviada e não pode mais ser editada.',

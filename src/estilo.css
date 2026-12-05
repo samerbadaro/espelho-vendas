@@ -1177,9 +1177,19 @@ th > button.ordenar { all: unset; cursor: pointer; display: inline; text-align: 
 th > button.ordenar:hover { text-decoration: underline; }
 th > button.ordenar:focus-visible { outline: 2px solid var(--destaque, #F07F40); outline-offset: 2px; border-radius: 2px; }
 th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--texto, #1d1d1b); }
+.ct-doc.fixo { font-weight: 500; color: var(--texto-suave, #6b6f66); }
+/* trocar imobiliária da pasta */
+p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cartao.trocar-imob h3 { margin-top: 0; }
 /* Tabela de vendas */
 .tabela-vendas .cartao h3 small { font-weight: 400; margin-left: 6px; }
 .series-tabela { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; }
+.check-linha { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 4px; cursor: pointer; }
+.check-linha input { margin-top: 4px; }
+.onde-assina { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--borda, #ddd); border-radius: 8px; }
+.onde-assina h4 { margin: 0 0 6px; }
+.onde-assina ul { margin: 0 0 6px; padding-left: 18px; }
+.erro-texto { color: #b42318; }
 .precos { margin-top: 28px; }
 .precos h5 { margin: 16px 0 6px; font-size: 1rem; }
 .acoes-precos { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0; padding: 10px; background: var(--fundo-suave, #f6f5f1); border-radius: 8px; }
