@@ -29,7 +29,10 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
   const [imob, setImob] = useState('');
   const [erro, setErro] = useState('');
   const equipe = ehEquipe(perfil);
-  const [aba, setAba] = useState<'submetidas' | 'todas'>(equipe ? 'submetidas' : 'todas');
+  const [aba, setAba] = useState<'submetidas' | 'todas' | 'canceladas'>(equipe ? 'submetidas' : 'todas');
+  // canceladas e devolução de Pix ficam numa guia própria; “Todas as pastas” mostra só as ativas
+  const inativa = (p: PastaResumo) => p.status === 'cancelada' || p.status === 'devolucao_pix';
+  const naAba = (p: PastaResumo) => (aba === 'submetidas' ? !!p.codigo_aprovacao : aba === 'canceladas' ? inativa(p) : !inativa(p));
   const verCriador = equipe || perfil.papel === 'imobiliaria';
   const [corretores, setCorretores] = useState<Record<string, string>>({});
   /** Corretor responsável pela pasta (vazio quando ninguém foi atribuído). */
@@ -63,7 +66,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
     const t = busca.trim().toLowerCase();
     const d = soDigitos(busca);
     return (pastas ?? []).filter((p) =>
-      (aba === 'todas' || p.codigo_aprovacao)
+      naAba(p)
       && (!t || p.comprador_nome.toLowerCase().includes(t) || (p.empresa_razao_social ?? '').toLowerCase().includes(t) || p.codigo.toLowerCase().includes(t)
                 || (p.codigo_aprovacao ?? '').toLowerCase().includes(t)
         || (d.length >= 3 && p.comprador_cpf.includes(d)) || (p.unidades_numeros ?? '').includes(t)
@@ -106,18 +109,23 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
         </div>
       </div>
       {verResumo && pastas && (
-        <ResumoPastas pastas={pastas.filter((p) => (aba === 'todas' || p.codigo_aprovacao) && (!imob || p.imobiliaria_id === imob))}
+        <ResumoPastas pastas={pastas.filter((p) => naAba(p) && (!imob || p.imobiliaria_id === imob))}
           chave={(p) => (equipe ? p.imobiliarias?.nome ?? '—' : nomeCriador(p) || 'Sem corretor')}
           titulo={equipe ? 'Imobiliária' : 'Corretor'}
-          escopo={aba === 'submetidas' ? 'pastas submetidas ao incorporador' : 'todas as pastas criadas'} />
+          escopo={aba === 'submetidas' ? 'pastas submetidas ao incorporador' : aba === 'canceladas' ? 'pastas canceladas e em devolução de Pix' : 'pastas ativas'} />
       )}
-      {equipe && pastas && (
+      {pastas && (equipe || pastas.some(inativa)) && (
         <div className="abas" role="tablist">
-          <button role="tab" aria-selected={aba === 'submetidas'} className={aba === 'submetidas' ? 'ativa' : ''} onClick={() => setAba('submetidas')}>
-            Submetidas ao incorporador <span className="contagem">{pastas.filter((p) => p.codigo_aprovacao).length}</span>
-          </button>
+          {equipe && (
+            <button role="tab" aria-selected={aba === 'submetidas'} className={aba === 'submetidas' ? 'ativa' : ''} onClick={() => setAba('submetidas')}>
+              Submetidas ao incorporador <span className="contagem">{pastas.filter((p) => p.codigo_aprovacao).length}</span>
+            </button>
+          )}
           <button role="tab" aria-selected={aba === 'todas'} className={aba === 'todas' ? 'ativa' : ''} onClick={() => setAba('todas')}>
-            Todas as pastas criadas <span className="contagem">{pastas.length}</span>
+            Todas as pastas <span className="contagem">{pastas.filter((p) => !inativa(p)).length}</span>
+          </button>
+          <button role="tab" aria-selected={aba === 'canceladas'} className={aba === 'canceladas' ? 'ativa' : ''} onClick={() => setAba('canceladas')}>
+            Pasta cancelada e devolução Pix <span className="contagem">{pastas.filter(inativa).length}</span>
           </button>
         </div>
       )}
@@ -136,7 +144,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
       </div>
       {erro && <p className="erro">{erro}</p>}
       {pastas === null ? <p className="vazio">Carregando…</p> : filtradas.length === 0 ? (
-        <p className="vazio">{pastas.length === 0 ? 'Nenhuma pasta cadastrada ainda. Use “Nova pasta” para começar.' : aba === 'submetidas' && !busca && !status && !imob ? 'Nenhuma pasta foi submetida ao incorporador ainda.' : 'Nenhuma pasta encontrada com esses filtros.'}</p>
+        <p className="vazio">{pastas.length === 0 ? 'Nenhuma pasta cadastrada ainda. Use “Nova pasta” para começar.' : aba === 'submetidas' && !busca && !status && !imob ? 'Nenhuma pasta foi submetida ao incorporador ainda.' : aba === 'canceladas' && !busca && !status && !imob ? 'Nenhuma pasta cancelada ou em devolução de Pix.' : 'Nenhuma pasta encontrada com esses filtros.'}</p>
       ) : (
         <table className="tabela">
           <thead>
