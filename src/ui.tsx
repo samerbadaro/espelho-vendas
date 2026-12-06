@@ -25,6 +25,8 @@ export interface Marca {
   modulo_tv: boolean;
   modulo_cadastro: boolean;
   modulo_espelho_parceiros: boolean;
+  /** desde a 069 */
+  modulo_tabela_parceiros?: boolean;
   publico_ativo: boolean;
   /** máximo de unidades por pasta (vazio = sem limite); existe depois da migração 063 */
   limite_unidades_pasta?: number | null;
