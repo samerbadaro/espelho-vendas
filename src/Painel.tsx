@@ -325,6 +325,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const treinosAtivos = (marca as { modulo_treinamentos?: boolean }).modulo_treinamentos !== false;
   const meetingAtivo = marca.modulo_meeting !== false;
   const espelhoParceiros = marca.modulo_espelho_parceiros !== false;
+  /** Tabela de vendas: a equipe sempre; imobiliárias e corretores só com o módulo ligado (069) */
+  const tabelaVisivel = propostasVisiveis && (equipe || marca.modulo_tabela_parceiros === true);
   const tvAtiva = marca.modulo_tv !== false;
   // Leads: desligado, só o administrador vê (para configurar e testar)
   const leadsLigados = (marca as { modulo_leads?: boolean }).modulo_leads === true;
@@ -376,7 +378,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(leadsVisiveis ? [{ c: '/painel/leads', r: 'Leads', i: <Megaphone size={18} /> }] : []),
       ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} /> }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} /> }] : []),
-      ...(propostasVisiveis ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
+      ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} /> }] : []),
       ...(propostasVisiveis && equipe ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
       ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} /> }] : []),
@@ -394,7 +396,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(pastasAtivas ? [{ c: '/painel/pastas', r: 'Pastas', i: <FolderOpen size={18} /> }] : []),
       ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} /> }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} /> }] : []),
-      ...(propostasVisiveis ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
+      ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
       ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} /> }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} /> }] : []),
       ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} /> }] : []),
@@ -421,7 +423,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (idProposta && propostasVisiveis) pagina = <PaginaProposta key={idProposta} id={idProposta} perfil={perfil} />;
   else if (atual === '/painel/propostas' && propostasVisiveis) pagina = <ListaPropostas perfil={perfil} />;
   else if (atual === '/painel/fluxo' && propostasVisiveis && admin) pagina = <FluxoConsolidado />;
-  else if (atual === '/painel/tabela' && propostasVisiveis) pagina = <TabelaVendasPagina perfil={perfil} />;
+  else if (atual === '/painel/tabela' && tabelaVisivel) pagina = <TabelaVendasPagina perfil={perfil} />;
   else if (idContrato && equipe && propostasVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
   else if (atual === '/painel/contratos' && equipe && propostasVisiveis) pagina = <ListaContratos />;
   else if (atual === '/painel/assinaturas' && equipe && propostasVisiveis) pagina = <PainelAssinaturas />;
