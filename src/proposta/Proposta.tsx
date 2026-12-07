@@ -288,7 +288,7 @@ export function EditorProposta({
       </section>
 
       {/* ===== Simulação de INCC (recolhida) ===== */}
-      <SimulacaoINCC cfg={CFG} tabela={r.tabela.parcelas} proposta={r.proposta.parcelas} unidade={unidade.numero} />
+      <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />
 
       {/* ===== Comissão ===== */}
       <section className="prop-bloco">
