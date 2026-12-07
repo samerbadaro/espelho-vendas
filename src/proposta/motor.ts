@@ -326,7 +326,11 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
 // Redistribuir ("atingir meta"): calcula o valor da parcela de uma série
 // para que o VPL da proposta fique igual ao da tabela (PV zero).
 // ---------------------------------------------------------------------
-export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[], serieId: string, meta: 'pv' | 'nominal' = 'pv'): Serie[] | { erro: string } | { series: Serie[]; aviso: string } {
+/**
+ * Ajusta a parcela de uma série. meta 'nominal': o total fecha o preço de tabela. meta 'pv': usa a margem de desconto —
+ * margem 1 (100%) zera o PV (desconto máximo); margem 0,7 dá 70% desse desconto (o PV fica positivo com o resto).
+ */
+export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[], serieId: string, meta: 'pv' | 'nominal' = 'pv', margem = 1): Serie[] | { erro: string } | { series: Serie[]; aviso: string } {
   const alvo = series.find((s) => s.id === serieId);
   if (!alvo) return { erro: 'Série não encontrada.' };
   if (meta === 'nominal') {
@@ -349,6 +353,13 @@ export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Seri
   // a série fica no valor que leva o total ao preço de tabela e o PV continua negativo.
   const totalTabela = total(parcelas(cfg, seriesDaTabela(cfg, u)));
   const outrasNominal = series.filter((s) => s.id !== serieId).reduce((t, s) => t + s.valor * s.qtd, 0);
+  // margem de desconto: entre o valor que fecha o preço de tabela (0%) e o que zera o PV (100%)
+  const valorNominal = Math.floor(((totalTabela - outrasNominal) / alvo.qtd) * 100) / 100;
+  if (margem < 1 && valor < valorNominal) {
+    const m = Math.max(0, Math.min(1, margem));
+    const comMargem = Math.ceil((valorNominal + m * (valor - valorNominal)) * 100) / 100; // para cima: nunca passa da margem
+    return series.map((s) => (s.id === serieId ? { ...s, valor: Math.min(comMargem, valorNominal) } : s));
+  }
   if (outrasNominal + valor * alvo.qtd > totalTabela + 0.005) {
     const teto = Math.floor(((totalTabela - outrasNominal) / alvo.qtd) * 100) / 100;
     if (teto <= 0) return { erro: 'As outras séries já somam o preço de tabela. Com esta condição não é possível chegar ao PV 0 sem passar do preço de tabela.' };
@@ -396,6 +407,8 @@ export interface OpcoesModelo {
   preChaves?: number;
   /** “Ajustar para” da tela: 'pv' (padrão) calcula a série principal para zerar o PV; 'nominal', para o total igualar o preço. */
   meta?: 'pv' | 'nominal';
+  /** com meta 'pv': quanto da margem de desconto usar (0 a 1; padrão 1 = zerar o PV) */
+  margem?: number;
 }
 
 /** Primeiro vencimento no mês indicado, nunca antes de hoje (se cair antes, vai para o mês seguinte). */
@@ -463,7 +476,7 @@ export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Mod
     });
   // zerar nominal: a série já fecha o preço (sinal + principal + financiamento); o PV fica positivo
   if (op.meta === 'nominal') return limitarAoPreco(cfg, u, lista);
-  const pvZero = redistribuir(cfg, u, lista, principal.id);
+  const pvZero = redistribuir(cfg, u, lista, principal.id, 'pv', op.margem ?? 1);
   return limitarAoPreco(cfg, u, 'erro' in pvZero ? lista : 'aviso' in pvZero ? pvZero.series : pvZero);
 }
 

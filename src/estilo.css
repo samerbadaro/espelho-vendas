@@ -1205,3 +1205,13 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .precos .grade-campos.filtros-precos { grid-template-columns: 2fr repeat(3, 1fr) .7fr .7fr; }
 @media (max-width: 900px) { .precos .grade-campos.filtros-precos { grid-template-columns: 1fr 1fr; } }
 .dialogo-sub { font-size: 1rem; margin: 16px 0 6px; }
+.prop-ferramentas .margem { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; min-width: 210px; font-size: .85rem; }
+.prop-ferramentas .margem input[type=range] { width: 100%; accent-color: var(--destaque, #1a7f37); }
+.prop-ferramentas .margem small { color: var(--texto-suave, #777); }
+.prop-resultado-barra { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px; width: 100%; text-align: left; margin: 14px 0 0; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--borda, #ddd); background: var(--fundo, #fff); cursor: pointer; font: inherit; }
+.prop-resultado-barra strong { font-size: 1.15rem; }
+.prop-resultado-barra em { color: var(--texto-suave, #666); font-style: normal; font-size: .9rem; }
+.prop-resultado-barra.bom { background: #e9f5ee; border-color: #b9dfc8; color: #1d5c3a; }
+.prop-resultado-barra.ruim { background: #fdeeee; border-color: #f1c4c4; color: #8a1f1f; }
+.prop-resultado-barra.pendente { background: #fff6e0; border-color: #f0dca5; }
+.prop-ferramentas { align-items: flex-start; }
