@@ -1215,4 +1215,3 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .prop-resultado-barra.ruim { background: #fdeeee; border-color: #f1c4c4; color: #8a1f1f; }
 .prop-resultado-barra.pendente { background: #fff6e0; border-color: #f0dca5; }
 .prop-ferramentas { align-items: flex-start; }
-.prop-ferramentas .margem.inativa strong, .prop-ferramentas .margem.inativa input { opacity: .55; }
