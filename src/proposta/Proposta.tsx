@@ -4,6 +4,7 @@ import {
   PERIODICIDADES, TOLERANCIA_PV, aumentarSinal, redistribuir, somarMeses, type ConfigEmpreendimento, type Modelo, type Periodicidade, type Resultado,
   type Serie, type Unidade,
 } from './motor';
+import { SimulacaoINCC } from './SimulacaoINCC';
 import './proposta.css';
 
 // =====================================================================
@@ -285,6 +286,9 @@ export function EditorProposta({
         </div>
         <GraficoFluxo cfg={CFG} tabela={r.tabela.parcelas} proposta={r.proposta.parcelas} />
       </section>
+
+      {/* ===== Simulação de INCC (recolhida) ===== */}
+      <SimulacaoINCC cfg={CFG} tabela={r.tabela.parcelas} proposta={r.proposta.parcelas} unidade={unidade.numero} />
 
       {/* ===== Comissão ===== */}
       <section className="prop-bloco">

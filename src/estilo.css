@@ -1231,3 +1231,20 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .filtro-multiplo-lista .mini { align-self: flex-start; margin-top: 4px; }
 .filtros .filtro-multiplo-lista label { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; text-align: left; gap: 8px; margin: 0; font-weight: 400; }
 .filtros .filtro-multiplo-lista input[type=checkbox] { flex: none; width: auto; min-height: 0; box-shadow: none; }
+.simulacao-incc > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.simulacao-incc > summary::-webkit-details-marker { display: none; }
+.simulacao-incc > summary h2::before { content: '▸ '; }
+.simulacao-incc[open] > summary h2::before { content: '▾ '; }
+.simulacao-incc > summary h2 { margin: 0; }
+.incc-topo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin: 12px 0; }
+.incc-topo label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.incc-topo input { width: 130px; text-align: right; }
+.incc-topo .sub { flex: 1 1 260px; }
+.incc-veredito { padding: 10px 14px; border-radius: 8px; margin: 8px 0 12px; }
+.incc-veredito.bom { background: #e9f5ee; color: #1d5c3a; }
+.incc-veredito.ruim { background: #fdeeee; color: #8a1f1f; }
+.incc-tabela tr.sub td { color: var(--texto-suave, #777); font-size: .85rem; }
+.incc-meses { margin-top: 10px; }
+.incc-meses summary { cursor: pointer; }
+.incc-meses .tabela-rolagem { max-height: 420px; overflow: auto; }
+.simulacao-incc .incc-topo label input { width: 130px; flex: none; }
