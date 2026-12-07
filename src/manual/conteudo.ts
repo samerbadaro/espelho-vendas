@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '07/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '07/12/2026', titulo: 'Simulação da unidade reservada', itens: ['Corretores e imobiliárias também simulam a unidade que está reservada para uma pasta deles.'] },
   { data: '07/12/2026', titulo: 'Pastas: filtro com vários status', itens: ['No filtro de status das Pastas, marque um ou mais status ao mesmo tempo.'] },
   { data: '07/12/2026', titulo: 'Espelho com mais espaço', papeis: EQUIPE, itens: ['“Últimas alterações” começa recolhida na lateral; clique na aba para abrir.'] },
   { data: '07/12/2026', titulo: 'Proposta: margem de desconto e resultado recolhido', itens: ['Com “Zerar PV”, a barra “Margem de desconto” define quanto do desconto possível em valor presente usar (de 50% até 85%; administrador até 100%).', 'O resultado (PV, valor total, captação) fica recolhido numa faixa com o status; clique nela para abrir.'] },
@@ -647,7 +648,7 @@ export const CAPITULOS: Capitulo[] = [
       },
       {
         titulo: 'Simulação (corretores e imobiliárias)', papeis: ['imobiliaria', 'corretor'],
-        texto: 'Quando o administrador deixa a proposta como simulador, corretores e imobiliárias simulam o fluxo só nas unidades disponíveis e salvam o rascunho. Não aparecem o botão “Enviar para análise” nem a escolha da pasta.',
+        texto: 'Quando o administrador deixa a proposta como simulador, corretores e imobiliárias simulam o fluxo nas unidades disponíveis e nas unidades reservadas para uma pasta deles, e salvam o rascunho. Não aparecem o botão “Enviar para análise” nem a escolha da pasta.',
         passos: [
           'Monte a simulação como em “Montar uma proposta” e clique em “Salvar rascunho”.',
           'A equipe de vendas abre o rascunho, ajusta o fluxo se for preciso, vincula a pasta do comprador e envia para aprovação.',

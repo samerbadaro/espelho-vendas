@@ -164,11 +164,17 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const [modoContra, setModoContra] = useState(false);
   /** mostrar a proposta original do corretor (em vez da contraproposta) */
   const [verOriginal, setVerOriginal] = useState(false);
+  /** unidades reservadas para pastas que o corretor/imobiliária enxerga (070): também podem ser simuladas */
+  const [minhasReservas, setMinhasReservas] = useState<Set<string>>(new Set());
 
   const carregar = useCallback(async () => {
     const c = await carregarContexto();
     if ('erro' in c) { setErro(c.erro); return; }
     setCtx(c);
+    if (!(perfil.papel === 'admin' || perfil.papel === 'vendas')) {
+      const { data: mr, error: emr } = await supabase.rpc('minhas_unidades_reservadas');
+      if (!emr) setMinhasReservas(new Set(((mr ?? []) as unknown[]).map((x) => (typeof x === 'string' ? x : (x as Record<string, string>).minhas_unidades_reservadas))));
+    }
     const { data: ps } = await supabase.from('pastas').select('id, codigo, codigo_aprovacao, comprador_nome, status, imobiliaria_id').order('criada_em', { ascending: false });
     setPastas((ps ?? []) as PastaResumo[]);
     if (id === 'nova') {
@@ -479,7 +485,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   };
   const trocarUnidade = (i: number, novo: string) => void mudarUnidades(unidadeIds.map((x, k) => (k === i ? novo : x)));
   const adicionarUnidade = () => {
-    const livre = ctx.unidades.find((u) => u.status === 'disponivel' && !unidadeIds.includes(u.id)) ?? (soSimula ? undefined : ctx.unidades.find((u) => !unidadeIds.includes(u.id)));
+    const livre = ctx.unidades.find((u) => u.status === 'disponivel' && !unidadeIds.includes(u.id)) ?? (soSimula ? ctx.unidades.find((u) => minhasReservas.has(u.id) && !unidadeIds.includes(u.id)) : ctx.unidades.find((u) => !unidadeIds.includes(u.id)));
     if (livre) void mudarUnidades([...unidadeIds, livre.id]);
   };
   const removerUnidade = (i: number) => void mudarUnidades(unidadeIds.filter((_, k) => k !== i));
@@ -628,7 +634,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
             <span>{unidadeIds.length > 1 && conjunta ? `Unidade ${i + 1}` : 'Unidade'}</span>
             <span className="prop-unidade-escolha">
               <select value={uid} onChange={(e) => trocarUnidade(i, e.target.value)} disabled={!editavel || !conjunta || modoContra}>
-                {ctx.unidades.filter((u) => u.id === uid || (!unidadeIds.includes(u.id) && (!soSimula || u.status === 'disponivel'))).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
+                {ctx.unidades.filter((u) => u.id === uid || (!unidadeIds.includes(u.id) && (!soSimula || u.status === 'disponivel' || minhasReservas.has(u.id)))).map((u) => <option key={u.id} value={u.id}>{u.numero}{u.status !== 'disponivel' ? ` (${statusEspelho(u.status)})` : ''}</option>)}
               </select>
               {editavel && !modoContra && conjunta && unidadeIds.length > 1 && (
                 <button type="button" className="botao-icone" onClick={() => removerUnidade(i)} aria-label={`Tirar a unidade ${ctx.unidades.find((u) => u.id === uid)?.numero ?? ''}`} title="Tirar esta unidade"><X size={14} /></button>
