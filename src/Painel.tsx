@@ -549,6 +549,8 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
   const esp = useEspelho();
   const { confirmar, avisar } = useDialogos();
   const [selecionada, setSelecionada] = useState<Unidade | null>(null);
+  /** “Últimas alterações” começa recolhido; o espelho usa a largura toda */
+  const [verHistorico, setVerHistorico] = useState(false);
   const [historico, setHistorico] = useState<Registro[]>([]);
 
   const carregarHistorico = useCallback(async () => {
@@ -582,15 +584,20 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
           <StatusConexao conectado={esp.conectado} />
         </div>
       </div>
-      <div className="painel-corpo">
+      <div className={`painel-corpo${verHistorico ? '' : ' sem-lateral'}`}>
         <div className="cartao espelho-cartao">
           <Resumo unidades={esp.unidades} />
           <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} />
         </div>
 
+        {!verHistorico ? (
+          <button type="button" className="historico-recolhido" aria-expanded={false} onClick={() => setVerHistorico(true)} title="Mostrar as últimas alterações">
+            <span aria-hidden="true">◂</span> Últimas alterações{historico.length ? ` (${historico.length})` : ''}
+          </button>
+        ) : (
         <aside className="painel-lateral">
           <div className="cartao">
-            <h3>Últimas alterações</h3>
+            <div className="titulo-linha"><h3>Últimas alterações</h3><button type="button" className="mini" aria-expanded onClick={() => setVerHistorico(false)}>recolher ▸</button></div>
             {historico.length === 0 ? <p className="vazio">Nenhuma alteração ainda.</p> : (
               <ol className="historico">
                 {historico.map((h) => (
@@ -605,6 +612,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
             )}
           </div>
         </aside>
+        )}
       </div>
 
       {atual && (

@@ -1215,3 +1215,8 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .prop-resultado-barra.ruim { background: #fdeeee; border-color: #f1c4c4; color: #8a1f1f; }
 .prop-resultado-barra.pendente { background: #fff6e0; border-color: #f0dca5; }
 .prop-ferramentas { align-items: flex-start; }
+.painel-corpo.sem-lateral { grid-template-columns: minmax(0, 1fr) auto; }
+.historico-recolhido { writing-mode: vertical-rl; transform: rotate(180deg); padding: 14px 8px; border: 1px solid var(--borda, #ddd); border-radius: 10px; background: var(--fundo, #fff); cursor: pointer; font: inherit; font-size: .9rem; white-space: nowrap; }
+.historico-recolhido span { display: inline-block; transform: rotate(90deg); }
+@media (max-width: 1100px) { .historico-recolhido { writing-mode: horizontal-tb; transform: none; width: 100%; } .historico-recolhido span { transform: none; } }
+.painel-lateral .titulo-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

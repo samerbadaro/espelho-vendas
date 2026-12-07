@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '07/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '07/12/2026', titulo: 'Espelho com mais espaço', papeis: EQUIPE, itens: ['“Últimas alterações” começa recolhida na lateral; clique na aba para abrir.'] },
   { data: '07/12/2026', titulo: 'Proposta: margem de desconto e resultado recolhido', itens: ['Com “Zerar PV”, a barra “Margem de desconto” define quanto do desconto possível em valor presente usar (de 50% até 85%; administrador até 100%).', 'O resultado (PV, valor total, captação) fica recolhido numa faixa com o status; clique nela para abrir.'] },
   { data: '06/12/2026', titulo: 'Tabela de vendas só para a equipe', papeis: ['admin'], itens: ['O menu “Tabela de vendas” saiu para imobiliárias e corretores. Para liberar, ligue “Tabela de vendas para imobiliárias e corretores” em Empreendimento › Módulos.'] },
   { data: '04/12/2026', titulo: 'Responsável da imobiliária', papeis: ['admin'], itens: ['Em Imobiliárias e logins › Dados: veja e troque o responsável que assina pela imobiliária, com nome, CPF e CRECI.'] },
@@ -352,6 +353,10 @@ export const CAPITULOS: Capitulo[] = [
       corretor: ['Consultar a disponibilidade antes de oferecer uma unidade.'],
     },
     blocos: [
+      {
+        titulo: 'Últimas alterações', papeis: EQUIPE,
+        texto: 'A lista das últimas mudanças de status começa recolhida, para o espelho usar a tela toda. Clique na aba “Últimas alterações” à direita para abrir e em “recolher” para fechar.',
+      },
       {
         titulo: 'Status das unidades', papeis: EQUIPE,
         itens: [
