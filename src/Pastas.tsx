@@ -25,7 +25,7 @@ const ehEquipe = (p: Perfil) => p.papel === 'admin' || p.papel === 'vendas';
 export function ListaPastas({ perfil }: { perfil: Perfil }) {
   const [pastas, setPastas] = useState<PastaResumo[] | null>(null);
   const [busca, setBusca] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<string[]>([]);   // vazio = todos
   const [imob, setImob] = useState('');
   const [erro, setErro] = useState('');
   const equipe = ehEquipe(perfil);
@@ -71,7 +71,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
                 || (p.codigo_aprovacao ?? '').toLowerCase().includes(t)
         || (d.length >= 3 && p.comprador_cpf.includes(d)) || (p.unidades_numeros ?? '').includes(t)
         || nomeCriador(p).toLowerCase().includes(t))
-      && (!status || p.status === status)
+      && (!status.length || status.includes(p.status))
       && (!imob || p.imobiliaria_id === imob));
   }, [pastas, busca, status, imob, corretores, aba]);
 
@@ -131,10 +131,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
       )}
       <div className="filtros">
         <input type="search" placeholder={verCriador ? "Buscar por nome, CPF, código, unidade ou corretor" : "Buscar por nome, CPF, código ou unidade"} value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filtrar por status">
-          <option value="">Todos os status</option>
-          {STATUS_PASTA.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
-        </select>
+        <FiltroStatus marcados={status} aoMudar={setStatus} />
         {equipe && (
           <select value={imob} onChange={(e) => setImob(e.target.value)} aria-label="Filtrar por imobiliária">
             <option value="">Todas as imobiliárias</option>
@@ -144,7 +141,7 @@ export function ListaPastas({ perfil }: { perfil: Perfil }) {
       </div>
       {erro && <p className="erro">{erro}</p>}
       {pastas === null ? <p className="vazio">Carregando…</p> : filtradas.length === 0 ? (
-        <p className="vazio">{pastas.length === 0 ? 'Nenhuma pasta cadastrada ainda. Use “Nova pasta” para começar.' : aba === 'submetidas' && !busca && !status && !imob ? 'Nenhuma pasta foi submetida ao incorporador ainda.' : aba === 'canceladas' && !busca && !status && !imob ? 'Nenhuma pasta cancelada ou em devolução de Pix.' : 'Nenhuma pasta encontrada com esses filtros.'}</p>
+        <p className="vazio">{pastas.length === 0 ? 'Nenhuma pasta cadastrada ainda. Use “Nova pasta” para começar.' : aba === 'submetidas' && !busca && !status.length && !imob ? 'Nenhuma pasta foi submetida ao incorporador ainda.' : aba === 'canceladas' && !busca && !status.length && !imob ? 'Nenhuma pasta cancelada ou em devolução de Pix.' : 'Nenhuma pasta encontrada com esses filtros.'}</p>
       ) : (
         <table className="tabela">
           <thead>
@@ -1188,5 +1185,30 @@ function ResumoPastas({ pastas, chave, titulo, escopo }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Filtro de status com vários marcados (nenhum marcado = todos). */
+function FiltroStatus({ marcados, aoMudar }: { marcados: string[]; aoMudar: (v: string[]) => void }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const fora = (e: MouseEvent) => { if (ref.current?.open && !ref.current.contains(e.target as Node)) ref.current.open = false; };
+    document.addEventListener('mousedown', fora);
+    return () => document.removeEventListener('mousedown', fora);
+  }, []);
+  const rotulo = marcados.length === 0 ? 'Todos os status'
+    : marcados.length === 1 ? STATUS_PASTA.find((s) => s.valor === marcados[0])?.rotulo ?? '1 status'
+    : `${marcados.length} status`;
+  const alternar = (v: string) => aoMudar(marcados.includes(v) ? marcados.filter((x) => x !== v) : [...marcados, v]);
+  return (
+    <details className="filtro-multiplo" ref={ref}>
+      <summary aria-label="Filtrar por status">{rotulo}</summary>
+      <div className="filtro-multiplo-lista">
+        {STATUS_PASTA.map((s) => (
+          <label key={s.valor}><input type="checkbox" checked={marcados.includes(s.valor)} onChange={() => alternar(s.valor)} /> {s.rotulo}</label>
+        ))}
+        <button type="button" className="mini" disabled={!marcados.length} onClick={() => aoMudar([])}>Limpar (todos)</button>
+      </div>
+    </details>
   );
 }
