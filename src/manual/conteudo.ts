@@ -47,7 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '07/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
-  { data: '07/12/2026', titulo: 'Proposta: simulação de INCC', itens: ['Nova seção “Simulação de INCC” antes da Comissão: informe o INCC ao ano e veja, mês a mês, quanto o cliente pagaria de correção na proposta e se o desconto não aplicado cobre essa correção; com download para o Excel.'] },
+  { data: '07/12/2026', titulo: 'Proposta: simulação de INCC', papeis: ['admin'], itens: ['Nova seção “Simulação de INCC” antes da Comissão: informe o INCC ao ano e veja, mês a mês, quanto o cliente pagaria de correção na proposta e se o desconto não aplicado cobre essa correção; com download para o Excel.'] },
   { data: '07/12/2026', titulo: 'Simulação da unidade reservada', itens: ['Corretores e imobiliárias também simulam a unidade que está reservada para uma pasta deles.'] },
   { data: '07/12/2026', titulo: 'Pastas: filtro com vários status', itens: ['No filtro de status das Pastas, marque um ou mais status ao mesmo tempo.'] },
   { data: '07/12/2026', titulo: 'Espelho com mais espaço', papeis: EQUIPE, itens: ['“Últimas alterações” começa recolhida na lateral; clique na aba para abrir.'] },
@@ -648,7 +648,7 @@ export const CAPITULOS: Capitulo[] = [
         atencao: 'Permuta exige descrição nas observações (bem, valor de avaliação). A grade precisa estar sem erros (vencimentos e parcelas) para enviar.',
       },
       {
-        titulo: 'Simulação de INCC',
+        titulo: 'Simulação de INCC', papeis: ['admin'],
         texto: 'Antes da Comissão, a seção “Simulação de INCC” (recolhida) corrige só o fluxo da proposta pelo INCC até a entrega e mostra quanto o cliente pagaria de correção — para comparar com o desconto que você não aplicou.',
         passos: [
           'Clique em “Simulação de INCC” para abrir e informe o INCC estimado em % ao ano (ex.: 6 ou 5,5).',
