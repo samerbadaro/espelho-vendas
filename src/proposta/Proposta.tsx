@@ -137,14 +137,13 @@ export function EditorProposta({
               <button className={meta === 'pv' ? 'ativo' : ''} onClick={() => setMeta('pv')} title="Sem desconto em valor presente">Zerar PV</button>
               <button className={meta === 'nominal' ? 'ativo' : ''} onClick={() => setMeta('nominal')} title="Mesmo valor total da tabela; o PV pode ficar abaixo">Zerar nominal</button>
             </div>
-            {meta === 'pv' && (
-              <label className="margem" title="Quanto do desconto possível em valor presente será usado. 100% zera o PV; 50% dá metade desse desconto e o PV fica positivo com o resto.">
-                <span>Margem de desconto <strong>{Math.round(margem * 100)}%</strong></span>
-                <input type="range" min={MARGEM_MIN * 100} max={Math.round(margemMaxima * 100)} step={5} value={Math.round(margem * 100)}
-                  onChange={(e) => setMargem(Number(e.target.value) / 100)} aria-label="Margem de desconto" />
-                <small>{MARGEM_MIN * 100}% a {Math.round(margemMaxima * 100)}%</small>
-              </label>
-            )}
+            {/* sempre visível; mexer na barra passa para “Zerar PV”, onde a margem vale */}
+            <label className={`margem${meta === 'pv' ? '' : ' inativa'}`} title="Quanto do desconto possível em valor presente será usado. 100% zera o PV; 50% dá metade desse desconto e o PV fica positivo com o resto.">
+              <span>Margem de desconto <strong>{Math.round(margem * 100)}%</strong></span>
+              <input type="range" min={MARGEM_MIN * 100} max={Math.round(margemMaxima * 100)} step={5} value={Math.round(margem * 100)}
+                onChange={(e) => { setMargem(Number(e.target.value) / 100); setMeta('pv'); }} aria-label="Margem de desconto" />
+              <small>{meta === 'pv' ? `${MARGEM_MIN * 100}% a ${Math.round(margemMaxima * 100)}%` : 'Vale com “Zerar PV” (arraste para usar)'}</small>
+            </label>
           </div>
           <div className="grupo">
             <span title="Quanto do preço é pago direto até as chaves (sinal incluso). O resto vai para o financiamento. Vale para Mensais, Semestrais e Anuais.">Até as chaves</span>
