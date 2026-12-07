@@ -728,7 +728,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
     supabase.from('pastas')
       .select('id, codigo, codigo_aprovacao, comprador_nome, criado_por, imobiliarias(nome), unidades_numeros')
       .eq('status', 'aprovada').order('comprador_nome')
-      .then(({ data }) => setPastasLivres((data as unknown as PastaLivre[]) ?? []));
+      .then(({ data }) => setPastasLivres([...((data as unknown as PastaLivre[]) ?? [])].sort((a, b) => a.comprador_nome.localeCompare(b.comprador_nome, 'pt-BR'))));
   }, []);
 
   useEffect(() => {
@@ -861,7 +861,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
                 <option value="">{pastasLivres == null ? 'Carregando…' : pastasLivres.length ? 'Escolha a pasta' : 'Nenhuma pasta disponível'}</option>
                 {pastasLivres?.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo} · {p.comprador_nome}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
+                    {[p.comprador_nome, p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ')}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
                   </option>
                 ))}
               </select>
