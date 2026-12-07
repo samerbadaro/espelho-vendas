@@ -25,13 +25,15 @@ const ROTULO_PASTA: Record<string, string> = { incompleta: 'incompleta', pronta:
 interface PastaResumo { id: string; codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; status: string; imobiliaria_id: string }
 /** A pasta tem o número da criação (P-006) e, depois de aprovada, o da aprovação (PA-004): mostra os dois. */
 const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) => (p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo);
+/** Ao vincular: nome do comprador, depois a pasta aprovada (PA) e o número da pasta */
+const rotuloPastaVinculo = (p: { codigo: string; codigo_aprovacao?: string | null; comprador_nome: string }) => [p.comprador_nome, p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ');
 
 // =====================================================================
 // Lista de propostas
 // =====================================================================
 export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const equipe = perfil.papel === 'admin' || perfil.papel === 'vendas';
-  const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string } | null; imobiliarias: { nome: string } | null })[] | null>(null);
+  const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string; status?: string } | null; imobiliarias: { nome: string } | null })[] | null>(null);
   const [filtro, setFiltro] = useState<StatusProposta | ''>('');
   const [busca, setBusca] = useState('');
   const [verParametros, setVerParametros] = useState(false);
@@ -44,7 +46,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
 
   useEffect(() => {
     let q = supabase.from('propostas')
-      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, unidades(numero), pastas(comprador_nome), imobiliarias(nome)')
+      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, unidades(numero), pastas(comprador_nome, status), imobiliarias(nome)')
       .order('atualizada_em', { ascending: false }).limit(300);
     if (filtro) q = q.eq('status', filtro);
     q.then(({ data, error }) => {
@@ -55,7 +57,9 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   // busca sem acento e sem diferenciar maiúsculas, em unidade, cliente, imobiliária, corretor e código
   const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const termo = sem(busca.trim());
-  const filtradas = (lista ?? []).filter((p) => !termo || sem([p.nome, p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo));
+  // “Todas” deixa de fora as propostas canceladas e as de pastas canceladas ou em devolução de Pix (filtre pelo status para vê-las)
+  const inativa = (p: { status: string; pastas?: { status?: string } | null }) => p.status === 'cancelada' || p.pastas?.status === 'cancelada' || p.pastas?.status === 'devolucao_pix';
+  const filtradas = (lista ?? []).filter((p) => (filtro || !inativa(p)) && (!termo || sem([p.nome, p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo)));
   // proposta conjunta: uma linha só para as propostas do mesmo grupo (e mesma situação)
   const visiveis = useMemo(() => {
     const linhas: { p: (typeof filtradas)[number]; codigos: string[]; numeros: string[]; total: number | null; pv: number | null }[] = [];
@@ -656,7 +660,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
           <span>Pasta do comprador</span>
           <select value={pastaId} onChange={(e) => setPastaId(e.target.value)} disabled={!editavel || modoContra}>
             <option value="">— vincular depois —</option>
-            {pastas.map((p) => <option key={p.id} value={p.id}>{codigoPasta(p)} · {p.comprador_nome}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
+            {[...pastas].sort((a, b) => a.comprador_nome.localeCompare(b.comprador_nome, 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{rotuloPastaVinculo(p)}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
           </select>
         </label>
         )}
