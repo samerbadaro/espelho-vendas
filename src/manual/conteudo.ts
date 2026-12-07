@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '07/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '07/12/2026', titulo: 'Proposta: simulação de INCC', itens: ['Nova seção “Simulação de INCC” antes da Comissão: informe o INCC ao ano e veja se a proposta sem correção cobre a tabela corrigida, com o fluxo mês a mês e download para o Excel.'] },
   { data: '07/12/2026', titulo: 'Simulação da unidade reservada', itens: ['Corretores e imobiliárias também simulam a unidade que está reservada para uma pasta deles.'] },
   { data: '07/12/2026', titulo: 'Pastas: filtro com vários status', itens: ['No filtro de status das Pastas, marque um ou mais status ao mesmo tempo.'] },
   { data: '07/12/2026', titulo: 'Espelho com mais espaço', papeis: EQUIPE, itens: ['“Últimas alterações” começa recolhida na lateral; clique na aba para abrir.'] },
@@ -645,6 +646,16 @@ export const CAPITULOS: Capitulo[] = [
           'Clique em “Salvar rascunho” ou “Enviar para análise”.',
         ],
         atencao: 'Permuta exige descrição nas observações (bem, valor de avaliação). A grade precisa estar sem erros (vencimentos e parcelas) para enviar.',
+      },
+      {
+        titulo: 'Simulação de INCC',
+        texto: 'Antes da Comissão, a seção “Simulação de INCC” (recolhida) compara a proposta sem correção com o fluxo corrigido pelo INCC até a entrega — para saber se vender sem correção compensa.',
+        passos: [
+          'Clique em “Simulação de INCC” para abrir e informe o INCC estimado em % ao ano (ex.: 6 ou 5,5).',
+          'A faixa colorida diz se cobre: compara o VPL da proposta sem correção com o VPL da tabela corrigida pelo INCC.',
+          'A tabela mostra valor total e VPL da tabela, da tabela com INCC, da proposta sem correção e da proposta com INCC; “Fluxo mês a mês” abre o detalhe.',
+          'Clique em “Baixar planilha (Excel)” para levar o fluxo mês a mês, com totais e VPL, para o Excel.',
+        ],
       },
       {
         titulo: 'Simulação (corretores e imobiliárias)', papeis: ['imobiliaria', 'corretor'],
