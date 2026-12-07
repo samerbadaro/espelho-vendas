@@ -38,7 +38,7 @@ export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal
 
 export function EditorProposta({
   cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial, coordPctInicial, coordParcelasInicial, nomeCoordenacao,
-  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes,
+  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes, margemMaxima = 1,
 }: {
   cfg: ConfigEmpreendimento; unidade: Unidade; hoje: string; dataMinima: string; dias: number[];
   seriesIniciais?: Serie[]; comissaoInicial?: number | null; parteInicial?: number | null;
@@ -46,6 +46,8 @@ export function EditorProposta({
   somenteLeitura?: boolean; podeEditarComissao?: boolean; aoMudar?: (e: EstadoEditor) => void;
   /** Texto das observações da proposta (a permuta exige descrição). */
   observacoes?: string;
+  /** Uso máximo da margem de desconto no “Zerar PV” (administrador 100%; demais perfis 85%). */
+  margemMaxima?: number;
 }) {
   const CFG = cfg;
   const preChavesTabela = CFG.tabelas[unidade.tabela].filter((s) => s.periodicidade !== 'Financiamento').reduce((s, x) => s + x.percentual, 0);
@@ -62,6 +64,10 @@ export function EditorProposta({
   const [verFluxo, setVerFluxo] = useState(false);
   // "⟲ ajustar": iguala o PV (valor presente) ou o valor nominal ao da tabela
   const [meta, setMeta] = useState<'pv' | 'nominal'>('nominal');
+  // margem de desconto do “Zerar PV”: começa em 50%; 100% = zerar o PV (desconto máximo)
+  const MARGEM_MIN = 0.5;
+  const [margem, setMargem] = useState(Math.min(0.5, margemMaxima));
+  const [verResultado, setVerResultado] = useState(false);
 
   const r = useMemo(
     () => calcular(CFG, unidade, series, {
@@ -72,7 +78,7 @@ export function EditorProposta({
   useEffect(() => { aoMudar?.({ series, comissaoPct, parteSinal, coordenacaoPct: coordPct, coordenacaoParcelas: coordParcelas, resultado: r }); }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const modelo = (m: Modelo) => {
-    setSeries(aplicarModelo(CFG, unidade, m, { dia, hoje, preChaves: preChaves ?? preChavesTabela, meta }));
+    setSeries(aplicarModelo(CFG, unidade, m, { dia, hoje, preChaves: preChaves ?? preChavesTabela, meta, margem }));
     setMensagem(null);
   };
   const mudar = (id: string, campo: Partial<Serie>) => setSeries((l) => l.map((s) => (s.id === id ? { ...s, ...campo } : s)));
@@ -87,7 +93,7 @@ export function EditorProposta({
     setSeries((l) => ordenarSeries([...l, { id: novoId(), qtd: 1, periodicidade: 'Mensais', vencimento: venc < dataMinima ? dataMinima : venc, valor: 0 }]));
   };
   const pvZero = (id: string) => {
-    const res = redistribuir(CFG, unidade, series, id, meta);
+    const res = redistribuir(CFG, unidade, series, id, meta, margem);
     if ('erro' in res) setMensagem(res.erro);
     else if ('aviso' in res) { setSeries(res.series); setMensagem(res.aviso); }
     else { setSeries(res); setMensagem(null); }
@@ -131,6 +137,14 @@ export function EditorProposta({
               <button className={meta === 'pv' ? 'ativo' : ''} onClick={() => setMeta('pv')} title="Sem desconto em valor presente">Zerar PV</button>
               <button className={meta === 'nominal' ? 'ativo' : ''} onClick={() => setMeta('nominal')} title="Mesmo valor total da tabela; o PV pode ficar abaixo">Zerar nominal</button>
             </div>
+            {meta === 'pv' && (
+              <label className="margem" title="Quanto do desconto possível em valor presente será usado. 100% zera o PV; 50% dá metade desse desconto e o PV fica positivo com o resto.">
+                <span>Margem de desconto <strong>{Math.round(margem * 100)}%</strong></span>
+                <input type="range" min={MARGEM_MIN * 100} max={Math.round(margemMaxima * 100)} step={5} value={Math.round(margem * 100)}
+                  onChange={(e) => setMargem(Number(e.target.value) / 100)} aria-label="Margem de desconto" />
+                <small>{MARGEM_MIN * 100}% a {Math.round(margemMaxima * 100)}%</small>
+              </label>
+            )}
           </div>
           <div className="grupo">
             <span title="Quanto do preço é pago direto até as chaves (sinal incluso). O resto vai para o financiamento. Vale para Mensais, Semestrais e Anuais.">Até as chaves</span>
@@ -204,8 +218,13 @@ export function EditorProposta({
         )))}
       </section>
 
-      {/* ===== Resultado ===== */}
-      <div className="prop-colunas">
+      {/* ===== Resultado (recolhido por padrão) ===== */}
+      <button type="button" className={`prop-resultado-barra ${estado}`} aria-expanded={verResultado} onClick={() => setVerResultado((v) => !v)}>
+        <span>{verResultado ? '▾' : '▸'} {estado === 'ruim' ? 'PV negativo' : estado === 'pendente' ? 'PV ok · corrigir os erros da grade' : 'PV aprovado'}</span>
+        <strong>{r.diferencaVPL >= 0 ? '+' : ''}{fmtReal(r.diferencaVPL)}</strong>
+        <em>{difNominal < -0.005 ? `desconto nominal ${fmtReal(-difNominal)}` : 'sem desconto nominal'} · {verResultado ? 'recolher' : 'ver o resultado e a captação'}</em>
+      </button>
+      {verResultado && <div className="prop-colunas">
         <section className="prop-bloco">
           <div className={`veredito ${estado}`}>
             <span>{estado === 'ruim' ? 'PV negativo' : estado === 'pendente' ? 'PV ok · corrigir os erros da grade' : 'PV aprovado'}</span>
@@ -254,7 +273,7 @@ export function EditorProposta({
             </tbody>
           </table>
         </section>
-      </div>
+      </div>}
 
       <section className="prop-bloco">
         <div className="titulo-linha">
