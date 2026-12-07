@@ -66,7 +66,7 @@ export function Empreendimento() {
       nome_empreendimento: f.nome_empreendimento.trim(), cidade: f.cidade?.trim() || null,
       cor_primaria: f.cor_primaria, cor_destaque: f.cor_destaque, cor_apoio: f.cor_apoio, fonte: f.fonte, logo_url: f.logo_url,
       logo_escuro_url: f.logo_escuro_url, imagem_login_url: f.imagem_login_url,
-      ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, f[m.k]])), atualizado_em: new Date().toISOString(),
+      ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, f[m.k] ?? marca[m.k]])), atualizado_em: new Date().toISOString(),
       ...(temLimite ? { limite_unidades_pasta: lim } : {}),
     }).eq('id', 1);
     setSalvando(false);
@@ -122,9 +122,9 @@ export function Empreendimento() {
               const bloqueado = m.depende && !f[m.depende];
               return (
                 <label key={m.k} className={`interruptor${bloqueado ? ' desativado' : ''}`}>
-                  <input type="checkbox" checked={f[m.k] && !bloqueado} disabled={!!bloqueado} onChange={(e) => muda(m.k, e.target.checked)} />
+                  <input type="checkbox" checked={!!(f[m.k] ?? marca[m.k]) && !bloqueado} disabled={!!bloqueado} onChange={(e) => muda(m.k, e.target.checked)} />
                   <span className="trilho" aria-hidden="true" />
-                  <span><strong>{m.titulo}</strong><br /><span className="sub">{bloqueado ? 'Ligue as Pastas de compradores para usar este módulo.' : m.texto}</span></span>
+                  <span><strong>{m.titulo}</strong><br /><span className="sub">{bloqueado ? `Ligue “${MODULOS.find((x) => x.k === m.depende)?.titulo ?? 'o módulo de origem'}” para usar este módulo.` : m.texto}</span></span>
                 </label>
               );
             })}
