@@ -47,6 +47,8 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '07/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '07/12/2026', titulo: 'Pastas: filtro com vários status', itens: ['No filtro de status das Pastas, marque um ou mais status ao mesmo tempo.'] },
+  { data: '07/12/2026', titulo: 'Espelho com mais espaço', papeis: EQUIPE, itens: ['“Últimas alterações” começa recolhida na lateral; clique na aba para abrir.'] },
   { data: '07/12/2026', titulo: 'Proposta: margem de desconto e resultado recolhido', itens: ['Com “Zerar PV”, a barra “Margem de desconto” define quanto do desconto possível em valor presente usar (de 50% até 85%; administrador até 100%).', 'O resultado (PV, valor total, captação) fica recolhido numa faixa com o status; clique nela para abrir.'] },
   { data: '06/12/2026', titulo: 'Tabela de vendas só para a equipe', papeis: ['admin'], itens: ['O menu “Tabela de vendas” saiu para imobiliárias e corretores. Para liberar, ligue “Tabela de vendas para imobiliárias e corretores” em Empreendimento › Módulos.'] },
   { data: '04/12/2026', titulo: 'Responsável da imobiliária', papeis: ['admin'], itens: ['Em Imobiliárias e logins › Dados: veja e troque o responsável que assina pela imobiliária, com nome, CPF e CRECI.'] },
@@ -353,6 +355,10 @@ export const CAPITULOS: Capitulo[] = [
     },
     blocos: [
       {
+        titulo: 'Últimas alterações', papeis: EQUIPE,
+        texto: 'A lista das últimas mudanças de status começa recolhida, para o espelho usar a tela toda. Clique na aba “Últimas alterações” à direita para abrir e em “recolher” para fechar.',
+      },
+      {
         titulo: 'Status das unidades', papeis: EQUIPE,
         itens: [
           'Disponível: livre para venda.',
@@ -553,7 +559,7 @@ export const CAPITULOS: Capitulo[] = [
           'Quando todos os obrigatórios estiverem aprovados, a pasta fica “Documentação aprovada” e já pode reservar no espelho.',
           'Use “Baixar todos (.zip)” para levar os documentos ao incorporador ou ao banco.',
         ],
-        dica: 'A aba “Todas as pastas” mostra as pastas ativas, inclusive o que ainda está em preparação nas imobiliárias; as canceladas e as que aguardam devolução do Pix ficam na aba “Pasta cancelada e devolução Pix”. O “Resumo por imobiliária” e o “Exportar planilha” respeitam os filtros da tela.',
+        dica: 'No filtro de status, marque um ou mais status (nenhum marcado = todos); “Limpar (todos)” desmarca tudo. A aba “Todas as pastas” mostra as pastas ativas, inclusive o que ainda está em preparação nas imobiliárias; as canceladas e as que aguardam devolução do Pix ficam na aba “Pasta cancelada e devolução Pix”. O “Resumo por imobiliária” e o “Exportar planilha” respeitam os filtros da tela.',
       },
       {
         titulo: 'Resumo e exportação', papeis: ['imobiliaria'],
