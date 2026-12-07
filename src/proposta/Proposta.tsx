@@ -39,7 +39,7 @@ export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal
 
 export function EditorProposta({
   cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial, coordPctInicial, coordParcelasInicial, nomeCoordenacao,
-  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes, margemMaxima = 1,
+  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes, margemMaxima = 1, verINCC = false,
 }: {
   cfg: ConfigEmpreendimento; unidade: Unidade; hoje: string; dataMinima: string; dias: number[];
   seriesIniciais?: Serie[]; comissaoInicial?: number | null; parteInicial?: number | null;
@@ -49,6 +49,8 @@ export function EditorProposta({
   observacoes?: string;
   /** Uso máximo da margem de desconto no “Zerar PV” (administrador 100%; demais perfis 85%). */
   margemMaxima?: number;
+  /** Simulação de INCC: só o administrador vê */
+  verINCC?: boolean;
 }) {
   const CFG = cfg;
   const preChavesTabela = CFG.tabelas[unidade.tabela].filter((s) => s.periodicidade !== 'Financiamento').reduce((s, x) => s + x.percentual, 0);
@@ -288,7 +290,7 @@ export function EditorProposta({
       </section>
 
       {/* ===== Simulação de INCC (recolhida) ===== */}
-      <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />
+      {verINCC && <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />}
 
       {/* ===== Comissão ===== */}
       <section className="prop-bloco">
