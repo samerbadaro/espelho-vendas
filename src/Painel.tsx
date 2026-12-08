@@ -495,11 +495,15 @@ function Casca({ perfil }: { perfil: Perfil }) {
   );
 }
 
+/** Nome do cliente da pasta: na pessoa jurídica, a razão social da empresa. */
+const nomePasta = (p: { comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }) =>
+  (p.tipo_pessoa === 'pj' && p.empresa_razao_social ? p.empresa_razao_social : p.comprador_nome);
+
 /** Imobiliária e corretor veem só disponível ou vendida, como na TV. O andamento fica no funil. */
 const paraParceiro = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : { ...u, status: 'vendida' });
 
 /** Alterna o espelho entre a tabela (fachada) e o prédio em 3D; a escolha fica neste navegador. */
-function VistaEspelho({ unidades, recentes, aoSelecionar }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void }) {
+function VistaEspelho({ unidades, recentes, aoSelecionar, detalhes }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void; detalhes?: Record<string, string[]> }) {
   const [vista, setVista] = useState<'tabela' | '3d'>(() => { try { return localStorage.getItem('espelho.vista') === '3d' ? '3d' : 'tabela'; } catch { return 'tabela'; } });
   const trocar = (v: 'tabela' | '3d') => { setVista(v); try { localStorage.setItem('espelho.vista', v); } catch { /* sem armazenamento */ } };
   return (
@@ -509,8 +513,8 @@ function VistaEspelho({ unidades, recentes, aoSelecionar }: { unidades: Unidade[
         <button type="button" role="tab" aria-selected={vista === '3d'} className={vista === '3d' ? 'ativo' : ''} onClick={() => trocar('3d')}>3D</button>
       </div>
       {vista === '3d'
-        ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} /></Suspense>
-        : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />}
+        ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} detalhes={detalhes} /></Suspense>
+        : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} detalhes={detalhes} />}
     </>
   );
 }
@@ -564,6 +568,21 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
 
   const atual = selecionada ? esp.unidades.find((u) => u.id === selecionada.id) ?? selecionada : null;
 
+  // dica da unidade (equipe): cliente e imobiliária da negociação ativa; na PJ, o nome da empresa
+  const [detalhesNeg, setDetalhesNeg] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    if (!(perfil.papel === 'admin' || perfil.papel === 'vendas')) return;
+    supabase.from('negociacoes').select('unidade_id, cliente, imobiliaria, pastas(tipo_pessoa, empresa_razao_social, comprador_nome)').eq('ativa', true)
+      .then(({ data }) => {
+        const m: Record<string, string[]> = {};
+        for (const n of (data ?? []) as unknown as { unidade_id: string; cliente: string | null; imobiliaria: string | null; pastas: { tipo_pessoa: string | null; empresa_razao_social: string | null; comprador_nome: string | null } | null }[]) {
+          const cliente = n.pastas?.tipo_pessoa === 'pj' && n.pastas.empresa_razao_social ? n.pastas.empresa_razao_social : n.pastas?.comprador_nome || n.cliente;
+          m[n.unidade_id] = [cliente ? `Cliente: ${cliente}` : '', n.imobiliaria ? `Imobiliária: ${n.imobiliaria}` : ''].filter(Boolean);
+        }
+        setDetalhesNeg(m);
+      });
+  }, [perfil.papel, ultimaMudanca]);
+
   return (
     <section className="secao larga">
       <div className="secao-topo">
@@ -587,7 +606,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
       <div className={`painel-corpo${verHistorico ? '' : ' sem-lateral'}`}>
         <div className="cartao espelho-cartao">
           <Resumo unidades={esp.unidades} />
-          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} />
+          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} detalhes={detalhesNeg} />
         </div>
 
         {!verHistorico ? (
@@ -639,7 +658,7 @@ interface Negociacao {
 }
 
 interface PastaLivre {
-  id: string; codigo: string; codigo_aprovacao: string | null; comprador_nome: string;
+  id: string; codigo: string; codigo_aprovacao: string | null; comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null;
   criado_por: string | null; imobiliarias: { nome: string } | null; unidades_numeros: string | null;
 }
 
@@ -726,9 +745,9 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   // pastas com documentação aprovada (um cliente pode comprar mais de uma unidade)
   useEffect(() => {
     supabase.from('pastas')
-      .select('id, codigo, codigo_aprovacao, comprador_nome, criado_por, imobiliarias(nome), unidades_numeros')
+      .select('id, codigo, codigo_aprovacao, comprador_nome, tipo_pessoa, empresa_razao_social, criado_por, imobiliarias(nome), unidades_numeros')
       .eq('status', 'aprovada').order('comprador_nome')
-      .then(({ data }) => setPastasLivres([...((data as unknown as PastaLivre[]) ?? [])].sort((a, b) => a.comprador_nome.localeCompare(b.comprador_nome, 'pt-BR'))));
+      .then(({ data }) => setPastasLivres([...((data as unknown as PastaLivre[]) ?? [])].sort((a, b) => nomePasta(a).localeCompare(nomePasta(b), 'pt-BR'))));
   }, []);
 
   useEffect(() => {
@@ -861,7 +880,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
                 <option value="">{pastasLivres == null ? 'Carregando…' : pastasLivres.length ? 'Escolha a pasta' : 'Nenhuma pasta disponível'}</option>
                 {pastasLivres?.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {[p.comprador_nome, p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ')}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
+                    {[nomePasta(p), p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ')}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
                   </option>
                 ))}
               </select>

@@ -22,11 +22,12 @@ const CLASSE: Record<StatusProposta, string> = {
 const Selo = ({ s }: { s: StatusProposta }) => <span className={`selo ${CLASSE[s]}`}>{rotuloProposta(s)}</span>;
 
 const ROTULO_PASTA: Record<string, string> = { incompleta: 'incompleta', pronta: 'pronta para envio', aguardando_analise: 'aguardando análise', em_analise: 'em análise', pendente_correcao: 'com pendência de correção', aprovada: 'aprovada', devolucao_pix: 'em devolução de Pix', cancelada: 'cancelada' };
-interface PastaResumo { id: string; codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; status: string; imobiliaria_id: string }
+interface PastaResumo { id: string; codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; status: string; imobiliaria_id: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }
 /** A pasta tem o número da criação (P-006) e, depois de aprovada, o da aprovação (PA-004): mostra os dois. */
 const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) => (p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo);
 /** Ao vincular: nome do comprador, depois a pasta aprovada (PA) e o número da pasta */
-const rotuloPastaVinculo = (p: { codigo: string; codigo_aprovacao?: string | null; comprador_nome: string }) => [p.comprador_nome, p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ');
+const nomeDaPasta = (p: { comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }) => (p.tipo_pessoa === 'pj' && p.empresa_razao_social ? p.empresa_razao_social : p.comprador_nome);
+const rotuloPastaVinculo = (p: { codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }) => [nomeDaPasta(p), p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ');
 
 // =====================================================================
 // Lista de propostas
@@ -179,7 +180,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const { data: mr, error: emr } = await supabase.rpc('minhas_unidades_reservadas');
       if (!emr) setMinhasReservas(new Set(((mr ?? []) as unknown[]).map((x) => (typeof x === 'string' ? x : (x as Record<string, string>).minhas_unidades_reservadas))));
     }
-    const { data: ps } = await supabase.from('pastas').select('id, codigo, codigo_aprovacao, comprador_nome, status, imobiliaria_id').order('criada_em', { ascending: false });
+    const { data: ps } = await supabase.from('pastas').select('id, codigo, codigo_aprovacao, comprador_nome, status, imobiliaria_id, tipo_pessoa, empresa_razao_social').order('criada_em', { ascending: false });
     setPastas((ps ?? []) as PastaResumo[]);
     if (id === 'nova') {
       const q = new URLSearchParams(window.location.search);
@@ -660,7 +661,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
           <span>Pasta do comprador</span>
           <select value={pastaId} onChange={(e) => setPastaId(e.target.value)} disabled={!editavel || modoContra}>
             <option value="">— vincular depois —</option>
-            {[...pastas].sort((a, b) => a.comprador_nome.localeCompare(b.comprador_nome, 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{rotuloPastaVinculo(p)}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
+            {[...pastas].sort((a, b) => nomeDaPasta(a).localeCompare(nomeDaPasta(b), 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{rotuloPastaVinculo(p)}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
           </select>
         </label>
         )}

@@ -14,6 +14,7 @@ interface Props {
   unidades: Unidade[];
   recentes: Record<string, number>;
   aoSelecionar?: (u: Unidade) => void;
+  detalhes?: Record<string, string[]>;
 }
 
 // medidas da maquete (metros "de mentira", só proporção)
@@ -75,7 +76,7 @@ function carregarModelo(url: string): Promise<THREE.Group> {
 /** O layout do modelo serve se todas as unidades caem num andar e num vão conhecidos. */
 const servePara = (l: LayoutModelo, us: Unidade[]) => us.length > 0 && us.every((u) => l.lajes[u.andar] != null && l.vaos[u.posicao]);
 
-export default function Espelho3D({ unidades, recentes, aoSelecionar }: Props) {
+export default function Espelho3D({ unidades, recentes, aoSelecionar, detalhes }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const estado = useRef<{
     renderer?: THREE.WebGLRenderer; scene?: THREE.Scene; camera?: THREE.PerspectiveCamera; controls?: OrbitControls;
@@ -426,6 +427,7 @@ export default function Espelho3D({ unidades, recentes, aoSelecionar }: Props) {
           <strong>Apto {dica.u.numero}</strong>
           <span>{[dica.u.tipologia, formatarArea(dica.u.area_privativa)].filter(Boolean).join(' · ')}</span>
           <span className={`etiqueta s-${dica.u.status}`}>{rotuloStatus(dica.u.status)}</span>
+          {(detalhes?.[dica.u.id] ?? []).map((l) => <span key={l}>{l}</span>)}
         </div>
       )}
       <div className="espelho3d-botoes">
