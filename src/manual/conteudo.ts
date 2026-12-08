@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '08/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '08/12/2026', titulo: 'Quadro de áreas: baixar os dados atuais', papeis: ['admin'], itens: ['Em Contratos › configuração, “Baixar dados atuais” traz o quadro de áreas já cadastrado no formato do modelo, para completar e importar de novo.'] },
   { data: '08/12/2026', titulo: 'Espelho e reservas', papeis: EQUIPE, itens: ['No espelho, ao passar o mouse sobre uma unidade em negociação, aparecem também o cliente e a imobiliária.', 'Pasta de pessoa jurídica: na reserva e na proposta, a lista mostra o nome da empresa, e não o do representante.'] },
   { data: '07/12/2026', titulo: 'Propostas e reservas', papeis: EQUIPE, itens: ['Propostas › “Todas” não mostra mais as propostas canceladas nem as de pastas canceladas ou em devolução de Pix; para vê-las, filtre por “Cancelada”.', 'Ao vincular a pasta na reserva e na proposta, a lista começa pelo nome do cliente, depois a pasta aprovada (PA) e o número da pasta, em ordem alfabética.'] },
   { data: '07/12/2026', titulo: 'Proposta: simulação de INCC', papeis: ['admin'], itens: ['Nova seção “Simulação de INCC” antes da Comissão: informe o INCC ao ano e veja, mês a mês, quanto o cliente pagaria de correção na proposta e se o desconto não aplicado cobre essa correção; com download para o Excel.'] },
@@ -907,7 +908,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Configuração (Empreendimento)', papeis: ['admin'],
         itens: [
           'Dados para contrato: dados da incorporadora, do empreendimento, signatários e testemunhas.',
-          'Quadro de áreas: importe a planilha (xlsx ou csv) com as áreas de cada unidade.',
+          'Quadro de áreas: importe a planilha (xlsx ou csv) com as áreas de cada unidade. Para completar o que já foi enviado, clique em “Baixar dados atuais”: a planilha vem no mesmo formato, com as unidades do espelho ainda sem áreas no fim; complete e importe de novo (a importação substitui o quadro inteiro).',
           'Modelos do contrato: baixe o modelo atual, envie o Word do jurídico com os marcadores ou volte ao padrão. A lista de marcadores fica na mesma tela.',
           'Documentos fixos do contrato: memorial, plantas, convenção e outros iguais para todas as vendas, na ordem em que entram no envelope.',
         ],
