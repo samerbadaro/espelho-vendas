@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '08/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '08/12/2026', titulo: 'Espelho: observação na dica', papeis: ['admin'], itens: ['Ao passar o mouse sobre a unidade, aparece também a observação da última mudança de status (só para o administrador).'] },
   { data: '08/12/2026', titulo: 'Quadro de áreas: baixar os dados atuais', papeis: ['admin'], itens: ['Em Contratos › configuração, “Baixar dados atuais” traz o quadro de áreas já cadastrado no formato do modelo, para completar e importar de novo.'] },
   { data: '08/12/2026', titulo: 'Espelho e reservas', papeis: EQUIPE, itens: ['No espelho, ao passar o mouse sobre uma unidade em negociação, aparecem também o cliente e a imobiliária.', 'Pasta de pessoa jurídica: na reserva e na proposta, a lista mostra o nome da empresa, e não o do representante.'] },
   { data: '07/12/2026', titulo: 'Propostas e reservas', papeis: EQUIPE, itens: ['Propostas › “Todas” não mostra mais as propostas canceladas nem as de pastas canceladas ou em devolução de Pix; para vê-las, filtre por “Cancelada”.', 'Ao vincular a pasta na reserva e na proposta, a lista começa pelo nome do cliente, depois a pasta aprovada (PA) e o número da pasta, em ordem alfabética.'] },
@@ -362,7 +363,7 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Últimas alterações', papeis: EQUIPE,
         texto: 'A lista das últimas mudanças de status começa recolhida, para o espelho usar a tela toda. Clique na aba “Últimas alterações” à direita para abrir e em “recolher” para fechar.',
-        dica: 'Ao passar o mouse sobre uma unidade em negociação, a dica mostra também o cliente (na PJ, a empresa) e a imobiliária.',
+        dica: 'Ao passar o mouse sobre uma unidade em negociação, a dica mostra também o cliente (na PJ, a empresa) e a imobiliária. Para o administrador, mostra ainda a observação da última mudança de status (“Obs.: …”).',
       },
       {
         titulo: 'Status das unidades', papeis: EQUIPE,

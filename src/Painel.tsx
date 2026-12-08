@@ -583,6 +583,27 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
       });
   }, [perfil.papel, ultimaMudanca]);
 
+  // só o administrador: observação da última mudança de status de cada unidade
+  const [observacoes, setObservacoes] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (perfil.papel !== 'admin') return;
+    supabase.from('historico').select('unidade_id, motivo, criado_em').order('criado_em', { ascending: false }).limit(2000)
+      .then(({ data }) => {
+        const o: Record<string, string> = {};
+        const vistas = new Set<string>();
+        for (const h of (data ?? []) as { unidade_id: string; motivo: string | null }[]) {
+          if (vistas.has(h.unidade_id)) continue;   // vale só a última mudança da unidade
+          vistas.add(h.unidade_id);
+          if (h.motivo?.trim()) o[h.unidade_id] = h.motivo.trim();
+        }
+        setObservacoes(o);
+      });
+  }, [perfil.papel, ultimaMudanca]);
+  const detalhesDica = useMemo(() => {
+    const ids = new Set([...Object.keys(detalhesNeg), ...Object.keys(observacoes)]);
+    return Object.fromEntries([...ids].map((id) => [id, [...(detalhesNeg[id] ?? []), ...(observacoes[id] ? [`Obs.: ${observacoes[id]}`] : [])]]));
+  }, [detalhesNeg, observacoes]);
+
   return (
     <section className="secao larga">
       <div className="secao-topo">
@@ -606,7 +627,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
       <div className={`painel-corpo${verHistorico ? '' : ' sem-lateral'}`}>
         <div className="cartao espelho-cartao">
           <Resumo unidades={esp.unidades} />
-          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} detalhes={detalhesNeg} />
+          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} detalhes={detalhesDica} />
         </div>
 
         {!verHistorico ? (
