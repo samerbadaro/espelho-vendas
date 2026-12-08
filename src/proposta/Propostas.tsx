@@ -25,6 +25,11 @@ const ROTULO_PASTA: Record<string, string> = { incompleta: 'incompleta', pronta:
 interface PastaResumo { id: string; codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; status: string; imobiliaria_id: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }
 /** A pasta tem o número da criação (P-006) e, depois de aprovada, o da aprovação (PA-004): mostra os dois. */
 const codigoPasta = (p: { codigo: string; codigo_aprovacao?: string | null }) => (p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo);
+/** PV como variação sobre a tabela: 99,51 → “-0,49%”, 102 → “+2,00%”. */
+const variacaoPv = (pv: number) => {
+  const v = Math.round((pv - 100) * 100) / 100;
+  return `${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+};
 /** Ao vincular: nome do comprador, depois a pasta aprovada (PA) e o número da pasta */
 const nomeDaPasta = (p: { comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }) => (p.tipo_pessoa === 'pj' && p.empresa_razao_social ? p.empresa_razao_social : p.comprador_nome);
 const rotuloPastaVinculo = (p: { codigo: string; codigo_aprovacao?: string | null; comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }) => [nomeDaPasta(p), p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ');
@@ -110,7 +115,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Código</th><th>Unidade</th><th>Comprador</th>{equipe && <th>Imobiliária</th>}<th>Corretor</th><th className="dir">Valor</th><th className="dir">PV</th><th>Status</th><th>Atualizada</th></tr></thead>
+            <thead><tr><th>Código</th><th>Unidade</th><th>Comprador</th>{equipe && <th>Imobiliária</th>}<th>Corretor</th><th className="dir">Valor</th><th className="dir" title="Variação do PV da proposta sobre o VPL da tabela: 99,51% aparece como -0,49%; 102% como +2,00%">PV (variação)</th><th>Status</th><th>Atualizada</th></tr></thead>
             <tbody>
               {visiveis.map(({ p, codigos, numeros, total, pv }) => (
                 <tr key={`${p.id}-${codigos.length}`} tabIndex={0} onClick={() => ir(`/painel/propostas/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && ir(`/painel/propostas/${p.id}`)}>
@@ -120,7 +125,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
                   {equipe && <td>{p.imobiliarias?.nome ?? 'Direto'}</td>}
                   <td>{p.criado_por}</td>
                   <td className="dir mono">{total != null ? fmtReal(total) : '—'}</td>
-                  <td className={`dir mono ${(pv ?? 100) < 100 ? 'texto-ruim' : ''}`}>{pv != null ? `${pv.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%` : '—'}</td>
+                  <td className={`dir mono ${(pv ?? 100) < 100 ? 'texto-ruim' : ''}`}>{pv != null ? variacaoPv(pv) : '—'}</td>
                   <td><Selo s={p.status} />{p.status === 'devolvida' && p.contraproposta && <small className="dica nowrap"> com contraproposta</small>}{p.status === 'enviada' && p.alcada && <small className="dica nowrap"> {ROTULO_ALCADA[p.alcada]}</small>}
                     {p.status === 'aprovada' && p.analisada_por?.startsWith('Aprovação automática') && <small className="dica nowrap"> automática</small>}</td>
                   <td className="nowrap">{fmtData(p.atualizada_em.slice(0, 10))}</td>

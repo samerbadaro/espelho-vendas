@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '08/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '08/12/2026', titulo: 'Propostas: PV como variação', itens: ['Na lista de Propostas, a coluna “PV (variação)” mostra quanto o PV ficou acima ou abaixo da tabela: 99,51% aparece como -0,49% e 102% como +2,00%.'] },
   { data: '08/12/2026', titulo: 'Espelho: observação na dica', papeis: ['admin'], itens: ['Ao passar o mouse sobre a unidade, aparece também a observação da última mudança de status (só para o administrador).'] },
   { data: '08/12/2026', titulo: 'Quadro de áreas: baixar os dados atuais', papeis: ['admin'], itens: ['Em Contratos › configuração, “Baixar dados atuais” traz o quadro de áreas já cadastrado no formato do modelo, para completar e importar de novo.'] },
   { data: '08/12/2026', titulo: 'Espelho e reservas', papeis: EQUIPE, itens: ['No espelho, ao passar o mouse sobre uma unidade em negociação, aparecem também o cliente e a imobiliária.', 'Pasta de pessoa jurídica: na reserva e na proposta, a lista mostra o nome da empresa, e não o do representante.'] },
