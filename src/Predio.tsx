@@ -4,6 +4,8 @@ interface Props {
   unidades: Unidade[];
   recentes: Record<string, number>;
   aoSelecionar?: (u: Unidade) => void;
+  /** linhas extras na dica da unidade (cliente, imobiliária), por id — só para a equipe */
+  detalhes?: Record<string, string[]>;
 }
 
 const TEMPO_DESTAQUE = 6000;
@@ -13,7 +15,7 @@ function Faixa({ texto }: { texto: string }) {
   return <div className="andar" aria-hidden="true"><span /><div className="faixa">{texto}</div></div>;
 }
 
-export function Predio({ unidades, recentes, aoSelecionar }: Props) {
+export function Predio({ unidades, recentes, aoSelecionar, detalhes }: Props) {
   const colunas = Math.max(0, ...unidades.map((u) => u.posicao));
   const andares = [...new Set(unidades.map((u) => u.andar))].sort((a, b) => b - a);
   const menorAndar = andares[andares.length - 1];
@@ -48,7 +50,7 @@ export function Predio({ unidades, recentes, aoSelecionar }: Props) {
             const conteudo = <span className="numero">{u.numero}</span>;
             const comum = {
               className: `unidade s-${u.status}${destaque ? ' mudou' : ''}`,
-              title: `${u.numero}: ${rotuloStatus(u.status)}, ${formatarArea(u.area_privativa)}`,
+              title: [`${u.numero}: ${rotuloStatus(u.status)}, ${formatarArea(u.area_privativa)}`, ...(detalhes?.[u.id] ?? [])].join('\n'),
               'aria-label': `Unidade ${u.numero}, ${rotuloStatus(u.status)}`,
             };
             celulas.push(
