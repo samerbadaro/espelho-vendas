@@ -39,7 +39,7 @@ const rotuloPastaVinculo = (p: { codigo: string; codigo_aprovacao?: string | nul
 // =====================================================================
 export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const equipe = perfil.papel === 'admin' || perfil.papel === 'vendas';
-  const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string; status?: string } | null; imobiliarias: { nome: string } | null })[] | null>(null);
+  const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string; status?: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null; criado_por_id?: string | null; imobiliarias?: { nome: string } | null } | null; imobiliarias: { nome: string } | null })[] | null>(null);
   const [filtro, setFiltro] = useState<StatusProposta | ''>('');
   const [busca, setBusca] = useState('');
   const [verParametros, setVerParametros] = useState(false);
@@ -52,7 +52,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
 
   useEffect(() => {
     let q = supabase.from('propostas')
-      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, unidades(numero), pastas(comprador_nome, status), imobiliarias(nome)')
+      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, unidades(numero), pastas(comprador_nome, status, tipo_pessoa, empresa_razao_social, criado_por_id, imobiliarias(nome)), imobiliarias(nome)')
       .order('atualizada_em', { ascending: false }).limit(300);
     if (filtro) q = q.eq('status', filtro);
     q.then(({ data, error }) => {
@@ -66,6 +66,31 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   // “Todas” deixa de fora as propostas canceladas e as de pastas canceladas ou em devolução de Pix (filtre pelo status para vê-las)
   const inativa = (p: { status: string; pastas?: { status?: string } | null }) => p.status === 'cancelada' || p.pastas?.status === 'cancelada' || p.pastas?.status === 'devolucao_pix';
   const filtradas = (lista ?? []).filter((p) => (filtro || !inativa(p)) && (!termo || sem([p.nome, p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo)));
+  /** Relatório para o Excel: uma linha por unidade, com o corretor da pasta (nome, não e-mail). */
+  const exportar = async () => {
+    const ids = [...new Set(filtradas.map((p) => p.pastas?.criado_por_id).filter(Boolean))] as string[];
+    const nomes = new Map<string, string>();
+    if (ids.length) {
+      const { data } = await supabase.from('perfis').select('user_id, nome').in('user_id', ids);
+      for (const x of (data ?? []) as { user_id: string; nome: string | null }[]) if (x.nome) nomes.set(x.user_id, x.nome);
+    }
+    const n = (v: number | null | undefined) => (v == null ? '' : v.toFixed(2).replace('.', ','));
+    const t = (v: string | null | undefined) => { const s = v ?? ''; return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const cab = ['Código', 'Status', 'Unidade', 'Imobiliária', 'Cliente', 'Corretor', 'Valor de tabela', 'Valor nominal', 'Variação do PV (R$)', 'Variação do PV (%)'];
+    const linhas = [...filtradas].sort((a, b) => (a.unidades?.numero ?? '').localeCompare(b.unidades?.numero ?? '', 'pt-BR', { numeric: true })).map((p) => {
+      const pa = p.pastas;
+      const cliente = pa ? (pa.tipo_pessoa === 'pj' && pa.empresa_razao_social ? pa.empresa_razao_social : pa.comprador_nome) : (p.nome ?? '');
+      const corretor = (pa?.criado_por_id && nomes.get(pa.criado_por_id)) || p.criado_por_nome || '';
+      const pv = p.resumo.pv_pct;
+      return [p.codigo, rotuloProposta(p.status), p.unidades?.numero ?? '', pa?.imobiliarias?.nome ?? p.imobiliarias?.nome ?? '', cliente, corretor,
+        n(p.resumo.preco_tabela), n(p.resumo.total), n(p.resumo.diferenca_vpl), pv == null ? '' : n(Math.round((pv - 100) * 100) / 100)].map(t).join(';');
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + [cab.join(';'), ...linhas].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = `propostas_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
   // proposta conjunta: uma linha só para as propostas do mesmo grupo (e mesma situação)
   const visiveis = useMemo(() => {
     const linhas: { p: (typeof filtradas)[number]; codigos: string[]; numeros: string[]; total: number | null; pv: number | null }[] = [];
@@ -103,6 +128,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       </div>
       {verParametros && perfil.papel === 'admin' && <ParametrosProposta aoFechar={() => setVerParametros(false)} />}
       <div className="filtros">
+        {equipe && <button type="button" className="botao" disabled={!filtradas.length} onClick={exportar} title="Baixa as propostas da lista (com a busca e o filtro atuais) para o Excel"><FileDown size={16} /> Exportar (Excel)</button>}
         <input type="search" placeholder="Buscar por nome da proposta, unidade, cliente, imobiliária, corretor ou código" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar propostas" />
         <select value={filtro} onChange={(e) => setFiltro(e.target.value as StatusProposta | '')}>
           <option value="">Todas</option>
