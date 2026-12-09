@@ -1297,3 +1297,9 @@ p.prop-atribuicao { display: flex; align-items: center; gap: 10px; flex-wrap: wr
 .ss-em_analise { --fundo-selo: #F6EBD3; --cor-selo: #7F5309; }
 .ss-feita      { --fundo-selo: #DFF1E5; --cor-selo: #21683F; }
 .sugestao-filtro button.ativo .contagem { background: rgba(255, 255, 255, 0.2); color: inherit; opacity: 1; }
+/* envio manual pela D4Sign (075) */
+.env-manual { margin-top: 14px; padding: 14px 16px; border: 1px dashed var(--borda-forte); border-radius: 10px; background: var(--superficie-2); }
+.env-manual h4 { margin: 0 0 8px; }
+.env-manual ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.6; }
+.ass-copiar { white-space: nowrap; }
+.ass-copiar .botao + .botao { margin-left: 4px; }

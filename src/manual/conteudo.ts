@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Envio manual pela D4Sign', papeis: EQUIPE, itens: ['No envelope, “Enviar manualmente pela D4Sign” gera o PDF e a lista de assinantes para enviar pelo painel da D4Sign; depois, cole o link do documento e clique em “Vincular”.', 'Os avisos da D4Sign (cada assinatura, conclusão, cancelamento) não gastam mais chamadas da cota de 10 por hora.'] },
   { data: '09/12/2026', titulo: 'Alterar proposta conjunta aprovada', papeis: ['admin'], itens: ['“Alterar proposta aprovada” agora também funciona na proposta conjunta (aba “Conjunta”): todas as unidades do grupo voltam juntas para alteração.'] },
   { data: '09/12/2026', titulo: 'Intermediação sem o parágrafo de representantes', papeis: EQUIPE, itens: ['O instrumento de intermediação não traz mais o parágrafo “A IMOBILIÁRIA é representada neste ato por…”. O gestor da imobiliária e o coordenador de vendas continuam nas assinaturas.'] },
   { data: '09/12/2026', titulo: 'Sugestões de melhoria', itens: ['No rodapé do menu, “Sugerir melhoria” envia uma ideia, um erro ou uma dúvida, com print se quiser.', 'Em “Minhas sugestões”, acompanhe cada uma com o status (Nova, Em análise, Feita) e a resposta.'] },
@@ -904,6 +905,19 @@ export const CAPITULOS: Capitulo[] = [
         ],
         dica: 'Para acompanhar todos os envelopes de uma vez, use o menu “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar. A D4Sign limita as chamadas por hora da chave de API; se aparecer o aviso de limite, aguarde e tente de novo.',
         atencao: 'Enquanto o envelope estiver montado ou em assinatura, os documentos ficam travados. Para mudar algo, descarte (antes do envio) ou cancele o envelope.',
+      },
+      {
+        titulo: '6. Envio manual pela D4Sign (cota de chamadas)',
+        passos: [
+          'A API da D4Sign permite 10 chamadas por hora. Montar e enviar pelo sistema gasta 5 por contrato (2 contratos por hora). Com vários contratos no mesmo dia, use o envio manual: o sistema só gasta 1 chamada, no vínculo.',
+          'Com os documentos validados, clique em “Enviar manualmente pela D4Sign” (ao lado de “Montar envelope na D4Sign”). O sistema junta os documentos num PDF só, sem chamar a D4Sign.',
+          'Clique em “Baixar PDF do envelope” e suba o arquivo no cofre da Casa 7, no painel da D4Sign.',
+          'Confira a lista de assinantes no sistema e cadastre-os na D4Sign na mesma ordem e com os mesmos e-mails. Use os botões “Copiar” de cada linha ou “Copiar lista de assinantes”. Marque as testemunhas como “Testemunha”.',
+          'Posicione as assinaturas nas páginas indicadas em “Onde cada um assina” e envie pela D4Sign.',
+          'Copie o link da página do documento na D4Sign, cole em “Link do documento na D4Sign” e clique em “Vincular”. A unidade passa para “Contrato em assinatura” e o sistema acompanha cada assinatura pelos avisos da D4Sign.',
+          'Quando todos assinarem, o sistema busca o pacote assinado. Se a cota da hora estiver no limite, ele busca sozinho de madrugada; ou use “Buscar pacote assinado na D4Sign”.',
+        ],
+        atencao: 'Os e-mails dos assinantes no sistema precisam ser os mesmos usados na D4Sign: é por eles que o sistema sabe quem já assinou.',
       },
       {
         titulo: 'Painel de assinaturas', papeis: EQUIPE,
