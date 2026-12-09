@@ -60,6 +60,21 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
     });
   }, [filtro]);
 
+  // resumo por status no topo: uma contagem por linha da lista (a proposta conjunta conta uma vez)
+  const [contagem, setContagem] = useState<Record<string, number> | null>(null);
+  useEffect(() => {
+    supabase.from('propostas').select('status, grupo_id, pastas(status)').limit(5000).then(({ data }) => {
+      const c: Record<string, number> = { '': 0 };
+      const grupos = new Set<string>();
+      for (const x of (data ?? []) as unknown as { status: string; grupo_id: string | null; pastas: { status?: string } | null }[]) {
+        if (x.grupo_id) { const k = `${x.grupo_id}|${x.status}`; if (grupos.has(k)) continue; grupos.add(k); }
+        c[x.status] = (c[x.status] ?? 0) + 1;
+        if (!(x.status === 'cancelada' || x.pastas?.status === 'cancelada' || x.pastas?.status === 'devolucao_pix')) c[''] += 1;
+      }
+      setContagem(c);
+    });
+  }, []);
+
   // busca sem acento e sem diferenciar maiúsculas, em unidade, cliente, imobiliária, corretor e código
   const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const termo = sem(busca.trim());
@@ -127,13 +142,20 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
         </div>
       </div>
       {verParametros && perfil.papel === 'admin' && <ParametrosProposta aoFechar={() => setVerParametros(false)} />}
+      <div className="resumo-status" role="tablist" aria-label="Filtrar por status">
+        {[{ valor: '' as StatusProposta | '', rotulo: 'Todas' }, ...STATUS_PROPOSTA].map((st) => (
+          <button key={st.valor || 'todas'} type="button" role="tab" aria-selected={filtro === st.valor}
+            className={`resumo-status-item rs-${st.valor || 'todas'}${filtro === st.valor ? ' ativo' : ''}`}
+            onClick={() => setFiltro(filtro === st.valor ? '' : st.valor)}
+            title={st.valor ? `Mostrar só as propostas "${st.rotulo}"` : 'Todas, menos as canceladas'}>
+            <strong>{contagem ? contagem[st.valor] ?? 0 : '…'}</strong>
+            <span>{st.rotulo}</span>
+          </button>
+        ))}
+      </div>
       <div className="filtros">
         {equipe && <button type="button" className="botao" disabled={!filtradas.length} onClick={exportar} title="Baixa as propostas da lista (com a busca e o filtro atuais) para o Excel"><FileDown size={16} /> Exportar (Excel)</button>}
         <input type="search" placeholder="Buscar por nome da proposta, unidade, cliente, imobiliária, corretor ou código" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar propostas" />
-        <select value={filtro} onChange={(e) => setFiltro(e.target.value as StatusProposta | '')}>
-          <option value="">Todas</option>
-          {STATUS_PROPOSTA.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
-        </select>
       </div>
       {erro && <p className="erro">{erro}</p>}
       {lista == null ? <p className="vazio">Carregando…</p> : visiveis.length === 0 ? (

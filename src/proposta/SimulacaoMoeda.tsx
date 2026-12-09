@@ -1,7 +1,8 @@
 // Simulação em moeda estrangeira: a proposta continua em reais; aqui ela aparece convertida
 // pela cotação do dia (buscada sozinha, Banco Central Europeu) ou por uma cotação informada.
 import { useEffect, useMemo, useState } from 'react';
-import { PERIODICIDADES, dataDaParcela, fmtData, fmtReal, type Resultado, type Serie } from './motor';
+import { dataDaParcela, type Resultado, type Serie } from './motor';
+import { IDIOMAS, TEXTOS, idiomaDaMoeda, type Idioma } from './idiomasMoeda';
 
 interface Cotacao { moeda: string; valor: number; quando: string; fonte: string }
 
@@ -14,7 +15,9 @@ const simbolo = (m: string) => {
     return p && p !== m ? p : m;
   } catch { return m; }
 };
-const fmtMoeda = (v: number, m: string) => `${simbolo(m)} ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtMoeda = (v: number, m: string, loc = 'pt-BR') => { try { return new Intl.NumberFormat(loc, { style: 'currency', currency: m }).format(v); } catch { return `${m} ${v.toFixed(2)}`; } };
+const fmtReais = (v: number, loc: string) => new Intl.NumberFormat(loc, { style: 'currency', currency: 'BRL' }).format(v);
+const fmtDataLoc = (iso: string, loc: string) => (iso ? new Intl.DateTimeFormat(loc, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`)) : '—');
 const lerTaxa = (t: string) => { const x = String(t).trim().replace(/\s|R\$/g, ''); return Number(x.includes(',') ? x.replace(/\./g, '').replace(',', '.') : x); };
 const fmtTaxa = (v: number) => v.toLocaleString('pt-BR', { minimumFractionDigits: 4, maximumFractionDigits: 6 });
 const quandoTxt = (q: string) => {
@@ -35,6 +38,7 @@ export function SimulacaoMoeda({ series, resultado }: { series: Serie[]; resulta
   const [erro, setErro] = useState('');
   const [manual, setManual] = useState<Record<string, string>>({});
   const [aberto, setAberto] = useState(false);
+  const [idioma, setIdioma] = useState<Idioma>('pt-BR');
 
   // lista de moedas com cotação automática (só quando o quadro é aberto)
   useEffect(() => {
@@ -56,7 +60,7 @@ export function SimulacaoMoeda({ series, resultado }: { series: Serie[]; resulta
       setCotacao(j.cotacao);
     } catch { setErro('Não há cotação automática para essa moeda agora. Digite a cotação.'); }
   };
-  const escolher = (m: string) => { if (!m) return; setMoeda(m); buscar(m); };
+  const escolher = (m: string) => { if (!m) return; setMoeda(m); setIdioma(idiomaDaMoeda(m)); buscar(m); };
 
   const outras = useMemo(() => moedas.filter((m) => !RAPIDAS.includes(m)).sort((a, b) => nomeMoeda(a).localeCompare(nomeMoeda(b), 'pt-BR')), [moedas]);
   const auto = cotacao && cotacao.moeda === moeda ? cotacao : null;
@@ -65,7 +69,9 @@ export function SimulacaoMoeda({ series, resultado }: { series: Serie[]; resulta
   const usandoManual = !!moeda && txtManual.trim() !== '' && digitada > 0;
   const taxa = usandoManual ? digitada : auto?.valor ?? 0;
   const conv = (v: number) => (taxa > 0 ? v / taxa : 0);
-  const rotulo = (s: Serie) => (s.periodicidade === 'Financiamento' && s.qtd > 1 ? 'Financiamento direto' : PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo ?? s.periodicidade);
+  const T = TEXTOS[idioma];
+  const nomeNoIdioma = (m: string) => { try { return new Intl.DisplayNames([idioma], { type: 'currency' }).of(m) ?? m; } catch { return m; } };
+  const rotulo = (s: Serie) => (s.periodicidade === 'Financiamento' && s.qtd > 1 ? T.finDireto : T.per[s.periodicidade] ?? s.periodicidade);
 
   return (
     <details className="prop-bloco simulacao-moeda" onToggle={(e) => setAberto((e.target as HTMLDetailsElement).open)}>
@@ -94,32 +100,37 @@ export function SimulacaoMoeda({ series, resultado }: { series: Serie[]; resulta
                 : auto ? <>Cotação de {quandoTxt(auto.quando)} · {auto.fonte}. <button type="button" className="mini" onClick={() => buscar(moeda, true)}>Atualizar</button></>
                   : erro || 'Buscando a cotação…'}
             </span>
+            <label>Idioma da tabela
+              <select value={idioma} onChange={(e) => setIdioma(e.target.value as Idioma)}>
+                {IDIOMAS.map((i) => <option key={i.v} value={i.v}>{i.r}</option>)}
+              </select>
+            </label>
           </div>
         )}
       </div>
       {moeda && taxa > 0 && (
         <div className="tabela-rolagem">
-          <table className="tabela moeda-tabela">
-            <thead><tr><th>Série</th><th className="dir">Parc.</th><th>Vencimentos</th><th className="dir">Parcela ({simbolo(moeda)})</th><th className="dir">Total ({simbolo(moeda)})</th><th className="dir">Total (R$)</th></tr></thead>
+          <table className="tabela moeda-tabela" lang={idioma}>
+            <thead><tr><th>{T.serie}</th><th className="dir">{T.parc}</th><th>{T.vencimentos}</th><th className="dir">{T.parcela} ({simbolo(moeda)})</th><th className="dir">{T.total} ({simbolo(moeda)})</th><th className="dir">{T.totalReais}</th></tr></thead>
             <tbody>
               {series.filter((s) => s.qtd > 0).map((s) => (
                 <tr key={s.id}>
                   <td>{rotulo(s)}</td>
                   <td className="dir mono">{s.qtd}</td>
-                  <td className="mono">{s.vencimento ? (s.qtd > 1 ? `${fmtData(s.vencimento)} a ${fmtData(dataDaParcela(s, s.qtd - 1))}` : fmtData(s.vencimento)) : '—'}</td>
-                  <td className="dir mono">{fmtMoeda(conv(s.valor), moeda)}</td>
-                  <td className="dir mono">{fmtMoeda(conv(s.valor * s.qtd), moeda)}</td>
-                  <td className="dir mono">{fmtReal(s.valor * s.qtd)}</td>
+                  <td className="mono">{s.vencimento ? (s.qtd > 1 ? `${fmtDataLoc(s.vencimento, idioma)} ${T.a} ${fmtDataLoc(dataDaParcela(s, s.qtd - 1), idioma)}` : fmtDataLoc(s.vencimento, idioma)) : '—'}</td>
+                  <td className="dir mono">{fmtMoeda(conv(s.valor), moeda, idioma)}</td>
+                  <td className="dir mono">{fmtMoeda(conv(s.valor * s.qtd), moeda, idioma)}</td>
+                  <td className="dir mono">{fmtReais(s.valor * s.qtd, idioma)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr><td colSpan={4}><strong>Total da proposta</strong></td><td className="dir mono"><strong>{fmtMoeda(conv(resultado.proposta.total), moeda)}</strong></td><td className="dir mono">{fmtReal(resultado.proposta.total)}</td></tr>
-              <tr><td colSpan={4}>Valor presente (PV) da proposta</td><td className="dir mono">{fmtMoeda(conv(resultado.proposta.vpl), moeda)}</td><td className="dir mono">{fmtReal(resultado.proposta.vpl)}</td></tr>
-              <tr><td colSpan={4}>Preço de tabela da unidade</td><td className="dir mono">{fmtMoeda(conv(resultado.preco), moeda)}</td><td className="dir mono">{fmtReal(resultado.preco)}</td></tr>
+              <tr><td colSpan={4}><strong>{T.totalProposta}</strong></td><td className="dir mono"><strong>{fmtMoeda(conv(resultado.proposta.total), moeda, idioma)}</strong></td><td className="dir mono">{fmtReais(resultado.proposta.total, idioma)}</td></tr>
+              <tr><td colSpan={4}>{T.pv}</td><td className="dir mono">{fmtMoeda(conv(resultado.proposta.vpl), moeda, idioma)}</td><td className="dir mono">{fmtReais(resultado.proposta.vpl, idioma)}</td></tr>
+              <tr><td colSpan={4}>{T.precoTabela}</td><td className="dir mono">{fmtMoeda(conv(resultado.preco), moeda, idioma)}</td><td className="dir mono">{fmtReais(resultado.preco, idioma)}</td></tr>
             </tfoot>
           </table>
-          <p className="dica">Simulação: o contrato e os boletos são sempre em reais. Os valores em {nomeMoeda(moeda).toLowerCase()} mudam com a cotação.</p>
+          <p className="dica" lang={idioma}>{T.nota(nomeNoIdioma(moeda))}</p>
         </div>
       )}
     </details>

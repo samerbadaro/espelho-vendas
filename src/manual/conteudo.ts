@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Propostas: resumo por status e tabela no idioma do cliente', itens: ['No topo de Propostas, os quadros mostram quantas propostas há em cada status; clique num quadro para filtrar.', 'Na simulação em moeda estrangeira, a tabela sai no idioma da moeda (ou no que você escolher em “Idioma da tabela”).'] },
   { data: '09/12/2026', titulo: 'Proposta em moeda estrangeira', itens: ['Na proposta, “Simulação em moeda estrangeira” converte o fluxo para dólar, euro ou outra moeda, pela cotação do dia (Banco Central Europeu) ou por uma cotação que você digitar.'] },
   { data: '09/12/2026', titulo: 'Financiamento direto', papeis: ['admin'], itens: ['O administrador pode parcelar o financiamento em parcelas mensais depois da entrega. No PV, o saldo inteiro conta no mês do financiamento da tabela, qualquer que seja o prazo.'] },
   { data: '09/12/2026', titulo: 'Envio manual pela D4Sign', papeis: EQUIPE, itens: ['No envelope, “Enviar manualmente pela D4Sign” gera o PDF e a lista de assinantes para enviar pelo painel da D4Sign; depois, cole o link do documento e clique em “Vincular”.', 'Os avisos da D4Sign (cada assinatura, conclusão, cancelamento) não gastam mais chamadas da cota de 10 por hora.'] },
@@ -691,11 +692,19 @@ export const CAPITULOS: Capitulo[] = [
         ],
       },
       {
+        titulo: 'Resumo por status na lista',
+        passos: [
+          'No topo de Propostas, cada quadro mostra quantas propostas há em cada status: Todas, Rascunho, Em análise, Devolvida para ajuste, Aprovada, Recusada e Cancelada. A proposta conjunta conta uma vez.',
+          'Clique num quadro para ver só as propostas daquele status. Clique de novo (ou em “Todas”) para tirar o filtro. “Todas” deixa de fora as canceladas.',
+        ],
+      },
+      {
         titulo: 'Simulação em moeda estrangeira',
         passos: [
           'Na proposta, abaixo do gráfico do fluxo, abra “Simulação em moeda estrangeira”. Escolha “US$ dólar americano”, “€ euro” ou outra moeda em “Outra moeda” (libra, iene, franco suíço, dólar canadense, yuan e as demais com cotação do Banco Central Europeu).',
           'O sistema busca a cotação do dia e mostra a data e a fonte. Para simular com outra cotação, digite-a no campo “Cotação”; “Usar a do dia” volta para a automática. Moeda sem cotação automática: digite a cotação.',
           'A tabela mostra cada série, o total, o valor presente (PV) e o preço de tabela na moeda escolhida, com o valor em reais ao lado.',
+          'A tabela sai no idioma da moeda (dólar americano em inglês, iene em japonês, yuan em chinês…), com datas e números no formato do país. Para mostrar a um cliente de outro país, troque em “Idioma da tabela” (português, inglês, espanhol, francês, alemão, italiano, português de Portugal, japonês ou chinês).',
           'É só simulação: a proposta, o contrato e os boletos continuam em reais.',
         ],
       },
