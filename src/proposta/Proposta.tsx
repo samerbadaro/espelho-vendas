@@ -19,19 +19,64 @@ function lerNumero(s: string) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+/**
+ * Conta digitada no campo, como no Excel: "8.537,44*4", "=(17937,19+5979,07)/2", "1000 x 3".
+ * Aceita + - * / ( ) e também x, × e ÷. Sem operador, é só o número. Devolve NaN se a conta não fechar.
+ */
+export function lerConta(entrada: string): number {
+  const t = entrada.trim().replace(/^=/, '').replace(/[x×X]/g, '*').replace(/÷/g, '/').replace(/\s+/g, '').replace(/R\$/gi, '');
+  if (!t) return NaN;
+  if (!/[+*/()]/.test(t) && !/.-/.test(t)) return lerNumero(t);
+  let i = 0;
+  const numero = (): number => {
+    const m = /^[\d.,]+/.exec(t.slice(i));
+    if (!m) return NaN;
+    i += m[0].length;
+    return lerNumero(m[0]);
+  };
+  const fator = (): number => {
+    if (t[i] === '-') { i++; return -fator(); }
+    if (t[i] === '+') { i++; return fator(); }
+    if (t[i] === '(') { i++; const v = soma(); if (t[i] !== ')') return NaN; i++; return v; }
+    return numero();
+  };
+  const produto = (): number => {
+    let v = fator();
+    while (t[i] === '*' || t[i] === '/') { const op = t[i++]; const d = fator(); v = op === '*' ? v * d : v / d; }
+    return v;
+  };
+  const soma = (): number => {
+    let v = produto();
+    while (t[i] === '+' || t[i] === '-') { const op = t[i++]; const d = produto(); v = op === '+' ? v + d : v - d; }
+    return v;
+  };
+  const v = soma();
+  return i === t.length && Number.isFinite(v) ? v : NaN;
+}
+
 function CelulaNumero({ valor, casas = 2, aoMudar, rotulo }: { valor: number; casas?: number; aoMudar: (n: number) => void; rotulo: string }) {
   const [texto, setTexto] = useState<string | null>(null);
+  // prévia do resultado quando o campo tem uma conta
+  const conta = texto !== null && /[+*/()x×÷=]|\d\s*-/.test(texto.replace(/^-/, '')) ? lerConta(texto) : null;
   return (
-    <input
-      className="celula num"
-      aria-label={rotulo}
-      inputMode="decimal"
-      value={texto ?? (Number.isFinite(valor) ? fmtNum(valor, casas) : '')}
-      onFocus={(e) => { setTexto(Number.isFinite(valor) ? fmtNum(valor, casas).replace(/\./g, '') : ''); requestAnimationFrame(() => e.target.select()); }}
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={() => { if (texto !== null) { const n = lerNumero(texto); if (!Number.isNaN(n)) aoMudar(n); } setTexto(null); }}
-      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setTexto(null); (e.target as HTMLInputElement).blur(); } }}
-    />
+    <span className="celula-conta">
+      <input
+        className="celula num"
+        aria-label={rotulo}
+        inputMode="decimal"
+        title="Aceita conta: 8.537,44*4 ou (1000+500)/2"
+        value={texto ?? (Number.isFinite(valor) ? fmtNum(valor, casas) : '')}
+        onFocus={(e) => { setTexto(Number.isFinite(valor) ? fmtNum(valor, casas).replace(/\./g, '') : ''); requestAnimationFrame(() => e.target.select()); }}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={() => { if (texto !== null) { const n = lerConta(texto); if (!Number.isNaN(n)) aoMudar(Math.round(n * 10 ** casas) / 10 ** casas); } setTexto(null); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setTexto(null); (e.target as HTMLInputElement).blur(); } }}
+      />
+      {conta !== null && (
+        <span className={`conta-previa${Number.isNaN(conta) ? ' invalida' : ''}`} aria-live="polite">
+          {Number.isNaN(conta) ? 'conta incompleta' : `= ${fmtNum(conta, casas)}`}
+        </span>
+      )}
+    </span>
   );
 }
 
