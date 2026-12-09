@@ -200,6 +200,10 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const [modoContra, setModoContra] = useState(false);
   /** mostrar a proposta original do corretor (em vez da contraproposta) */
   const [verOriginal, setVerOriginal] = useState(false);
+  /** equipe: imobiliária/corretor escolhidos antes da primeira gravação (072) */
+  const [atribuirPara, setAtribuirPara] = useState<Atribuicao | null>(null);
+  /** administrador: desfazer a aprovação para alterar o fluxo (072) */
+  const [reabrindo, setReabrindo] = useState(false);
   /** unidades reservadas para pastas que o corretor/imobiliária enxerga (070): também podem ser simuladas */
   const [minhasReservas, setMinhasReservas] = useState<Set<string>>(new Set());
 
@@ -321,8 +325,19 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     coordenacao: estado!.coordenacaoPct, coordenacaoParcelas: estado!.coordenacaoParcelas, diasVencimento: ctx.comercial.dias_vencimento, observacoes: obs,
   });
 
-  /** Grava a proposta (ou as propostas do grupo). Devolve o id para abrir e o grupo, se houver. */
+  /** Grava a proposta e, na primeira gravação, aplica a imobiliária/corretor escolhidos pela equipe. */
   const salvar = async (): Promise<{ id: string; grupo: string | null } | null> => {
+    const r = await gravar();
+    if (r && !proposta && atribuirPara) {
+      const { error } = await supabase.rpc('atribuir_proposta', { p_id: r.id, p_imobiliaria: atribuirPara.imob, p_corretor: atribuirPara.corretor || null });
+      if (error) avisar(`Proposta salva, mas não foi possível atribuir: ${traduzirErro(error.message, error.hint)}`, 'erro');
+      else setAtribuirPara(null);
+    }
+    return r;
+  };
+
+  /** Grava a proposta (ou as propostas do grupo). Devolve o id para abrir e o grupo, se houver. */
+  const gravar = async (): Promise<{ id: string; grupo: string | null } | null> => {
     if (!estado) return null;
     setSalvando(true);
     try {
@@ -465,6 +480,28 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     carregar();
   };
 
+  /** Administrador: desfaz a aprovação para alterar o fluxo (072). */
+  const reabrir = async () => {
+    if (!proposta) return;
+    if (!motivo.trim()) { avisar('Informe o motivo da alteração.', 'erro'); return; }
+    if (!(await confirmar({
+      titulo: 'Desfazer a aprovação para alterar?',
+      texto: `A proposta volta para "Devolvida" e a unidade ${alvo.unidade.numero} volta para "Proposta enviada" no espelho. Minutas de contrato já emitidas serão canceladas e a conferência do pagamento precisa ser feita de novo. Depois de alterar, clique em "Enviar para análise": a aprovação segue a alçada de novo.`,
+      confirmar: 'Desfazer aprovação e alterar',
+    }))) return;
+    setSalvando(true);
+    const { error } = await supabase.rpc('reabrir_proposta', { p_id: proposta.id, p_motivo: motivo.trim() });
+    setSalvando(false);
+    if (error) {
+      avisar(error.message.includes('ENVELOPE_ATIVO') || error.message.includes('CONTRATO_ENVIADO') || error.message.includes('PROPOSTA_EM_GRUPO')
+        ? error.hint ?? traduzirErro(error.message) : traduzirErro(error.message, error.hint), 'erro');
+      return;
+    }
+    setReabrindo(false); setMotivo('');
+    avisar('Aprovação desfeita. Altere o fluxo e envie para análise.');
+    carregar();
+  };
+
   /** Corretor: o cliente aceitou a contraproposta sem alterar — aprova na hora. */
   const aceitarContra = async () => {
     if (!proposta) return;
@@ -584,6 +621,25 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         <div className={`cartao aviso-prop ${propostaVista.status}`}><strong>{rotuloProposta(propostaVista.status)}:</strong> {propostaVista.motivo_analise}</div>
       )}
 
+      {perfil.papel === 'admin' && proposta && propostaVista?.status === 'aprovada' && !grupoId && (
+        reabrindo ? (
+          <div className="cartao">
+            <strong>Alterar proposta aprovada</strong>
+            <p className="dica">A aprovação é desfeita e a proposta volta para "Devolvida" para você alterar o fluxo. Minutas de contrato já emitidas são canceladas. Não é possível se o contrato já foi enviado para assinatura.</p>
+            <label className="campo-motivo">Motivo da alteração (fica no histórico)
+              <textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
+            </label>
+            <div className="botoes-linha">
+              <button className="botao" onClick={() => { setReabrindo(false); setMotivo(''); }}>Voltar</button>
+              <button className="botao perigo" onClick={reabrir} disabled={salvando}>Desfazer aprovação e alterar</button>
+            </div>
+          </div>
+        ) : (
+          <div className="botoes-linha direita">
+            <button className="botao pequeno" onClick={() => { setReabrindo(true); setAnalise(null); setMotivo(''); }} title="Desfaz a aprovação para alterar o fluxo (não vale com contrato enviado para assinatura)">Alterar proposta aprovada</button>
+          </div>
+        )
+      )}
       {equipe && proposta && propostaVista?.status === 'enviada' && (conjunta || !grupoId) && !modoContra && (
         <div className="cartao analise-prop">
           <strong>{grupoId ? 'Análise da proposta conjunta (vale para todas as unidades)' : 'Análise da equipe'}</strong>
@@ -697,6 +753,9 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         </label>
         )}
       </div>
+      {equipe && (!proposta || propostaVista?.status !== 'cancelada') && (
+        <AtribuicaoProposta proposta={proposta} pasta={pasta} pendente={atribuirPara} aoEscolher={setAtribuirPara} aoMudar={carregar} />
+      )}
       {soSimula && editavel && (
         <p className="dica prop-simulacao">Simulação: monte o fluxo e clique em “Salvar rascunho”. A equipe de vendas abre o rascunho, ajusta se for preciso, vincula a pasta e envia para aprovação.</p>
       )}
@@ -882,6 +941,94 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
           <TabelasVenda />
         </>
       )}
+    </div>
+  );
+}
+
+// =====================================================================
+// Imobiliária e corretor da proposta (equipe, 072): a simulação feita no perfil
+// da equipe passa a ser de uma imobiliária (e de um corretor dela), que a vê na lista.
+// =====================================================================
+interface Atribuicao { imob: string; corretor: string; rotulo: string }
+
+function AtribuicaoProposta({ proposta, pasta, pendente, aoEscolher, aoMudar }: {
+  proposta: PropostaSalva | null; pasta?: PastaResumo; pendente: Atribuicao | null;
+  aoEscolher: (a: Atribuicao | null) => void; aoMudar: () => void;
+}) {
+  const { avisar } = useDialogos();
+  const [imobs, setImobs] = useState<{ id: string; nome: string; ativa: boolean }[]>([]);
+  const [aberto, setAberto] = useState(false);
+  const [imob, setImob] = useState('');
+  const [corretor, setCorretor] = useState('');
+  const [corretores, setCorretores] = useState<{ user_id: string; nome: string }[]>([]);
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    supabase.from('imobiliarias').select('id, nome, ativa').order('nome')
+      .then(({ data }) => setImobs((data as { id: string; nome: string; ativa: boolean }[]) ?? []));
+  }, []);
+  useEffect(() => {
+    setCorretores([]);
+    if (!imob) return;
+    supabase.from('perfis').select('user_id, nome, email').eq('papel', 'corretor').eq('imobiliaria_id', imob)
+      .then(({ data }) => setCorretores(((data as { user_id: string; nome: string | null; email: string }[]) ?? [])
+        .map((c) => ({ user_id: c.user_id, nome: c.nome || c.email })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))));
+  }, [imob]);
+
+  const nomeImob = (id: string | null | undefined) => (id ? imobs.find((i) => i.id === id)?.nome ?? '…' : 'Direto (sem imobiliária)');
+  const atual = proposta
+    ? `${nomeImob(proposta.imobiliaria_id)}${proposta.criado_por_nome ? ` · ${proposta.criado_por_nome}` : ''}`
+    : pendente?.rotulo ?? 'Direto (sem imobiliária): só a equipe vê';
+  const imobPasta = pasta?.imobiliaria_id ?? '';
+  const opcoes = imobs.filter((i) => (imobPasta ? i.id === imobPasta : i.ativa || i.id === proposta?.imobiliaria_id));
+
+  const abrir = () => {
+    const ini = imobPasta || (proposta ? proposta.imobiliaria_id ?? '' : pendente?.imob ?? '');
+    setImob(ini);
+    setCorretor(proposta ? '' : pendente?.corretor ?? '');
+    setAberto(true);
+  };
+  const aplicar = async () => {
+    if (!imob) { avisar('Escolha a imobiliária.', 'erro'); return; }
+    const nomeCorretor = corretores.find((c) => c.user_id === corretor)?.nome;
+    const rotulo = `${nomeImob(imob)}${nomeCorretor ? ` · ${nomeCorretor}` : ' (sem corretor)'}`;
+    if (!proposta) { aoEscolher({ imob, corretor, rotulo }); setAberto(false); return; }
+    setSalvando(true);
+    const { error } = await supabase.rpc('atribuir_proposta', { p_id: proposta.id, p_imobiliaria: imob, p_corretor: corretor || null });
+    setSalvando(false);
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
+    avisar(`Proposta atribuída a ${rotulo}.`);
+    setAberto(false); aoMudar();
+  };
+
+  if (!aberto) return (
+    <p className="sub prop-atribuicao">
+      Imobiliária e corretor: <strong>{atual}</strong>{' '}
+      <button type="button" className="botao pequeno" onClick={abrir}>Atribuir</button>
+      {!proposta && pendente && <span className="dica"> Aplicado ao salvar.</span>}
+    </p>
+  );
+  return (
+    <div className="cartao prop-atribuicao">
+      <h3>Atribuir proposta</h3>
+      <p className="dica">A imobiliária (e o corretor, se escolhido) passam a ver a proposta na lista deles.{imobPasta ? ' Com pasta vinculada, a imobiliária é a da pasta.' : ''}</p>
+      <div className="grade-campos">
+        <label>Imobiliária
+          <select value={imob} onChange={(e) => { setImob(e.target.value); setCorretor(''); }} disabled={!!imobPasta}>
+            <option value="">Escolha…</option>
+            {opcoes.map((i) => <option key={i.id} value={i.id}>{i.nome}{i.ativa ? '' : ' (inativa)'}</option>)}
+          </select>
+        </label>
+        <label>Corretor
+          <select value={corretor} onChange={(e) => setCorretor(e.target.value)} disabled={!imob}>
+            <option value="">Sem corretor (só a imobiliária)</option>
+            {corretores.map((c) => <option key={c.user_id} value={c.user_id}>{c.nome}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="botoes-linha">
+        <button type="button" className="botao" onClick={() => setAberto(false)}>Cancelar</button>
+        <button type="button" className="botao principal" disabled={salvando || !imob} onClick={aplicar}>{salvando ? 'Atribuindo…' : 'Atribuir'}</button>
+      </div>
     </div>
   );
 }

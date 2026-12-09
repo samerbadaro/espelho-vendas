@@ -151,6 +151,12 @@ const ERROS: Record<string, string> = {
   CONTRAPROPOSTA_ALTERADA: 'A proposta foi alterada depois da contraproposta: envie para análise.',
   GRUPO_INCOMPLETO: 'A contraproposta precisa trazer todas as unidades da proposta conjunta.',
   PERMUTA_SEM_OBSERVACAO: 'Descreva a permuta nas observações da proposta antes de enviar.',
+  IMOBILIARIA_DIFERENTE_DA_PASTA: 'A imobiliária precisa ser a mesma da pasta vinculada.',
+  IMOBILIARIA_INVALIDA: 'Escolha a imobiliária.',
+  CORRETOR_INVALIDO: 'Esse corretor não é da imobiliária escolhida.',
+  PROPOSTA_CANCELADA: 'A proposta está cancelada.',
+  CONTRATO_ENVIADO: 'Não é possível alterar a proposta.',
+  PROPOSTA_NAO_APROVADA: 'A proposta não está aprovada.',
 };
 /** Mensagem para o usuário; quando o banco manda uma explicação (hint), ela vem junto. */
 export const traduzirErro = (msg: string, hint?: string | null) => {
