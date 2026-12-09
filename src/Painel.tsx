@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import type { Session } from '@supabase/supabase-js';
 import {
   Home, FileSignature, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap, ScrollText, Megaphone, BookOpen,
-  LineChart, PenLine, Table2,
+  LineChart, PenLine, Table2, Lightbulb, MessagesSquare,
   FileSpreadsheet, FileText,
 } from 'lucide-react';
 import {
@@ -30,6 +30,7 @@ import { TabelaVendasPagina } from './TabelaVendasPagina';
 import { FluxoConsolidado } from './proposta/Fluxo';
 import { PainelAssinaturas } from './contrato/Assinaturas';
 import { ListaContratos, PaginaContrato } from './contrato/Contratos';
+import { NovaSugestao, PaginaSugestoes, useAvisoSugestoes } from './Sugestoes';
 import { useRota, ir, CAMPOS_PERFIL, formatarCPF, formatarCNPJ, cpfValido, cnpjValido, nomeCompleto, ERROS_CADASTRO, type Perfil } from './util';
 import { Logo, useMarca, useDialogos, useSaidaPorInatividade } from './ui';
 
@@ -337,6 +338,15 @@ function Casca({ perfil }: { perfil: Perfil }) {
       .then(({ data }) => setImob((data as { nome: string } | null)?.nome ?? ''));
   }, [equipe, recepcao]);
   useEffect(() => setMenuAberto(false), [rota]);
+  // Sugestões (073): só o responsável vê e responde todas; os demais acompanham as suas
+  const [responsavelSug, setResponsavelSug] = useState(false);
+  const [sugerindo, setSugerindo] = useState(false);
+  useEffect(() => {
+    if (recepcao) return;
+    supabase.rpc('eh_responsavel_sugestoes').then(({ data }) => setResponsavelSug(data === true));
+  }, [recepcao]);
+  const [versaoSug, setVersaoSug] = useState(0);
+  const avisoSug = useAvisoSugestoes(recepcao ? null : perfil, responsavelSug, `${rota}#${versaoSug}`);
   useTitulo(marca.nome_empreendimento ? `Painel, ${marca.nome_empreendimento}` : undefined);
 
   const sair = useCallback(() => {
@@ -350,6 +360,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
     const m = new Set<ModuloManual>();
     const add = (cond: boolean, ...k: ModuloManual[]) => { if (cond) k.forEach((x) => m.add(x)); };
     if (p === 'recepcao') { add(meetingAtivo, 'meeting'); return m; }
+    add(true, 'sugestoes');
     if (p === 'admin' || p === 'vendas') {
       add(true, 'inicio', 'espelho');
       add(tvAtiva, 'tv');
@@ -417,6 +428,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const idContrato = atual.match(/^\/painel\/contratos\/([^/]+)$/)?.[1];
   const catPortal = atual.match(/^\/painel\/portal(?:\/([a-z_]+))?$/);
   if (atual === '/painel/manual') pagina = <Manual papel={perfil.papel as PapelManual} modulosDe={modulosDe} />;
+  else if (atual === '/painel/sugestoes' && !recepcao) pagina = <PaginaSugestoes key={versaoSug} perfil={perfil} responsavel={responsavelSug} aoSugerir={() => setSugerindo(true)} />;
   else if (recepcao) pagina = meetingAtivo ? <Recepcao /> : <Aviso texto="O Meeting não está liberado no momento. Fale com a equipe de vendas." />;
   else if (idLead && (leadsLigados || (admin && leadsVisiveis))) pagina = <DetalheLead key={idLead} id={idLead} perfil={perfil} />;
   else if (atual === '/painel/leads' && leadsVisiveis) pagina = <Leads perfil={perfil} />;
@@ -467,9 +479,14 @@ function Casca({ perfil }: { perfil: Perfil }) {
             </a>
           ))}
         </nav>
-        {equipe && (
+        {!recepcao && (
           <div className="lateral-links">
-            {tvAtiva && <a href="/tv" target="_blank" rel="noreferrer"><Tv size={16} /><span>Modo TV</span></a>}
+            <button type="button" className="lateral-sugerir" onClick={() => setSugerindo(true)}><Lightbulb size={16} /><span>Sugerir melhoria</span></button>
+            <a href="/painel/sugestoes" className={ativo('/painel/sugestoes') ? 'ativo' : ''} onClick={navegar('/painel/sugestoes')}>
+              <MessagesSquare size={16} /><span>{responsavelSug ? 'Sugestões recebidas' : 'Minhas sugestões'}</span>
+              {avisoSug > 0 && <span className="lateral-aviso" title={responsavelSug ? 'Sugestões novas' : 'Respostas novas'}>{avisoSug}</span>}
+            </a>
+            {equipe && tvAtiva && <a href="/tv" target="_blank" rel="noreferrer"><Tv size={16} /><span>Modo TV</span></a>}
           </div>
         )}
         <div className="lateral-usuario">
@@ -482,6 +499,10 @@ function Casca({ perfil }: { perfil: Perfil }) {
         </div>
       </aside>
       <div className="fundo-menu so-celular" onClick={() => setMenuAberto(false)} />
+      {sugerindo && (
+        <NovaSugestao tela={atual === '/painel/sugestoes' ? 'Sugestões' : menu.find((m) => ativo(m.c))?.r ?? 'Painel'}
+          aoFechar={(enviada) => { setSugerindo(false); if (enviada) setVersaoSug((v) => v + 1); }} />
+      )}
 
       <div className="conteudo">
         <header className="barra-celular so-celular">
