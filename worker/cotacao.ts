@@ -29,17 +29,28 @@ async function ptax(moeda: 'USD' | 'EUR'): Promise<Cotacao> {
   return { moeda, valor: ult.cotacaoVenda, quando: ult.dataHoraCotacao.slice(0, 16), fonte: `Banco Central (PTAX ${ult.tipoBoletim.toLowerCase()})` };
 }
 
+async function frankfurter(): Promise<Cotacao[]> {
+  const um = async (moeda: 'USD' | 'EUR'): Promise<Cotacao> => {
+    const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${moeda}&symbols=BRL`, { headers: { accept: 'application/json' } });
+    if (!r.ok) throw new Error(`Frankfurter ${r.status}`);
+    const j = (await r.json()) as { rates?: { BRL?: number }; date?: string };
+    if (!(Number(j.rates?.BRL) > 0)) throw new Error('Frankfurter sem cotação');
+    return { moeda, valor: Number(j.rates!.BRL), quando: String(j.date ?? ''), fonte: 'Banco Central Europeu (referência do dia)' };
+  };
+  return Promise.all([um('USD'), um('EUR')]);
+}
+
 export async function apiCotacao(req: Request): Promise<Response> {
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
   const chave = new Request(new URL('/api/cotacao', req.url).toString(), { method: 'GET' });
   const guardada = cache ? await cache.match(chave) : undefined;
   if (guardada) return guardada;
   let cotacoes: Cotacao[] | null = null;
-  try { cotacoes = await awesome(); } catch { /* tenta a reserva */ }
-  if (!cotacoes) {
-    try { cotacoes = await Promise.all([ptax('USD'), ptax('EUR')]); } catch { /* sem fonte */ }
+  const falhas: string[] = [];
+  for (const fonte of [awesome, async () => Promise.all([ptax('USD'), ptax('EUR')]), frankfurter]) {
+    try { cotacoes = await fonte(); break; } catch (e) { falhas.push((e as Error).message); }
   }
-  if (!cotacoes) return new Response(JSON.stringify({ erro: 'Não foi possível buscar a cotação agora. Informe a cotação manualmente.' }), { status: 502, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  if (!cotacoes) return new Response(JSON.stringify({ erro: 'Não foi possível buscar a cotação agora. Informe a cotação manualmente.', falhas }), { status: 502, headers: { 'content-type': 'application/json; charset=utf-8' } });
   const resp = new Response(JSON.stringify({ cotacoes, buscada_em: new Date().toISOString() }), { headers: cabecalhos });
   if (cache) await cache.put(chave, resp.clone());
   return resp;
