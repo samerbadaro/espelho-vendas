@@ -53,11 +53,11 @@ function cnpjValido(v: unknown) {
 interface Chamador { id: string; papel: Papel; imobiliaria_id: string | null }
 
 /** Identifica quem chamou. Só administradores e imobiliárias (gestoras) podem gerenciar logins. */
-async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador | null> {
+async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador | 'sessao' | null> {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!token) return null;
+  if (!token) return 'sessao';
   const { data, error } = await adm.auth.getUser(token);
-  if (error || !data.user) return null;
+  if (error || !data.user) return 'sessao';
   const { data: perfil } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', data.user.id).maybeSingle();
   if (!perfil || (perfil.papel !== 'admin' && perfil.papel !== 'imobiliaria')) return null;
   if (perfil.papel === 'imobiliaria') {
@@ -243,6 +243,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   }
 
   const quem = await identificar(req, adm);
+  if (quem === 'sessao') return erro('Sua sessão expirou. Saia e entre de novo para continuar.', 401);
   if (!quem) return erro('Você não tem permissão para gerenciar logins.', 403);
 
   // Criar login
