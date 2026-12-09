@@ -51,6 +51,7 @@ async function d4(env: EnvD4, caminho: string, init: RequestInit = {}) {
 interface DocEnv { tipo: 'contrato' | 'fixo'; id: string; nome: string; versao?: number; arquivo: string; d4sign_uuid?: string | null; /** página onde o documento começa no PDF único */ pagina_inicial?: number }
 interface Envelope {
   id: string; pasta_id: string; proposta_id: string | null; d4sign_uuid: string | null; status: string; documentos: DocEnv[];
+  manual?: boolean; caminho_envio?: string | null;
 }
 
 /** Leva o envelope ao espelho: enviado → Contrato em assinatura; assinado → Vendida; cancelado → Proposta recebida. */
@@ -87,40 +88,68 @@ const idsContratos = (e: Envelope) => e.documentos.filter((d) => d.tipo === 'con
 
 /** Consulta a D4Sign, atualiza assinantes e situação; guarda o pacote assinado quando finaliza. */
 async function sincronizar(env: EnvD4, adm: SupabaseClient, e: Envelope, email: string | null) {
-  const r = (await d4(env, `/documents/${e.d4sign_uuid}/list`)) as { statusId?: string; list?: { key_signer: string; signed?: string; sign_info?: { date_signed?: string } }[] }[];
+  const r = (await d4(env, `/documents/${e.d4sign_uuid}/list`)) as { statusId?: string; list?: { key_signer: string; email?: string; signed?: string; sign_info?: { date_signed?: string } }[] }[];
   const doc = Array.isArray(r) ? r[0] : (r as unknown as { statusId?: string; list?: [] });
   const lista = doc?.list ?? [];
+  const { data: nossos } = await adm.from('envelope_assinantes').select('id, email, key_signer').eq('envelope_id', e.id);
   for (const s of lista) {
+    // envio automático: pela chave do assinante; envio manual (sem chave): pelo e-mail
+    const alvo = (nossos ?? []).find((n) => (n.key_signer && n.key_signer === s.key_signer) || (!n.key_signer && s.email && n.email === s.email.toLowerCase()));
+    if (!alvo) continue;
     await adm.from('envelope_assinantes').update({
       assinado: s.signed === '1', assinado_em: s.signed === '1' ? horaD4(s.sign_info?.date_signed) : null, atualizado_em: new Date().toISOString(),
-    }).eq('envelope_id', e.id).eq('key_signer', s.key_signer);
+      ...(alvo.key_signer ? {} : { key_signer: s.key_signer }),
+    }).eq('id', alvo.id);
   }
   const status = String(doc?.statusId ?? '');
-  if (status === '4' && e.status !== 'assinado') {
-    // pacote completo (principal + anexos + relatório de assinaturas)
-    const dl = (await d4(env, `/documents/${e.d4sign_uuid}/download`, { method: 'POST', body: JSON.stringify({ type: 'ZIP', language: 'pt' }) })) as { url?: string };
-    let caminho: string | null = null;
-    if (dl.url) {
-      const zip = await fetch(dl.url).then((x) => (x.ok ? x.arrayBuffer() : null));
-      if (zip) {
-        caminho = `${e.pasta_id}/envelope-${e.id}-assinado.zip`;
-        await adm.storage.from('contratos').upload(caminho, zip, { contentType: 'application/zip', upsert: true });
-      }
-    }
-    const agora = new Date().toISOString();
-    await adm.from('envelopes').update({ status: 'assinado', assinado_em: agora, caminho_assinado: caminho }).eq('id', e.id);
-    await espelho(adm, e, 'assinado', email);
-    const ids = idsContratos(e);
-    if (ids.length) await adm.from('contratos').update({ assinatura: 'assinado', assinado_em: agora }).in('id', ids);
-    await historico(adm, e.pasta_id, 'Envelope assinado por todos', { documentos: e.documentos.length }, email);
-  } else if (status === '6' && e.status !== 'cancelado') {
-    await adm.from('envelopes').update({ status: 'cancelado', cancelado_em: new Date().toISOString(), cancelado_por: 'D4Sign' }).eq('id', e.id);
-    if (e.status === 'enviado') await espelho(adm, e, 'cancelado', email);
-    const ids = idsContratos(e);
-    if (ids.length) await adm.from('contratos').update({ assinatura: 'nao_enviado' }).in('id', ids);
-    await historico(adm, e.pasta_id, 'Envelope cancelado na D4Sign', {}, email);
-  }
+  if (status === '4' && e.status !== 'assinado') await concluir(env, adm, e, email);
+  else if (status === '6' && e.status !== 'cancelado') await canceladoNaD4(adm, e, email);
   return { status, assinados: lista.filter((s) => s.signed === '1').length, total: lista.length };
+}
+
+/** Todos assinaram: marca o envelope e tenta baixar o pacote (1 chamada; se a cota da hora acabou, baixa depois). */
+async function concluir(env: EnvD4, adm: SupabaseClient, e: Envelope, email: string | null) {
+  const agora = new Date().toISOString();
+  await adm.from('envelopes').update({ status: 'assinado', assinado_em: agora }).eq('id', e.id);
+  await adm.from('envelope_assinantes').update({ assinado: true, assinado_em: agora, atualizado_em: agora }).eq('envelope_id', e.id).eq('assinado', false);
+  await espelho(adm, e, 'assinado', email);
+  const ids = idsContratos(e);
+  if (ids.length) await adm.from('contratos').update({ assinatura: 'assinado', assinado_em: agora }).in('id', ids);
+  await historico(adm, e.pasta_id, 'Envelope assinado por todos', { documentos: e.documentos.length }, email);
+  await baixarPacote(env, adm, { ...e, status: 'assinado' }).catch(() =>
+    historico(adm, e.pasta_id, 'Pacote assinado será baixado mais tarde', { motivo: 'limite de chamadas da D4Sign' }, email).catch(() => null));
+}
+
+/** Pacote completo (principal + anexos + relatório de assinaturas) para o armazenamento do sistema. */
+export async function baixarPacote(env: EnvD4, adm: SupabaseClient, e: Envelope) {
+  const dl = (await d4(env, `/documents/${e.d4sign_uuid}/download`, { method: 'POST', body: JSON.stringify({ type: 'ZIP', language: 'pt' }) })) as { url?: string };
+  if (!dl.url) throw new ErroD4('A D4Sign ainda está preparando o pacote.');
+  const zip = await fetch(dl.url).then((x) => (x.ok ? x.arrayBuffer() : null));
+  if (!zip) throw new ErroD4('Não foi possível baixar o pacote assinado.');
+  const caminho = `${e.pasta_id}/envelope-${e.id}-assinado.zip`;
+  await adm.storage.from('contratos').upload(caminho, zip, { contentType: 'application/zip', upsert: true });
+  await adm.from('envelopes').update({ caminho_assinado: caminho }).eq('id', e.id);
+}
+
+async function canceladoNaD4(adm: SupabaseClient, e: Envelope, email: string | null) {
+  await adm.from('envelopes').update({ status: 'cancelado', cancelado_em: new Date().toISOString(), cancelado_por: 'D4Sign' }).eq('id', e.id);
+  if (e.status === 'enviado') await espelho(adm, e, 'cancelado', email);
+  const ids = idsContratos(e);
+  if (ids.length) await adm.from('contratos').update({ assinatura: 'nao_enviado' }).in('id', ids);
+  await historico(adm, e.pasta_id, 'Envelope cancelado na D4Sign', {}, email);
+}
+
+/** Pacotes assinados que não foram baixados na hora (cota da D4Sign): um por vez, de madrugada (cron). */
+export async function baixarPacotesPendentes(env: EnvD4) {
+  if (!env.D4SIGN_TOKEN || !env.SUPABASE_SECRET_KEY) return;
+  const hora = Number(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(new Date()));
+  if (hora >= 6 && hora < 22) return;
+  const minuto = new Date().getUTCMinutes();
+  if (minuto % 10 !== 0) return; // no máximo 6 por hora, longe do limite
+  const adm = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data } = await adm.from('envelopes').select('*').eq('status', 'assinado').is('caminho_assinado', null).not('d4sign_uuid', 'is', null).order('assinado_em').limit(1);
+  const e = (data ?? [])[0] as Envelope | undefined;
+  if (e) await baixarPacote(env, adm, e).then(() => historico(adm, e.pasta_id, 'Pacote assinado baixado', {}, 'D4Sign')).catch(() => null);
 }
 
 const telefone = (t: string) => { const d = t.replace(/\D/g, ''); return d ? `+${d.startsWith('55') ? d : `55${d}`}` : ''; };
@@ -218,6 +247,22 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
         docs.push({ ...resto, pagina_inicial: inicio });
       }
       const bytes = await unico.save();
+      const limposDe = (ds: DocEnv[]) => ds.map(({ tipo, id, nome, versao, arquivo, d4sign_uuid, pagina_inicial }) => ({ tipo, id, nome, versao, arquivo, d4sign_uuid, pagina_inicial }));
+
+      // envio manual: o PDF fica no sistema para baixar e subir no painel da D4Sign (nenhuma chamada à API aqui)
+      if (corpo.manual === true) {
+        const caminhoEnvio = `${pasta}/envelope-manual-${Date.now()}.pdf`;
+        const up = await adm.storage.from('contratos').upload(caminhoEnvio, bytes, { contentType: 'application/pdf', upsert: true });
+        if (up.error) return erro('Não foi possível guardar o PDF do envelope. Tente de novo.', 500);
+        const { data: env_, error: errEnv } = await adm.from('envelopes').insert({
+          pasta_id: pasta, proposta_id: proposta, documentos: limposDe(docs), criado_por: email, manual: true, caminho_envio: caminhoEnvio, nome_envio: nomeEnvelope,
+        }).select('id').single();
+        if (errEnv || !env_) return erro(`Não foi possível registrar o envelope (${errEnv?.message ?? 'sem retorno'}).`, 500);
+        await adm.from('contratos').update({ assinatura: 'preparado' }).in('id', idsC);
+        await historico(adm, pasta, 'Envelope preparado para envio manual pela D4Sign', { documentos: docs.map((d) => d.nome) }, email);
+        return json({ ok: true, envelope: env_.id });
+      }
+
       const uuidCofre = await cofre(env, adm);
       const fd = new FormData();
       fd.append('file', new File([bytes], nomeEnvelope, { type: 'application/pdf' }));
@@ -227,7 +272,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       const origem = new URL(req.url).origin;
       const falhaAviso = await d4(env, `/documents/${principal.uuid}/webhooks`, { method: 'POST', body: JSON.stringify({ url: `${origem}/api/d4sign/webhook` }) })
         .then(() => null, (x: unknown) => (x instanceof Error ? x.message : String(x)));
-      const limpos = docs.map(({ tipo, id, nome, versao, arquivo, d4sign_uuid, pagina_inicial }) => ({ tipo, id, nome, versao, arquivo, d4sign_uuid, pagina_inicial }));
+      const limpos = limposDe(docs);
       const { data: env_, error: errEnv } = await adm.from('envelopes').insert({
         pasta_id: pasta, proposta_id: proposta, d4sign_uuid: principal.uuid, documentos: limpos, criado_por: email,
       }).select('id').single();
@@ -253,7 +298,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
 
     if (acao === 'descartar') {
       if (e.status !== 'preparado') return erro('Só dá para descartar antes de enviar aos assinantes.');
-      await d4(env, `/documents/${e.d4sign_uuid}/cancel`, { method: 'POST', body: JSON.stringify({ comment: 'Descartado antes do envio (ajuste).' }) }).catch(() => null);
+      if (e.d4sign_uuid) await d4(env, `/documents/${e.d4sign_uuid}/cancel`, { method: 'POST', body: JSON.stringify({ comment: 'Descartado antes do envio (ajuste).' }) }).catch(() => null);
       await adm.from('envelopes').update({ status: 'cancelado', cancelado_em: new Date().toISOString(), cancelado_por: email }).eq('id', e.id);
       const ids = idsContratos(e);
       if (ids.length) await adm.from('contratos').update({ assinatura: 'nao_enviado' }).in('id', ids);
@@ -261,7 +306,42 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       return json({ ok: true });
     }
 
+    // envio manual: o documento foi enviado pelo painel da D4Sign; aqui só se vincula (1 chamada: o aviso automático)
+    if (acao === 'vincular') {
+      if (!e.manual || e.status !== 'preparado') return erro('Este envelope não está aguardando vínculo.');
+      const uuid = (String(corpo.d4sign || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? '').toLowerCase();
+      if (!uuid) return erro('Cole o link do documento na D4Sign (ou o código dele, com 36 caracteres).');
+      const { data: outro } = await adm.from('envelopes').select('id').eq('d4sign_uuid', uuid).maybeSingle();
+      if (outro) return erro('Esse documento da D4Sign já está vinculado a outro envelope.');
+      const lista = (Array.isArray(corpo.assinantes) ? corpo.assinantes : []) as { papel: string; nome: string; email: string; whatsapp?: string; canal?: string; ordem: number; testemunha?: boolean }[];
+      if (!lista.length) return erro('Informe os assinantes.');
+      if (lista.some((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((a.email || '').trim()))) return erro('Todo assinante precisa de um e-mail válido (o mesmo usado na D4Sign).');
+      const origem = new URL(req.url).origin;
+      try {
+        await d4(env, `/documents/${uuid}/webhooks`, { method: 'POST', body: JSON.stringify({ url: `${origem}/api/d4sign/webhook` }) });
+      } catch (x) {
+        const m = (x as Error).message;
+        if (/limitou/.test(m)) throw x;
+        return erro(`A D4Sign não aceitou esse documento (${m}). Confira se o link é do documento já enviado, na conta da Casa 7.`);
+      }
+      const ordenada = [...lista].sort((a, b) => Number(a.ordem) - Number(b.ordem));
+      await adm.from('envelope_assinantes').delete().eq('envelope_id', e.id);
+      await adm.from('envelope_assinantes').insert(ordenada.map((a, i) => ({
+        envelope_id: e.id, ordem: Number(a.ordem) || i + 1, papel: a.papel, nome: a.nome, email: a.email.trim().toLowerCase(),
+        whatsapp: a.canal === 'whatsapp' ? telefone(a.whatsapp || '') : null, canal: a.canal === 'whatsapp' ? 'whatsapp' : 'email', key_signer: null,
+      })));
+      const agora = new Date().toISOString();
+      const docs = e.documentos.map((d) => ({ ...d, d4sign_uuid: uuid }));
+      await adm.from('envelopes').update({ d4sign_uuid: uuid, status: 'enviado', enviado_em: agora, documentos: docs }).eq('id', e.id);
+      await espelho(adm, e, 'enviado', email);
+      const ids = idsContratos(e);
+      if (ids.length) await adm.from('contratos').update({ assinatura: 'enviado', enviado_assinatura_em: agora }).in('id', ids);
+      await historico(adm, e.pasta_id, 'Envelope enviado manualmente pela D4Sign e vinculado', { assinantes: ordenada.length, d4sign: uuid }, email);
+      return json({ ok: true });
+    }
+
     if (acao === 'enviar') {
+      if (e.manual) return erro('Este envelope é de envio manual: envie pelo painel da D4Sign e vincule aqui.');
       if (e.status !== 'preparado') return erro('Este envelope já foi enviado.');
       const lista = (Array.isArray(corpo.assinantes) ? corpo.assinantes : []) as { papel: string; nome: string; email: string; whatsapp?: string; canal?: string; ordem: number; testemunha?: boolean }[];
       if (!lista.length) return erro('Informe os assinantes.');
@@ -299,6 +379,11 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
     }
 
     if (acao === 'sincronizar') return json({ ok: true, ...(await sincronizar(env, adm, e, email)) });
+    if (acao === 'baixar_pacote') {
+      if (e.status !== 'assinado') return erro('O envelope ainda não foi assinado por todos.');
+      await baixarPacote(env, adm, e);
+      return json({ ok: true });
+    }
 
     if (acao === 'reenviar') {
       const { data: a } = await adm.from('envelope_assinantes').select('*').eq('id', Number(corpo.assinante)).eq('envelope_id', e.id).maybeSingle();
@@ -365,14 +450,14 @@ export async function webhookD4Sign(req: Request, env: EnvD4): Promise<Response>
   if (req.method !== 'POST' || !env.SUPABASE_SECRET_KEY || !env.D4SIGN_TOKEN) return new Response('ok');
   // A D4Sign manda o aviso em FORM-DATA (multipart): uuid, type_post, message. Aceita também JSON e urlencoded.
   const tipoConteudo = req.headers.get('content-type') || '';
-  let uuid = '', tipoPost = '';
+  let uuid = '', tipoPost = '', emailAviso = '';
   if (/multipart\/form-data|x-www-form-urlencoded/i.test(tipoConteudo)) {
     const f = await req.formData().catch(() => null);
-    uuid = String(f?.get('uuid') ?? ''); tipoPost = String(f?.get('type_post') ?? '');
+    uuid = String(f?.get('uuid') ?? ''); tipoPost = String(f?.get('type_post') ?? ''); emailAviso = String(f?.get('email') ?? '');
   } else {
     const bruto = await req.text();
-    try { const j = JSON.parse(bruto) as { uuid?: string; type_post?: string }; uuid = String(j.uuid ?? ''); tipoPost = String(j.type_post ?? ''); }
-    catch { const q = new URLSearchParams(bruto); uuid = q.get('uuid') ?? ''; tipoPost = q.get('type_post') ?? ''; }
+    try { const j = JSON.parse(bruto) as { uuid?: string; type_post?: string; email?: string }; uuid = String(j.uuid ?? ''); tipoPost = String(j.type_post ?? ''); emailAviso = String(j.email ?? ''); }
+    catch { const q = new URLSearchParams(bruto); uuid = q.get('uuid') ?? ''; tipoPost = q.get('type_post') ?? ''; emailAviso = q.get('email') ?? ''; }
     // último recurso: o primeiro UUID que aparecer no corpo
     if (!uuid) uuid = bruto.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? '';
   }
@@ -385,10 +470,24 @@ export async function webhookD4Sign(req: Request, env: EnvD4): Promise<Response>
   const adm = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: e } = await adm.from('envelopes').select('*').eq('d4sign_uuid', uuid).maybeSingle<Envelope>();
   if (e) {
+    // o aviso já diz o que aconteceu: não gasta chamada da D4Sign (a cota é de 10 por hora)
     const tipo = tipoPost;
-    const falha = await sincronizar(env, adm, e, 'D4Sign').then(() => null, (x: unknown) => (x instanceof Error ? x.message : String(x)));
+    const quem = emailAviso.trim().toLowerCase();
+    const falha = await (async () => {
+      if (tipo === '4' && quem) {
+        await adm.from('envelope_assinantes').update({ assinado: true, assinado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() })
+          .eq('envelope_id', e.id).eq('email', quem).eq('assinado', false);
+      } else if (tipo === '1') {
+        if (e.status !== 'assinado') await concluir(env, adm, e, 'D4Sign');
+      } else if (tipo === '3') {
+        if (e.status !== 'cancelado') await canceladoNaD4(adm, e, 'D4Sign');
+      } else if (tipo !== '2') {
+        await sincronizar(env, adm, e, 'D4Sign');
+      }
+    })().then(() => null, (x: unknown) => (x instanceof Error ? x.message : String(x)));
+    const rotulo: Record<string, string> = { '1': 'documento concluído', '2': 'e-mail não entregue', '3': 'documento cancelado', '4': 'assinatura' };
     await historico(adm, e.pasta_id, falha ? 'Aviso da D4Sign recebido, mas não foi possível atualizar' : 'Aviso da D4Sign recebido',
-      falha ? { tipo, erro: falha } : { tipo }, 'D4Sign').catch(() => null);
+      { tipo: rotulo[tipo] ?? tipo, ...(quem ? { email: quem } : {}), ...(falha ? { erro: falha } : {}) }, 'D4Sign').catch(() => null);
   }
   return new Response('ok');
 }
