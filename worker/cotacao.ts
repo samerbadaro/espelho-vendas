@@ -6,8 +6,9 @@ export interface Cotacao { moeda: 'USD' | 'EUR'; valor: number; quando: string; 
 
 const cabecalhos = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' };
 
-async function awesome(): Promise<Cotacao[]> {
-  const r = await fetch('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL', { headers: { accept: 'application/json' } });
+async function awesome(chave?: string): Promise<Cotacao[]> {
+  // sem chave, a cota gratuita é dividida com todo mundo que usa o mesmo servidor (dá 429); com chave (cadastro gratuito), funciona
+  const r = await fetch(`https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL${chave ? `?token=${encodeURIComponent(chave)}` : ''}`, { headers: { accept: 'application/json' } });
   if (!r.ok) throw new Error(`AwesomeAPI ${r.status}`);
   const j = (await r.json()) as Record<string, { bid?: string; create_date?: string }>;
   const um = (k: string, moeda: 'USD' | 'EUR'): Cotacao => {
@@ -40,7 +41,7 @@ async function frankfurter(): Promise<Cotacao[]> {
   return Promise.all([um('USD'), um('EUR')]);
 }
 
-export async function apiCotacao(req: Request): Promise<Response> {
+export async function apiCotacao(req: Request, env: { AWESOMEAPI_KEY?: string } = {}): Promise<Response> {
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
   const chave = new Request(new URL('/api/cotacao', req.url).toString(), { method: 'GET' });
   const diag = new URL(req.url).searchParams.has('diag');
@@ -48,7 +49,7 @@ export async function apiCotacao(req: Request): Promise<Response> {
   if (guardada) return guardada;
   let cotacoes: Cotacao[] | null = null;
   const falhas: string[] = [];
-  for (const fonte of [awesome, async () => Promise.all([ptax('USD'), ptax('EUR')]), frankfurter]) {
+  for (const fonte of [() => awesome(env.AWESOMEAPI_KEY), async () => Promise.all([ptax('USD'), ptax('EUR')]), frankfurter]) {
     try { cotacoes = await fonte(); if (!diag) break; } catch (e) { falhas.push((e as Error).message); }
   }
   if (!cotacoes) return new Response(JSON.stringify({ erro: 'Não foi possível buscar a cotação agora. Informe a cotação manualmente.', falhas }), { status: 502, headers: { 'content-type': 'application/json; charset=utf-8' } });
