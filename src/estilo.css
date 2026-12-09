@@ -1252,3 +1252,7 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .ct-docs li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--borda, #eee); }
 .ct-docs li .link { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--destaque); cursor: pointer; font: inherit; text-align: left; flex: 1; }
 .ct-docs li .link:hover { text-decoration: underline; }
+/* atribuição da proposta (072) */
+p.prop-atribuicao { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 12px; }
+.cartao.prop-atribuicao h3 { margin-top: 0; }
+.cartao.prop-atribuicao .botoes-linha { margin-top: 12px; }

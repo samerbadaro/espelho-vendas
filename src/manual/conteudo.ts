@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '08/12/2026';
+export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Propostas: atribuir e alterar aprovada', papeis: EQUIPE, itens: ['Na proposta, “Imobiliária e corretor” › “Atribuir” passa a simulação feita pela equipe para uma imobiliária (e um corretor dela), que passam a vê-la na lista.', 'O administrador pode desfazer a aprovação de uma proposta para alterar o fluxo (“Alterar proposta aprovada”), desde que o contrato não tenha sido enviado para assinatura; minutas emitidas são canceladas.'] },
   { data: '08/12/2026', titulo: 'Contratos e propostas', itens: ['Contratos: nova seção “Documentos do cliente” com os arquivos atuais da pasta, para conferir sem sair da tela; e o número da unidade no quadro “Unidade e quadro de áreas”.', 'Data de nascimento na conferência dos dados aparece no formato DD/MM/AAAA.', 'A proposta feita pela equipe e vinculada à pasta de um corretor passa a aparecer para o corretor e a imobiliária dele.'] },
   { data: '08/12/2026', titulo: 'Propostas: exportar para o Excel', papeis: EQUIPE, itens: ['Em Propostas, “Exportar (Excel)” baixa as propostas da lista (com a busca e o filtro atuais): código, status, unidade, imobiliária, cliente, corretor da pasta, valor de tabela, valor nominal e variação do PV em R$ e em %.'] },
   { data: '08/12/2026', titulo: 'Propostas: PV como variação', itens: ['Na lista de Propostas, a coluna “PV (variação)” mostra quanto o PV ficou acima ou abaixo da tabela: 99,51% aparece como -0,49% e 102% como +2,00%.'] },
@@ -679,6 +680,26 @@ export const CAPITULOS: Capitulo[] = [
           'Em Propostas, filtre por “Rascunho” (ou busque pelo nome da proposta, cliente ou corretor) e abra a simulação.',
           'Ajuste o fluxo, escolha a pasta em “Pasta do comprador” e clique em “Enviar para análise”.',
           'O administrador liga e desliga o modo simulador em Parâmetros da proposta › “Corretores e imobiliárias enviam propostas e vinculam pastas”.',
+        ],
+      },
+      {
+        titulo: 'Atribuir a proposta a uma imobiliária ou corretor', papeis: EQUIPE,
+        passos: [
+          'Abra a proposta (ou comece uma nova). Abaixo da unidade e da pasta aparece “Imobiliária e corretor”, com quem está hoje.',
+          'Clique em “Atribuir”, escolha a imobiliária e, se quiser, o corretor dela (ou deixe “Sem corretor (só a imobiliária)”), e clique em “Atribuir”.',
+          'Na proposta nova, a escolha é aplicada quando você clicar em “Salvar rascunho” ou “Enviar para análise”.',
+          'A imobiliária e o corretor escolhidos passam a ver a proposta na lista deles. Com pasta vinculada, a imobiliária é sempre a da pasta.',
+          'A troca fica no Histórico da proposta. Não é possível com contrato em assinatura.',
+        ],
+      },
+      {
+        titulo: 'Alterar uma proposta já aprovada', papeis: ['admin'],
+        passos: [
+          'Abra a proposta aprovada e clique em “Alterar proposta aprovada”.',
+          'Escreva o motivo e clique em “Desfazer aprovação e alterar”. A proposta volta para “Devolvida” e a unidade volta para “Proposta enviada” no espelho.',
+          'Minutas de contrato já emitidas são canceladas e a conferência do pagamento precisa ser feita de novo em Contratos.',
+          'Altere o fluxo e clique em “Enviar para análise”. A aprovação segue a alçada: aprova sozinha se couber; senão, aprove em “Análise da equipe”.',
+          'Não é possível depois que o contrato foi enviado para assinatura. Com envelope montado, cancele o envelope em Contratos antes. Proposta conjunta ainda não pode ser reaberta.',
         ],
       },
       {
