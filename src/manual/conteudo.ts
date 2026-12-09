@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Alterar proposta conjunta aprovada', papeis: ['admin'], itens: ['“Alterar proposta aprovada” agora também funciona na proposta conjunta (aba “Conjunta”): todas as unidades do grupo voltam juntas para alteração.'] },
   { data: '09/12/2026', titulo: 'Intermediação sem o parágrafo de representantes', papeis: EQUIPE, itens: ['O instrumento de intermediação não traz mais o parágrafo “A IMOBILIÁRIA é representada neste ato por…”. O gestor da imobiliária e o coordenador de vendas continuam nas assinaturas.'] },
   { data: '09/12/2026', titulo: 'Sugestões de melhoria', itens: ['No rodapé do menu, “Sugerir melhoria” envia uma ideia, um erro ou uma dúvida, com print se quiser.', 'Em “Minhas sugestões”, acompanhe cada uma com o status (Nova, Em análise, Feita) e a resposta.'] },
   { data: '09/12/2026', titulo: 'Proposta: conta direto no campo', itens: ['Nos valores da grade da proposta, digite uma conta (ex.: 8537,44*4 ou (1000+500)/2): o resultado aparece embaixo enquanto você digita e vira o valor ao sair do campo.'] },
@@ -703,7 +704,8 @@ export const CAPITULOS: Capitulo[] = [
           'Escreva o motivo e clique em “Desfazer aprovação e alterar”. A proposta volta para “Devolvida” e a unidade volta para “Proposta enviada” no espelho.',
           'Minutas de contrato já emitidas são canceladas e a conferência do pagamento precisa ser feita de novo em Contratos.',
           'Altere o fluxo e clique em “Enviar para análise”. A aprovação segue a alçada: aprova sozinha se couber; senão, aprove em “Análise da equipe”.',
-          'Não é possível depois que o contrato foi enviado para assinatura. Com envelope montado, cancele o envelope em Contratos antes. Proposta conjunta ainda não pode ser reaberta.',
+          'Na proposta conjunta, use o botão na aba “Conjunta”: todas as unidades do grupo voltam juntas e, depois de alterar, “Enviar para análise” envia o grupo de novo.',
+          'Não é possível depois que o contrato foi enviado para assinatura (em qualquer unidade do grupo). Com envelope montado, cancele o envelope em Contratos antes.',
         ],
       },
       {

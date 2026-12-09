@@ -486,7 +486,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (!motivo.trim()) { avisar('Informe o motivo da alteração.', 'erro'); return; }
     if (!(await confirmar({
       titulo: 'Desfazer a aprovação para alterar?',
-      texto: `A proposta volta para "Devolvida" e a unidade ${alvo.unidade.numero} volta para "Proposta enviada" no espelho. Minutas de contrato já emitidas serão canceladas e a conferência do pagamento precisa ser feita de novo. Depois de alterar, clique em "Enviar para análise": a aprovação segue a alçada de novo.`,
+      texto: `${conjunta ? 'Todas as unidades da proposta conjunta voltam' : 'A proposta volta'} para "Devolvida" e ${conjunta ? 'as unidades voltam' : `a unidade ${alvo.unidade.numero} volta`} para "Proposta enviada" no espelho. Minutas de contrato já emitidas serão canceladas e a conferência do pagamento precisa ser feita de novo. Depois de alterar, clique em "Enviar para análise": a aprovação segue a alçada de novo.`,
       confirmar: 'Desfazer aprovação e alterar',
     }))) return;
     setSalvando(true);
@@ -621,7 +621,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         <div className={`cartao aviso-prop ${propostaVista.status}`}><strong>{rotuloProposta(propostaVista.status)}:</strong> {propostaVista.motivo_analise}</div>
       )}
 
-      {perfil.papel === 'admin' && proposta && propostaVista?.status === 'aprovada' && !grupoId && (
+      {perfil.papel === 'admin' && proposta && propostaVista?.status === 'aprovada' && (conjunta || !grupoId) && (
         reabrindo ? (
           <div className="cartao">
             <strong>Alterar proposta aprovada</strong>
