@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Intermediação sem o parágrafo de representantes', papeis: EQUIPE, itens: ['O instrumento de intermediação não traz mais o parágrafo “A IMOBILIÁRIA é representada neste ato por…”. O gestor da imobiliária e o coordenador de vendas continuam nas assinaturas.'] },
   { data: '09/12/2026', titulo: 'Sugestões de melhoria', itens: ['No rodapé do menu, “Sugerir melhoria” envia uma ideia, um erro ou uma dúvida, com print se quiser.', 'Em “Minhas sugestões”, acompanhe cada uma com o status (Nova, Em análise, Feita) e a resposta.'] },
   { data: '09/12/2026', titulo: 'Proposta: conta direto no campo', itens: ['Nos valores da grade da proposta, digite uma conta (ex.: 8537,44*4 ou (1000+500)/2): o resultado aparece embaixo enquanto você digita e vira o valor ao sair do campo.'] },
   { data: '09/12/2026', titulo: 'Propostas: atribuir e alterar aprovada', papeis: EQUIPE, itens: ['Na proposta, “Imobiliária e corretor” › “Atribuir” passa a simulação feita pela equipe para uma imobiliária (e um corretor dela), que passam a vê-la na lista.', 'O administrador pode desfazer a aprovação de uma proposta para alterar o fluxo (“Alterar proposta aprovada”), desde que o contrato não tenha sido enviado para assinatura; minutas emitidas são canceladas.'] },

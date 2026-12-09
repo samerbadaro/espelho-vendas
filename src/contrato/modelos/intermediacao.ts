@@ -15,8 +15,6 @@ Doravante denominado(s) CONTRATANTE(S).
 
 @contratadas_intermediacao
 
-A IMOBILIÁRIA é representada neste ato por {{intermediacao.gestor_nome}}, e-mail {{intermediacao.gestor_email}}, gestor responsável pelo atendimento. A COORDENAÇÃO DE VENDAS é representada por seu sócio {{coordenacao.signatario_nome}}, e-mail {{coordenacao.signatario_email}}.
-
 As partes acima têm entre si justo e contratado o presente instrumento, que se regerá pelas cláusulas a seguir.
 
 == CLÁUSULA PRIMEIRA – DO OBJETO
