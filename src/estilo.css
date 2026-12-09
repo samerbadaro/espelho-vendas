@@ -1260,3 +1260,40 @@ p.prop-atribuicao { display: flex; align-items: center; gap: 10px; flex-wrap: wr
 .celula-conta { position: relative; display: block; }
 .conta-previa { position: absolute; right: 0; top: calc(100% + 2px); z-index: 5; background: var(--superficie, #fff); border: 1px solid var(--borda, #ddd); border-radius: 6px; padding: 2px 8px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--tinta, #222); box-shadow: 0 2px 6px rgba(0,0,0,.08); pointer-events: none; }
 .conta-previa.invalida { color: var(--perigo, #b42318); }
+/* ===== Sugestões (073) ===== */
+.lateral-links .lateral-sugerir { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(127, 127, 127, 0.35); background: transparent; color: inherit; font: inherit; font-size: 0.875rem; cursor: pointer; text-align: left; }
+.lateral-links .lateral-sugerir:hover { background: rgba(127, 127, 127, 0.16); }
+.lateral-links a.ativo { opacity: 1; background: rgba(127, 127, 127, 0.2); }
+.lateral-aviso { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--destaque); color: #fff; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.sugestao-dialogo { width: min(520px, 100%); }
+.sugestao-dialogo h2 { margin: 0 0 14px; }
+.sugestao-tipos, .sugestao-filtro { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.sugestao-tipos button, .sugestao-filtro button { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--borda-forte); background: var(--superficie); color: var(--tinta); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.sugestao-tipos button.ativo, .sugestao-filtro button.ativo { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); }
+.sugestao-filtro .contagem { opacity: 0.7; margin-left: 4px; }
+.sugestao-texto { display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-2); margin-bottom: 10px; }
+.sugestao-texto textarea { font-weight: 400; }
+.sugestao-print { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px dashed var(--borda-forte); border-radius: 8px; color: var(--tinta-2); font-size: 0.8125rem; cursor: pointer; margin-bottom: 8px; }
+.sugestao-print:hover { background: var(--superficie-2); }
+.sugestao-previa { position: relative; margin-bottom: 8px; border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; max-height: 180px; }
+.sugestao-previa img { display: block; width: 100%; max-height: 180px; object-fit: contain; background: var(--superficie-2); }
+.sugestao-previa .icone-botao { position: absolute; top: 6px; right: 6px; background: var(--superficie); }
+.sugestoes-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sugestao-cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; }
+.sugestao-cartao.nova-resposta { border-color: var(--destaque); }
+.sugestao-cabeca { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sugestao-corpo { margin: 8px 0; white-space: pre-wrap; }
+.sugestao-etapas { margin: 8px 0 0; }
+.sugestao-resposta { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--superficie-2); }
+.sugestao-resposta p { margin: 4px 0 0; white-space: pre-wrap; }
+.sugestao-responder { margin-top: 12px; display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 10px 12px; align-items: start; }
+.sugestao-responder label { display: flex; flex-direction: column; gap: 5px; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-2); }
+.sugestao-responder .botoes-linha { grid-column: 1 / -1; }
+@media (max-width: 640px) { .sugestao-responder { grid-template-columns: 1fr; } }
+.sg-melhoria   { --fundo-selo: #E3ECF7; --cor-selo: #234E86; }
+.sg-erro       { --fundo-selo: #F8E2DF; --cor-selo: #8E2A23; }
+.sg-duvida     { --fundo-selo: #F1ECD6; --cor-selo: #6A5E1F; }
+.ss-nova       { --fundo-selo: #ECEDE8; --cor-selo: #55584D; }
+.ss-em_analise { --fundo-selo: #F6EBD3; --cor-selo: #7F5309; }
+.ss-feita      { --fundo-selo: #DFF1E5; --cor-selo: #21683F; }
+.sugestao-filtro button.ativo .contagem { background: rgba(255, 255, 255, 0.2); color: inherit; opacity: 1; }

@@ -13,7 +13,7 @@
 export type PapelManual = 'admin' | 'vendas' | 'imobiliaria' | 'corretor' | 'recepcao';
 export type ModuloManual =
   | 'geral' | 'inicio' | 'espelho' | 'pastas' | 'funil' | 'propostas' | 'contratos' | 'leads'
-  | 'portal' | 'rodadas' | 'treinamentos' | 'meeting' | 'tv' | 'corretores' | 'imobiliarias' | 'empreendimento';
+  | 'portal' | 'rodadas' | 'treinamentos' | 'meeting' | 'tv' | 'corretores' | 'imobiliarias' | 'empreendimento' | 'sugestoes';
 
 export interface Bloco {
   titulo: string;
@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Sugestões de melhoria', itens: ['No rodapé do menu, “Sugerir melhoria” envia uma ideia, um erro ou uma dúvida, com print se quiser.', 'Em “Minhas sugestões”, acompanhe cada uma com o status (Nova, Em análise, Feita) e a resposta.'] },
   { data: '09/12/2026', titulo: 'Proposta: conta direto no campo', itens: ['Nos valores da grade da proposta, digite uma conta (ex.: 8537,44*4 ou (1000+500)/2): o resultado aparece embaixo enquanto você digita e vira o valor ao sair do campo.'] },
   { data: '09/12/2026', titulo: 'Propostas: atribuir e alterar aprovada', papeis: EQUIPE, itens: ['Na proposta, “Imobiliária e corretor” › “Atribuir” passa a simulação feita pela equipe para uma imobiliária (e um corretor dela), que passam a vê-la na lista.', 'O administrador pode desfazer a aprovação de uma proposta para alterar o fluxo (“Alterar proposta aprovada”), desde que o contrato não tenha sido enviado para assinatura; minutas emitidas são canceladas.'] },
   { data: '08/12/2026', titulo: 'Contratos e propostas', itens: ['Contratos: nova seção “Documentos do cliente” com os arquivos atuais da pasta, para conferir sem sair da tela; e o número da unidade no quadro “Unidade e quadro de áreas”.', 'Data de nascimento na conferência dos dados aparece no formato DD/MM/AAAA.', 'A proposta feita pela equipe e vinculada à pasta de um corretor passa a aparecer para o corretor e a imobiliária dele.'] },
@@ -1084,6 +1085,45 @@ export const CAPITULOS: Capitulo[] = [
     ],
   },
 
+  // =========================================================================
+  {
+    id: 'sugestoes', modulo: 'sugestoes', titulo: 'Sugestões de melhoria', papeis: TODOS,
+    resumo: 'Envie ideias, erros e dúvidas sobre o sistema e acompanhe cada uma como um chamado, com status e resposta.',
+    responsabilidades: {
+      corretor: ['Contar o que atrapalha ou o que ajudaria no dia a dia, com print quando for erro.'],
+      imobiliaria: ['Contar o que atrapalha ou o que ajudaria no dia a dia, com print quando for erro.'],
+      vendas: ['Registrar aqui os ajustes que a equipe e os parceiros pedirem, para nada se perder.'],
+      admin: ['O responsável pelas sugestões analisa cada uma, muda o status e responde.'],
+    },
+    blocos: [
+      {
+        titulo: 'Enviar uma sugestão',
+        passos: [
+          'Em qualquer tela, clique em “Sugerir melhoria”, no rodapé do menu (ou no botão de mesmo nome na tela Sugestões).',
+          'Escolha o tipo: “Melhoria” (uma ideia), “Erro” (algo que não funcionou) ou “Dúvida”.',
+          'Escreva o que você sugere. Se ajudar, clique em “Anexar print” ou cole a imagem com Ctrl+V (até 10 MB).',
+          'Clique em “Enviar sugestão”. A tela em que você estava, o seu nome e a sua imobiliária vão junto, sem precisar escrever.',
+        ],
+      },
+      {
+        titulo: 'Acompanhar as suas sugestões',
+        passos: [
+          'Clique em “Minhas sugestões”, no rodapé do menu. Cada sugestão tem um número (#12) e o status: Nova, Em análise ou Feita, com a data de cada etapa.',
+          'Quando houver resposta, ela aparece logo abaixo da sugestão. Enquanto você não abrir, o menu mostra um número ao lado de “Minhas sugestões”.',
+          'Você vê só as sugestões que você enviou.',
+        ],
+      },
+      {
+        titulo: 'Responder as sugestões (responsável)', papeis: ['admin'],
+        passos: [
+          'Só o usuário definido como responsável pelas sugestões vê todas e responde. Para ele, o menu mostra “Sugestões recebidas”, com o número de novas.',
+          'Em “Recebidas”, filtre por “Nova”, “Em análise” ou “Feita”. Cada sugestão mostra quem enviou, a imobiliária, a tela e o print (“Ver print”).',
+          'Escolha o status, escreva a resposta e clique em “Salvar”. Quem enviou vê a resposta em “Minhas sugestões”. Para corrigir depois, use “Mudar status ou resposta”.',
+          'Os demais administradores não veem as sugestões dos outros: veem só as que eles mesmos enviaram.',
+        ],
+      },
+    ],
+  },
   // =========================================================================
   {
     id: 'treinamentos', modulo: 'treinamentos', titulo: 'Treinamentos', papeis: TODOS,
