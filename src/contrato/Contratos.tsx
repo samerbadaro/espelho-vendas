@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, Download, Eye, FileText, FileUp, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase, formatarDataHora } from '../dados';
 import { useDialogos } from '../ui';
-import { ir, conjugeNoContrato, formatarCNPJ, soDigitos, type EstadoCivil, type Perfil } from '../util';
+import { ir, chamarApi, conjugeNoContrato, formatarCNPJ, soDigitos, type EstadoCivil, type Perfil } from '../util';
 import { fmtData, fmtNum, fmtReal, hojeISO, type Periodicidade } from '../proposta/motor';
 import { DadosContrato } from './DadosContrato';
 import { EnvelopeAssinatura, d4 } from './Envelope';
@@ -537,6 +537,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         <Etapa feito={ok.pagamento} titulo="3. Pagamento" /><Etapa feito={emit.some((c) => !c.cancelado_em)} titulo="4. Emissão" />
       </div>
 
+      <DocumentosCliente pastaId={pasta.id} />
+
       <DadosContrato pastaId={pasta.id} temConjuge={temConj} pj={pj} aoMudar={carregar} />
 
       <div className="cartao">
@@ -545,6 +547,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           ? <p className="erro">A unidade {prop.unidades?.numero} não está no quadro de áreas. O administrador importa a planilha em Empreendimento → Quadro de áreas.</p>
           : (
             <dl className="ct-areas">
+              <div><dt>Unidade</dt><dd><strong>{prop.unidades?.numero ?? areas.numero ?? '—'}</strong></dd></div>
               {COLUNAS_AREAS.filter(([k]) => k !== 'numero').map(([k, r]) => (
                 <div key={k}><dt>{r}</dt><dd>{areas[k] == null || areas[k] === '' ? '—' : k === 'fracao_ideal' ? `${fmtNum(Number(areas[k]) * 100, 5)}%` : typeof areas[k] === 'number' || /^[\d.]+$/.test(String(areas[k])) ? fmtNum(Number(areas[k]), 4) : String(areas[k])}</dd></div>
               ))}
@@ -699,5 +702,46 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Documentos atuais da pasta, para conferir os dados do contrato sem sair da tela. */
+function DocumentosCliente({ pastaId }: { pastaId: string }) {
+  type Doc = { id: string; nome_arquivo: string; status: string; tipos_documento: { nome: string; pessoa: string; ordem: number } | null };
+  const [docs, setDocs] = useState<Doc[] | null>(null);
+  const [aberto, setAberto] = useState(true);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    supabase.from('documentos').select('id, nome_arquivo, status, tipos_documento(nome, pessoa, ordem)').eq('pasta_id', pastaId).eq('atual', true)
+      .then(({ data }) => setDocs(((data ?? []) as unknown as Doc[]).sort((a, b) => (a.tipos_documento?.ordem ?? 0) - (b.tipos_documento?.ordem ?? 0))));
+  }, [pastaId]);
+  const abrir = async (d: Doc) => {
+    setErro('');
+    const janela = window.open('', '_blank');
+    const r = await chamarApi('/api/documentos/link', { documento_id: d.id });
+    if (r.erro || !r.url) { janela?.close(); setErro(r.erro || 'Não foi possível abrir o arquivo.'); return; }
+    if (janela) janela.location.href = r.url; else window.location.href = r.url;
+  };
+  const QUEM: Record<string, string> = { comprador: 'Comprador', conjuge: 'Cônjuge', geral: 'Geral', empresa: 'Empresa', representante2: '2º representante' };
+  const STATUS: Record<string, string> = { aprovado: 'Aprovado', recusado: 'Recusado', em_analise: 'Em análise', enviado: 'Enviado' };
+  return (
+    <div className="cartao">
+      <div className="cartao-topo">
+        <div><h3>Documentos do cliente</h3><p className="sub">Os arquivos atuais da pasta, para conferir os dados abaixo. Clique para abrir em outra aba.</p></div>
+        <button type="button" className="mini" onClick={() => setAberto((v) => !v)}>{aberto ? 'recolher' : 'mostrar'}</button>
+      </div>
+      {aberto && (docs == null ? <p className="vazio">Carregando…</p> : docs.length === 0 ? <p className="vazio">A pasta ainda não tem documentos.</p> : (
+        <ul className="ct-docs">
+          {docs.map((d) => (
+            <li key={d.id}>
+              <button type="button" className="link" onClick={() => abrir(d)} title={d.nome_arquivo}><FileText size={15} /> {d.tipos_documento?.nome ?? d.nome_arquivo}</button>
+              <span className="sub">{QUEM[d.tipos_documento?.pessoa ?? ''] ?? ''}</span>
+              <span className={`selo sd-${d.status}`}>{STATUS[d.status] ?? d.status}</span>
+            </li>
+          ))}
+        </ul>
+      ))}
+      {erro && <p className="erro">{erro}</p>}
+    </div>
   );
 }

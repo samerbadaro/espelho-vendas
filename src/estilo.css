@@ -1248,3 +1248,7 @@ p.trocar-imob { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; 
 .incc-meses summary { cursor: pointer; }
 .incc-meses .tabela-rolagem { max-height: 420px; overflow: auto; }
 .simulacao-incc .incc-topo label input { width: 130px; flex: none; }
+.ct-docs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 18px; }
+.ct-docs li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--borda, #eee); }
+.ct-docs li .link { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--destaque); cursor: pointer; font: inherit; text-align: left; flex: 1; }
+.ct-docs li .link:hover { text-decoration: underline; }

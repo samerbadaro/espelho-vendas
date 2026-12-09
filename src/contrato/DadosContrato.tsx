@@ -137,7 +137,9 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pa
               {CAMPOS_PESSOA.map(([k, rot]) => (
                 <label key={k} className={k === 'nome' ? 'dc-largo' : ''}>
                   <span>{rot}{fonte(k) && <small className="dc-fonte" >{fonte(k)}</small>}</span>
-                  <input value={(p as Record<string, string>)[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value)} />
+                  {k === 'nascimento'
+                    ? <input type="date" lang="pt-BR" value={/^\d{4}-\d{2}-\d{2}$/.test((p as Record<string, string>)[k] ?? '') ? (p as Record<string, string>)[k] : ''} onChange={(e) => mudar(quem, k, e.target.value)} />
+                    : <input value={(p as Record<string, string>)[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value)} />}
                 </label>
               ))}
               {quem === 'conjuge' && mesmoEndereco(dados.comprador?.estado_civil) && dados.comprador?.endereco
