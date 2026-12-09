@@ -43,14 +43,16 @@ async function frankfurter(): Promise<Cotacao[]> {
 export async function apiCotacao(req: Request): Promise<Response> {
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
   const chave = new Request(new URL('/api/cotacao', req.url).toString(), { method: 'GET' });
-  const guardada = cache ? await cache.match(chave) : undefined;
+  const diag = new URL(req.url).searchParams.has('diag');
+  const guardada = cache && !diag ? await cache.match(chave) : undefined;
   if (guardada) return guardada;
   let cotacoes: Cotacao[] | null = null;
   const falhas: string[] = [];
   for (const fonte of [awesome, async () => Promise.all([ptax('USD'), ptax('EUR')]), frankfurter]) {
-    try { cotacoes = await fonte(); break; } catch (e) { falhas.push((e as Error).message); }
+    try { cotacoes = await fonte(); if (!diag) break; } catch (e) { falhas.push((e as Error).message); }
   }
   if (!cotacoes) return new Response(JSON.stringify({ erro: 'Não foi possível buscar a cotação agora. Informe a cotação manualmente.', falhas }), { status: 502, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  if (diag) return new Response(JSON.stringify({ falhas }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
   const resp = new Response(JSON.stringify({ cotacoes, buscada_em: new Date().toISOString() }), { headers: cabecalhos });
   if (cache) await cache.put(chave, resp.clone());
   return resp;
