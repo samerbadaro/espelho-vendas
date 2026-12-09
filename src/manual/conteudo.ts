@@ -47,7 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
-  { data: '09/12/2026', titulo: 'Proposta em dólar e euro', itens: ['Na proposta, “Simulação em dólar e euro” converte o fluxo pela cotação do momento (ou por uma cotação que você digitar).'] },
+  { data: '09/12/2026', titulo: 'Proposta em moeda estrangeira', itens: ['Na proposta, “Simulação em moeda estrangeira” converte o fluxo para dólar, euro ou outra moeda, pela cotação do dia (Banco Central Europeu) ou por uma cotação que você digitar.'] },
   { data: '09/12/2026', titulo: 'Financiamento direto', papeis: ['admin'], itens: ['O administrador pode parcelar o financiamento em parcelas mensais depois da entrega. No PV, o saldo inteiro conta no mês do financiamento da tabela, qualquer que seja o prazo.'] },
   { data: '09/12/2026', titulo: 'Envio manual pela D4Sign', papeis: EQUIPE, itens: ['No envelope, “Enviar manualmente pela D4Sign” gera o PDF e a lista de assinantes para enviar pelo painel da D4Sign; depois, cole o link do documento e clique em “Vincular”.', 'Os avisos da D4Sign (cada assinatura, conclusão, cancelamento) não gastam mais chamadas da cota de 10 por hora.'] },
   { data: '09/12/2026', titulo: 'Alterar proposta conjunta aprovada', papeis: ['admin'], itens: ['“Alterar proposta aprovada” agora também funciona na proposta conjunta (aba “Conjunta”): todas as unidades do grupo voltam juntas para alteração.'] },
@@ -691,10 +691,10 @@ export const CAPITULOS: Capitulo[] = [
         ],
       },
       {
-        titulo: 'Simulação em dólar e euro',
+        titulo: 'Simulação em moeda estrangeira',
         passos: [
-          'Na proposta, abaixo do gráfico do fluxo, abra “Simulação em dólar e euro” e escolha “US$ dólar” ou “€ euro”.',
-          'O sistema busca a cotação do momento e mostra a hora e a fonte. Para simular com outra cotação, digite-a no campo “Cotação”; “Usar a de agora” volta para a automática.',
+          'Na proposta, abaixo do gráfico do fluxo, abra “Simulação em moeda estrangeira”. Escolha “US$ dólar americano”, “€ euro” ou outra moeda em “Outra moeda” (libra, iene, franco suíço, dólar canadense, yuan e as demais com cotação do Banco Central Europeu).',
+          'O sistema busca a cotação do dia e mostra a data e a fonte. Para simular com outra cotação, digite-a no campo “Cotação”; “Usar a do dia” volta para a automática. Moeda sem cotação automática: digite a cotação.',
           'A tabela mostra cada série, o total, o valor presente (PV) e o preço de tabela na moeda escolhida, com o valor em reais ao lado.',
           'É só simulação: a proposta, o contrato e os boletos continuam em reais.',
         ],

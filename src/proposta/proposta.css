@@ -230,3 +230,6 @@ select.celula { cursor: pointer; }
 .moeda-cotacao input { width: 130px; font-variant-numeric: tabular-nums; }
 .moeda-tabela tfoot td { border-top: 1px solid var(--borda); }
 .prop-fin-direto { margin-top: 8px; }
+.moeda-escolha { align-items: flex-end; flex-wrap: wrap; }
+.moeda-outra { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-2); margin-left: 6px; }
+.moeda-outra select { min-width: 220px; }

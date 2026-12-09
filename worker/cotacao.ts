@@ -1,60 +1,63 @@
-// Cotação do dólar e do euro para a simulação da proposta (GET /api/cotacao).
-// Fonte principal: AwesomeAPI (atualiza ao longo do dia). Reserva: PTAX do Banco Central (boletins do dia).
-// Guarda a resposta por 10 minutos para não estourar a cota das fontes.
+// Cotação de moedas estrangeiras para a simulação da proposta.
+//   GET /api/cotacao?moeda=USD  → { cotacao: { moeda, valor (R$ por 1 unidade), quando, fonte } }
+//   GET /api/cotacao/moedas     → { moedas: ['AUD', 'CAD', ...] }  (as que têm cotação automática)
+// Fonte: Banco Central Europeu (via Frankfurter), referência do dia, sem chave.
+// Se o segredo AWESOMEAPI_KEY existir, a AwesomeAPI (cotação ao longo do dia) é tentada primeiro.
+// As respostas ficam guardadas por 10 minutos.
 
-export interface Cotacao { moeda: 'USD' | 'EUR'; valor: number; quando: string; fonte: string }
+export interface Cotacao { moeda: string; valor: number; quando: string; fonte: string }
 
-const cabecalhos = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' };
+const JSON_CT = { 'content-type': 'application/json; charset=utf-8' };
+const resposta = (dados: unknown, status = 200, cache = false) =>
+  new Response(JSON.stringify(dados), { status, headers: { ...JSON_CT, ...(cache ? { 'cache-control': 'public, max-age=600' } : {}) } });
 
-async function awesome(chave?: string): Promise<Cotacao[]> {
-  // sem chave, a cota gratuita é dividida com todo mundo que usa o mesmo servidor (dá 429); com chave (cadastro gratuito), funciona
-  const r = await fetch(`https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL${chave ? `?token=${encodeURIComponent(chave)}` : ''}`, { headers: { accept: 'application/json' } });
+async function awesome(moeda: string, chave: string): Promise<Cotacao> {
+  const r = await fetch(`https://economia.awesomeapi.com.br/json/last/${moeda}-BRL?token=${encodeURIComponent(chave)}`, { headers: { accept: 'application/json' } });
   if (!r.ok) throw new Error(`AwesomeAPI ${r.status}`);
   const j = (await r.json()) as Record<string, { bid?: string; create_date?: string }>;
-  const um = (k: string, moeda: 'USD' | 'EUR'): Cotacao => {
-    const v = Number(j[k]?.bid);
-    if (!(v > 0)) throw new Error('AwesomeAPI sem cotação');
-    return { moeda, valor: v, quando: String(j[k]?.create_date ?? ''), fonte: 'AwesomeAPI (mercado)' };
-  };
-  return [um('USDBRL', 'USD'), um('EURBRL', 'EUR')];
+  const c = j[`${moeda}BRL`];
+  const v = Number(c?.bid);
+  if (!(v > 0)) throw new Error('AwesomeAPI sem cotação');
+  return { moeda, valor: v, quando: String(c?.create_date ?? ''), fonte: 'AwesomeAPI (mercado)' };
 }
 
-async function ptax(moeda: 'USD' | 'EUR'): Promise<Cotacao> {
-  const d = (n: number) => { const x = new Date(Date.now() - n * 864e5); return `${String(x.getUTCMonth() + 1).padStart(2, '0')}-${String(x.getUTCDate()).padStart(2, '0')}-${x.getUTCFullYear()}`; };
-  const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${moeda}'&@dataInicial='${d(7)}'&@dataFinalCotacao='${d(0)}'&$format=json`;
-  const r = await fetch(url, { headers: { accept: 'application/json' } });
-  if (!r.ok) throw new Error(`PTAX ${r.status}`);
-  const j = (await r.json()) as { value?: { cotacaoVenda: number; dataHoraCotacao: string; tipoBoletim: string }[] };
-  const ult = (j.value ?? []).at(-1);
-  if (!ult) throw new Error('PTAX sem cotação');
-  return { moeda, valor: ult.cotacaoVenda, quando: ult.dataHoraCotacao.slice(0, 16), fonte: `Banco Central (PTAX ${ult.tipoBoletim.toLowerCase()})` };
+async function bce(moeda: string): Promise<Cotacao> {
+  const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${moeda}&symbols=BRL`, { headers: { accept: 'application/json' } });
+  if (!r.ok) throw new Error(`BCE ${r.status}`);
+  const j = (await r.json()) as { rates?: { BRL?: number }; date?: string };
+  const v = Number(j.rates?.BRL);
+  if (!(v > 0)) throw new Error('BCE sem cotação');
+  return { moeda, valor: v, quando: String(j.date ?? ''), fonte: 'Banco Central Europeu (referência do dia)' };
 }
 
-async function frankfurter(): Promise<Cotacao[]> {
-  const um = async (moeda: 'USD' | 'EUR'): Promise<Cotacao> => {
-    const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${moeda}&symbols=BRL`, { headers: { accept: 'application/json' } });
-    if (!r.ok) throw new Error(`Frankfurter ${r.status}`);
-    const j = (await r.json()) as { rates?: { BRL?: number }; date?: string };
-    if (!(Number(j.rates?.BRL) > 0)) throw new Error('Frankfurter sem cotação');
-    return { moeda, valor: Number(j.rates!.BRL), quando: String(j.date ?? ''), fonte: 'Banco Central Europeu (referência do dia)' };
-  };
-  return Promise.all([um('USD'), um('EUR')]);
-}
-
-export async function apiCotacao(req: Request, env: { AWESOMEAPI_KEY?: string } = {}): Promise<Response> {
+async function comCache(req: Request, chave: string, gerar: () => Promise<Response>): Promise<Response> {
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
-  const chave = new Request(new URL('/api/cotacao', req.url).toString(), { method: 'GET' });
-  const diag = new URL(req.url).searchParams.has('diag');
-  const guardada = cache && !diag ? await cache.match(chave) : undefined;
+  const k = new Request(new URL(chave, req.url).toString(), { method: 'GET' });
+  const guardada = cache ? await cache.match(k) : undefined;
   if (guardada) return guardada;
-  let cotacoes: Cotacao[] | null = null;
-  const falhas: string[] = [];
-  for (const fonte of [() => awesome(env.AWESOMEAPI_KEY), async () => Promise.all([ptax('USD'), ptax('EUR')]), frankfurter]) {
-    try { cotacoes = await fonte(); if (!diag) break; } catch (e) { falhas.push((e as Error).message); }
+  const r = await gerar();
+  if (cache && r.ok) await cache.put(k, r.clone());
+  return r;
+}
+
+export async function apiCotacao(req: Request, env: { AWESOMEAPI_KEY?: string } = {}, rota = '/api/cotacao'): Promise<Response> {
+  if (rota === '/api/cotacao/moedas') {
+    return comCache(req, '/api/cotacao/moedas', async () => {
+      const r = await fetch('https://api.frankfurter.dev/v1/currencies', { headers: { accept: 'application/json' } });
+      if (!r.ok) return resposta({ erro: 'Não foi possível buscar a lista de moedas.' }, 502);
+      const j = (await r.json()) as Record<string, string>;
+      return resposta({ moedas: Object.keys(j).filter((m) => m !== 'BRL').sort() }, 200, true);
+    });
   }
-  if (!cotacoes) return new Response(JSON.stringify({ erro: 'Não foi possível buscar a cotação agora. Informe a cotação manualmente.', falhas }), { status: 502, headers: { 'content-type': 'application/json; charset=utf-8' } });
-  if (diag) return new Response(JSON.stringify({ falhas }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
-  const resp = new Response(JSON.stringify({ cotacoes, buscada_em: new Date().toISOString() }), { headers: cabecalhos });
-  if (cache) await cache.put(chave, resp.clone());
-  return resp;
+  const moeda = (new URL(req.url).searchParams.get('moeda') || 'USD').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(moeda) || moeda === 'BRL') return resposta({ erro: 'Moeda inválida.' }, 400);
+  return comCache(req, `/api/cotacao?moeda=${moeda}`, async () => {
+    const falhas: string[] = [];
+    const fontes = [...(env.AWESOMEAPI_KEY ? [() => awesome(moeda, env.AWESOMEAPI_KEY!)] : []), () => bce(moeda)];
+    for (const f of fontes) {
+      try { return resposta({ cotacao: await f(), buscada_em: new Date().toISOString() }, 200, true); }
+      catch (e) { falhas.push((e as Error).message); }
+    }
+    return resposta({ erro: 'Não há cotação automática para essa moeda agora. Informe a cotação manualmente.', falhas }, 502);
+  });
 }

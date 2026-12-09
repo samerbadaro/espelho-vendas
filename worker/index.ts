@@ -356,8 +356,8 @@ export default {
     if (rota === '/api/leads/entrada') {
       try { return await entradaLeads(req, env); } catch { return erro('Erro inesperado ao registrar os leads.', 500); }
     }
-    if (rota === '/api/cotacao') {
-      try { return await apiCotacao(req, env); } catch { return erro('Não foi possível buscar a cotação agora.', 502); }
+    if (rota === '/api/cotacao' || rota === '/api/cotacao/moedas') {
+      try { return await apiCotacao(req, env, rota); } catch { return erro('Não foi possível buscar a cotação agora.', 502); }
     }
     if (rota === '/api/d4sign') {
       try { return await apiD4Sign(req, env); } catch { return erro('Erro inesperado ao falar com a D4Sign.', 500); }
