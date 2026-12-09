@@ -92,7 +92,7 @@ function instrucoes(hoje: string) {
 
 Regras:
 - Use SOMENTE o que estiver escrito e legível nos documentos. Nunca invente nem deduza. Se não encontrar, deixe o campo vazio ("").
-- Datas no formato AAAA-MM-DD. CPF e CEP só com números. UF com 2 letras maiúsculas.
+- Datas nos campos no formato AAAA-MM-DD (o sistema mostra como DD/MM/AAAA); nos textos dos alertas, escreva as datas como DD/MM/AAAA. CPF e CEP só com números. UF com 2 letras maiúsculas.
 - Naturalidade = cidade/UF de nascimento (ex.: "Rio Verde/GO"), normalmente no RG ou na certidão.
 - Nacionalidade: escreva por extenso (ex.: "brasileira"). Só preencha se o documento permitir concluir.
 - Estado civil e regime de bens: da certidão de casamento, quando houver. Se o regime da certidão for diferente do informado na pasta, gere um alerta.
@@ -130,6 +130,9 @@ export function padronizar(d: DadosContrato): DadosContrato {
     const n: Pessoa = { ...p, endereco: p.endereco ? { ...p.endereco } : undefined };
     for (const k of CAPITALIZAR) if (n[k]) n[k] = capitalizar(n[k]!);
     for (const k of MAIUSCULAS) if (n[k]) n[k] = n[k]!.trim().toUpperCase();
+    // nascimento guardado como AAAA-MM-DD (a tela mostra DD/MM/AAAA); aceita também o que vier no formato brasileiro
+    const br = n.nascimento?.trim().match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (br) n.nascimento = `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}`;
     if (n.endereco) {
       for (const k of CAPITALIZAR_END) if (n.endereco[k]) n.endereco[k] = capitalizar(n.endereco[k]!);
       if (n.endereco.uf) n.endereco.uf = n.endereco.uf.trim().toUpperCase();
