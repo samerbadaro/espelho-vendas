@@ -12,6 +12,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { entradaLeads, rotinaLeads } from './leads';
 import { apiD4Sign, webhookD4Sign, baixarPacotesPendentes } from './d4sign';
+import { apiCotacao } from './cotacao';
 interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   SUPABASE_URL: string;
@@ -352,6 +353,9 @@ export default {
     }
     if (rota === '/api/leads/entrada') {
       try { return await entradaLeads(req, env); } catch { return erro('Erro inesperado ao registrar os leads.', 500); }
+    }
+    if (rota === '/api/cotacao') {
+      try { return await apiCotacao(req); } catch { return erro('Não foi possível buscar a cotação agora.', 502); }
     }
     if (rota === '/api/d4sign') {
       try { return await apiD4Sign(req, env); } catch { return erro('Erro inesperado ao falar com a D4Sign.', 500); }

@@ -780,7 +780,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         seriesIniciais={fluxoMantido?.series ?? seriesIniciais ?? aplicarModelo(alvo.cfg, alvo.unidade, 'tabela', { dia: 10, hoje })}
         comissaoInicial={fluxoMantido?.comissaoPct ?? proposta?.comissao_pct} parteInicial={fluxoMantido?.parteSinal ?? proposta?.parte_sinal}
         coordParcelasInicial={fluxoMantido?.coordenacaoParcelas ?? proposta?.coordenacao_parcelas ?? undefined} nomeCoordenacao={ctx.comercial.coordenacao_comercial} coordPctInicial={fluxoMantido?.coordenacaoPct ?? proposta?.coordenacao_pct ?? undefined}
-        somenteLeitura={!editavel} podeEditarComissao={equipe} margemMaxima={perfil.papel === 'admin' ? 1 : 0.85} verINCC={perfil.papel === 'admin'}
+        somenteLeitura={!editavel} podeEditarComissao={equipe} margemMaxima={perfil.papel === 'admin' ? 1 : 0.85} verINCC={perfil.papel === 'admin'} financiamentoDireto={perfil.papel === 'admin'}
         aoMudar={setEstado}
         observacoes={obs}
       />

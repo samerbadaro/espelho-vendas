@@ -299,11 +299,17 @@ export function calcularPagamento(series: SerieContrato[]) {
   });
   // habite-se: todas as séries de financiamento num único item (várias datas, se houver)
   const fins = s.filter((x) => x.periodicidade === 'Financiamento');
-  const partes = fins.flatMap((x) => Array.from({ length: x.qtd }, (_, k) => `01 (uma) parcela “de Habite-se”, no valor originário de ${valorExt(x.valor)}, reajustável na forma deste contrato, a ser paga pelo(s) COMPRADOR(ES) em ${fmtData(dataDaParcela(x, k))}`));
+  // financiamento direto (várias parcelas mensais depois da entrega, pagas à VENDEDORA): uma frase por série
+  const diretos = fins.filter((x) => x.qtd > 1);
+  const partes = fins.filter((x) => x.qtd <= 1).flatMap((x) => Array.from({ length: x.qtd }, (_, k) => `01 (uma) parcela “de Habite-se”, no valor originário de ${valorExt(x.valor)}, reajustável na forma deste contrato, a ser paga pelo(s) COMPRADOR(ES) em ${fmtData(dataDaParcela(x, k))}`));
+  const textoDireto = diretos.map((x) => `${qtdExtenso(x.qtd)} parcelas mensais e sucessivas de financiamento direto junto à VENDEDORA, no valor originário de ${valorExt(x.valor)} cada, reajustáveis e acrescidas dos encargos na forma deste contrato, vencendo-se a primeira em ${fmtData(x.vencimento)} e a última em ${fmtData(dataDaParcela(x, x.qtd - 1))}`);
   const habite = {
     item: `4.${item}`,
-    texto: partes.length ? `PARCELA${partes.length > 1 ? 'S' : ''} “DE HABITE-SE”: ${partes.join('; e ')}.` : 'PARCELA “DE HABITE-SE”: Sem efeito.',
-    tem: partes.length > 0,
+    texto: [
+      partes.length ? `PARCELA${partes.length > 1 ? 'S' : ''} “DE HABITE-SE”: ${partes.join('; e ')}.` : '',
+      textoDireto.length ? `PARCELAS DE FINANCIAMENTO DIRETO: ${textoDireto.join('; e ')}.` : '',
+    ].filter(Boolean).join(' ') || 'PARCELA “DE HABITE-SE”: Sem efeito.',
+    tem: partes.length > 0 || textoDireto.length > 0,
   };
   return {
     total, totalTexto: real(total), totalExtenso: extensoReais(total), totalCompleto: valorExt(total), tabela,
@@ -444,6 +450,13 @@ function blocoPagamentoQuadro(e: Escritor) {
     meio.forEach((x, i) => { const t = textoSerieIntermediaria(x); e.para(`b.${i + 1}) ${i === meio.length - 1 ? t : t.replace(/\.$/, ';')}`, { recuo: 8 }); });
   } else e.para('b) Parcelas intermediárias: sem efeito.', { recuo: 8 });
 
+  // financiamento direto com a VENDEDORA (só o administrador monta): várias parcelas mensais depois da entrega
+  const diretos = fins.filter((x) => x.qtd > 1);
+  if (diretos.length) {
+    e.para(`c) Financiamento direto – saldo do preço (${pct(soma(diretos))} do valor do contrato): o valor de ${valorExt(soma(diretos))}, a ser pago diretamente à VENDEDORA da forma abaixo, acrescido da correção monetária e dos juros previstos no item 4.3 deste Quadro Resumo:`, { recuo: 8 });
+    diretos.forEach((x, i) => e.para(`c.${i + 1}) ${qtdExtenso(x.qtd)} parcelas mensais e sucessivas, no valor originário de ${valorExt(x.valor)} cada, vencendo-se a primeira em ${fmtData(x.vencimento)} e as demais no mesmo dia dos meses subsequentes, até ${fmtData(dataDaParcela(x, x.qtd - 1))}${i === diretos.length - 1 ? '.' : ';'}`, { recuo: 8 }));
+    return;
+  }
   const parcFin = fins.flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ valor: x.valor, venc: dataDaParcela(x, k) })));
   const fimHabite = 'ou no prazo de até 30 (trinta) dias após a expedição do habite-se do empreendimento, o que ocorrer por último. O pagamento poderá ser feito com recursos próprios ou por meio de financiamento bancário obtido pelo COMPRADOR, nos termos do item 2.5 das Normas Contratuais.';
   if (parcFin.length === 1)

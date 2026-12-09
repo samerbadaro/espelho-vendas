@@ -47,6 +47,8 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Proposta em dólar e euro', itens: ['Na proposta, “Simulação em dólar e euro” converte o fluxo pela cotação do momento (ou por uma cotação que você digitar).'] },
+  { data: '09/12/2026', titulo: 'Financiamento direto', papeis: ['admin'], itens: ['O administrador pode parcelar o financiamento em parcelas mensais depois da entrega. No PV, o saldo inteiro conta no mês do financiamento da tabela, qualquer que seja o prazo.'] },
   { data: '09/12/2026', titulo: 'Envio manual pela D4Sign', papeis: EQUIPE, itens: ['No envelope, “Enviar manualmente pela D4Sign” gera o PDF e a lista de assinantes para enviar pelo painel da D4Sign; depois, cole o link do documento e clique em “Vincular”.', 'Os avisos da D4Sign (cada assinatura, conclusão, cancelamento) não gastam mais chamadas da cota de 10 por hora.'] },
   { data: '09/12/2026', titulo: 'Alterar proposta conjunta aprovada', papeis: ['admin'], itens: ['“Alterar proposta aprovada” agora também funciona na proposta conjunta (aba “Conjunta”): todas as unidades do grupo voltam juntas para alteração.'] },
   { data: '09/12/2026', titulo: 'Intermediação sem o parágrafo de representantes', papeis: EQUIPE, itens: ['O instrumento de intermediação não traz mais o parágrafo “A IMOBILIÁRIA é representada neste ato por…”. O gestor da imobiliária e o coordenador de vendas continuam nas assinaturas.'] },
@@ -686,6 +688,25 @@ export const CAPITULOS: Capitulo[] = [
           'Em Propostas, filtre por “Rascunho” (ou busque pelo nome da proposta, cliente ou corretor) e abra a simulação.',
           'Ajuste o fluxo, escolha a pasta em “Pasta do comprador” e clique em “Enviar para análise”.',
           'O administrador liga e desliga o modo simulador em Parâmetros da proposta › “Corretores e imobiliárias enviam propostas e vinculam pastas”.',
+        ],
+      },
+      {
+        titulo: 'Simulação em dólar e euro',
+        passos: [
+          'Na proposta, abaixo do gráfico do fluxo, abra “Simulação em dólar e euro” e escolha “US$ dólar” ou “€ euro”.',
+          'O sistema busca a cotação do momento e mostra a hora e a fonte. Para simular com outra cotação, digite-a no campo “Cotação”; “Usar a de agora” volta para a automática.',
+          'A tabela mostra cada série, o total, o valor presente (PV) e o preço de tabela na moeda escolhida, com o valor em reais ao lado.',
+          'É só simulação: a proposta, o contrato e os boletos continuam em reais.',
+        ],
+      },
+      {
+        titulo: 'Financiamento direto', papeis: ['admin'],
+        passos: [
+          'Na grade da proposta, no financiamento, mude o “Nº parc.” para o número de parcelas mensais (ex.: 60) e ajuste o 1º vencimento e o valor. A série passa a se chamar “Financiamento direto”.',
+          'No PV, o saldo inteiro conta no mês do financiamento da tabela (no Duo Haus, novembro de 2030), qualquer que seja o prazo. Por isso, parcelar mais longo não piora o PV.',
+          'O “ajustar” da linha também funciona no financiamento direto.',
+          'Na carta, a forma de pagamento sai como “Financiamento direto com a incorporadora”; no Quadro Resumo, como “Financiamento direto – saldo do preço”, pago à vendedora em parcelas mensais.',
+          'Só o administrador monta financiamento direto. Corretores e imobiliárias usam o financiamento em parcela única.',
         ],
       },
       {

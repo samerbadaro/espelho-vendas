@@ -157,6 +157,7 @@ const ERROS: Record<string, string> = {
   PROPOSTA_CANCELADA: 'A proposta está cancelada.',
   CONTRATO_ENVIADO: 'Não é possível alterar a proposta.',
   PROPOSTA_NAO_APROVADA: 'A proposta não está aprovada.',
+  FINANCIAMENTO_DIRETO_SO_ADMIN: 'Financiamento direto (mais de uma parcela de financiamento) só pode ser montado pelo administrador.',
 };
 /** Mensagem para o usuário; quando o banco manda uma explicação (hint), ela vem junto. */
 export const traduzirErro = (msg: string, hint?: string | null) => {
