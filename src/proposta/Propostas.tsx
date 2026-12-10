@@ -640,7 +640,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (livre) void mudarUnidades([...unidadeIds, livre.id]);
   };
   const removerUnidade = (i: number) => void mudarUnidades(unidadeIds.filter((_, k) => k !== i));
-  const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta_enviada: 'com proposta enviada', proposta: 'com proposta aprovada', confeccao: 'em confecção de contrato', contrato: 'com contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', permutante: 'em permuta' } as Record<string, string>)[s] ?? s;
+  const statusEspelho = (s: string) => ({ disponivel: 'disponível', reservada: 'reservada', proposta_enviada: 'com proposta enviada', proposta: 'com proposta aprovada', confeccao: 'em confecção de contrato', contrato: 'com contrato em assinatura', vendida: 'vendida', bloqueada: 'bloqueada', permutante: 'em permuta', reserva_tecnica: 'em reserva técnica' } as Record<string, string>)[s] ?? s;
   const precoTotal = unidadesSel.reduce((t, u) => t + precoUnidade(ctx.cfg, u), 0);
   const titulo = !proposta ? (unidadesSel.length > 1 ? 'Nova proposta conjunta' : 'Nova proposta')
     : conjunta && membros.length > 1 ? `Proposta conjunta ${codigos}` : `Proposta ${propostaVista?.codigo ?? proposta.codigo}`;

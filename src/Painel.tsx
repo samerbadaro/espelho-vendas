@@ -691,7 +691,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
 
 const EM_NEGOCIACAO: Status[] = ['reservada', 'proposta_enviada', 'proposta', 'confeccao', 'contrato', 'vendida'];
 const EXIGE_MOTIVO = (de: Status, para: Status) =>
-  EM_NEGOCIACAO.includes(de) && (para === 'disponivel' || para === 'bloqueada' || para === 'permutante');
+  EM_NEGOCIACAO.includes(de) && (para === 'disponivel' || para === 'bloqueada' || para === 'permutante' || para === 'reserva_tecnica');
 
 interface Negociacao {
   imobiliaria: string | null; corretor: string | null; cliente: string | null;
@@ -799,7 +799,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   }, [aoFechar]);
 
   const mudouPorOutro = unidade.versao !== versaoAberta;
-  const liberacaoTravada = novo != null && ['disponivel', 'bloqueada', 'permutante'].includes(novo) && processos.length > 0;
+  const liberacaoTravada = novo != null && ['disponivel', 'bloqueada', 'permutante', 'reserva_tecnica'].includes(novo) && processos.length > 0;
   const precisaMotivo = novo ? EXIGE_MOTIVO(unidade.status, novo) : false;
   // em negociação, a unidade precisa estar ligada a uma pasta aprovada
   const pedePasta = novo != null && EM_NEGOCIACAO.includes(novo) && !neg?.pasta_id;

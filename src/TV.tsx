@@ -6,7 +6,7 @@ import { Logo, useMarca } from './ui';
 
 /**
  * Na TV do salão só existem dois estados: disponível ou vendida.
- * Reservada, proposta, contrato, bloqueada e permutante aparecem como vendida.
+ * Reservada, proposta, contrato, bloqueada, permutante e reserva técnica aparecem como vendida.
  */
 const paraTV = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : { ...u, status: 'vendida' });
 
