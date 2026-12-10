@@ -109,7 +109,7 @@ async function pdfGerencial(unidades: UnidadeRel[], negs: NegRel[], propDe: (uid
   const conta = (f: (u: UnidadeRel) => boolean) => unidades.filter(f).length;
   const vendidas = unidades.filter((u) => u.status === 'vendida');
   const emNeg = unidades.filter((u) => NEGOCIACAO.includes(u.status));
-  const vendavel = unidades.filter((u) => !['bloqueada', 'permutante'].includes(u.status));
+  const vendavel = unidades.filter((u) => !['bloqueada', 'permutante', 'reserva_tecnica'].includes(u.status));
   const soma = (l: UnidadeRel[], f: (u: UnidadeRel) => number | null | undefined) => l.reduce((a, u) => a + (f(u) ?? 0), 0);
   const vgvVendido = soma(vendidas, (u) => negDe(u.id)?.valor_venda);
   const vgvNeg = soma(emNeg, (u) => negDe(u.id)?.valor_venda ?? propDe(u.id)?.total ?? tabela.get(u.id));

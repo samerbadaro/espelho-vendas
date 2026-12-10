@@ -47,6 +47,8 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '10/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '10/12/2026', titulo: 'Modo TV sem o contador de status', papeis: EQUIPE, itens: ['O painel da direita do Modo TV mostra a marca, a última mudança e a hora, sem o contador de unidades por status.'] },
+  { data: '10/12/2026', titulo: 'Novo status no espelho: Reserva técnica', itens: ['A unidade em “Reserva técnica” funciona como bloqueada: fica fora da venda e da simulação, não pode ser reservada nem receber proposta.'] },
   { data: '10/12/2026', titulo: 'Resumo da proposta para o cliente', itens: ['Na proposta, o botão “Resumo para o cliente” (canto inferior direito) gera o resumo sem o destacamento da comissão; no celular, abre o compartilhar para enviar pelo WhatsApp.'] },
   { data: '09/12/2026', titulo: 'Propostas: contagem por unidade e ordenação', itens: ['Os quadros de status contam unidades (a proposta conjunta conta uma por unidade), batendo com Contratos.', 'Clique no título de uma coluna da lista para ordenar (ordem alfabética ou por valor).'] },
   { data: '09/12/2026', titulo: 'Propostas: resumo por status e tabela no idioma do cliente', itens: ['No topo de Propostas, os quadros mostram quantas propostas há em cada status; clique num quadro para filtrar.', 'Na simulação em moeda estrangeira, a tabela sai no idioma da moeda (ou no que você escolher em “Idioma da tabela”).'] },
@@ -129,7 +131,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
   {
     data: '29/11/2026', titulo: 'Novos status no espelho', papeis: EQUIPE,
     itens: [
-      'Ordem dos status: Disponível, Bloqueada, Permuta, Reservada, Proposta enviada, Proposta aprovada, Confecção de contrato, Contrato em assinatura e Vendida.',
+      'Ordem dos status: Disponível, Bloqueada, Permuta, Reserva técnica, Reservada, Proposta enviada, Proposta aprovada, Confecção de contrato, Contrato em assinatura e Vendida.',
       'Ao enviar a proposta, a unidade já vai para “Proposta enviada” (laranja claro) e fica nela em análise, devolução, contraproposta ou recusa. Outra pasta não consegue enviar proposta para a mesma unidade.',
       'Aprovada, vai para “Proposta aprovada” (laranja escuro, antiga “Proposta recebida”) e fica até a Sec. Vendas iniciar o contrato.',
       'Contratos: botão “Iniciar confecção” na página do contrato. Conferir o pagamento ou emitir o primeiro documento também leva a unidade para “Confecção de contrato”.',
@@ -385,6 +387,7 @@ export const CAPITULOS: Capitulo[] = [
           'Disponível: livre para venda.',
           'Bloqueada: fora de venda (decisão da incorporadora).',
           'Permuta: unidade dada em permuta (por exemplo, ao dono do terreno).',
+          'Reserva técnica: unidade guardada pela incorporadora (reserva técnica). Funciona como Bloqueada: fica fora da venda, da simulação dos parceiros, das reservas e do funil.',
           'Reservada: segurada para um cliente com pasta de documentação aprovada.',
           'Proposta enviada (laranja claro): a proposta foi enviada e está em análise, devolvida para ajuste, com contraproposta ou recusada. O sistema muda sozinho no envio.',
           'Proposta aprovada (laranja escuro): proposta aprovada, com valor e PV registrados. Fica assim até a Sec. Vendas iniciar o contrato.',
@@ -435,7 +438,7 @@ export const CAPITULOS: Capitulo[] = [
           'No menu, clique em “Modo TV” (ou abra o endereço /tv na TV).',
           'Deixe a página aberta em tela cheia. Ela se atualiza sozinha a cada mudança no espelho.',
         ],
-        dica: 'O Modo TV mostra só disponível e vendida, como o espelho dos parceiros. Ele pode ser desligado em Empreendimento → Módulos.',
+        dica: 'O Modo TV mostra só disponível e vendida, como o espelho dos parceiros, sem o contador de unidades por status. Ele pode ser desligado em Empreendimento → Módulos.',
       },
     ],
   },
