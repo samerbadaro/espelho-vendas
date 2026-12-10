@@ -244,3 +244,9 @@ select.celula { cursor: pointer; }
 .resumo-status-item.rs-devolvida strong { color: #8E2A23; }
 .resumo-status-item.rs-aprovada strong { color: #21683F; }
 .resumo-status-item.rs-cancelada strong, .resumo-status-item.rs-recusada strong { color: var(--tinta-2); }
+.resumo-status-item small { font-size: 0.75rem; color: var(--tinta-2); opacity: 0.8; }
+th.ordenavel button { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; }
+th.ordenavel button:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; border-radius: 3px; }
+th.ordenavel .seta { font-size: 0.7em; opacity: 0.45; }
+th.ordenavel[aria-sort="ascending"] .seta, th.ordenavel[aria-sort="descending"] .seta { opacity: 1; }
+th.ordenavel.dir button { justify-content: flex-end; width: 100%; }

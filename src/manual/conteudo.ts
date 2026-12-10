@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '09/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '09/12/2026', titulo: 'Propostas: contagem por unidade e ordenação', itens: ['Os quadros de status contam unidades (a proposta conjunta conta uma por unidade), batendo com Contratos.', 'Clique no título de uma coluna da lista para ordenar (ordem alfabética ou por valor).'] },
   { data: '09/12/2026', titulo: 'Propostas: resumo por status e tabela no idioma do cliente', itens: ['No topo de Propostas, os quadros mostram quantas propostas há em cada status; clique num quadro para filtrar.', 'Na simulação em moeda estrangeira, a tabela sai no idioma da moeda (ou no que você escolher em “Idioma da tabela”).'] },
   { data: '09/12/2026', titulo: 'Proposta em moeda estrangeira', itens: ['Na proposta, “Simulação em moeda estrangeira” converte o fluxo para dólar, euro ou outra moeda, pela cotação do dia (Banco Central Europeu) ou por uma cotação que você digitar.'] },
   { data: '09/12/2026', titulo: 'Financiamento direto', papeis: ['admin'], itens: ['O administrador pode parcelar o financiamento em parcelas mensais depois da entrega. No PV, o saldo inteiro conta no mês do financiamento da tabela, qualquer que seja o prazo.'] },
@@ -692,10 +693,11 @@ export const CAPITULOS: Capitulo[] = [
         ],
       },
       {
-        titulo: 'Resumo por status na lista',
+        titulo: 'Resumo por status e ordenação da lista',
         passos: [
-          'No topo de Propostas, cada quadro mostra quantas propostas há em cada status: Todas, Rascunho, Em análise, Devolvida para ajuste, Aprovada, Recusada e Cancelada. A proposta conjunta conta uma vez.',
+          'No topo de Propostas, cada quadro mostra quantas unidades há em cada status: Todas, Rascunho, Em análise, Devolvida para ajuste, Aprovada, Recusada e Cancelada. A proposta conjunta conta uma vez por unidade (3 unidades = 3), igual à lista de Contratos.',
           'Clique num quadro para ver só as propostas daquele status. Clique de novo (ou em “Todas”) para tirar o filtro. “Todas” deixa de fora as canceladas.',
+          'Para ordenar a lista, clique no título da coluna: Código, Unidade, Comprador, Imobiliária, Corretor e Status em ordem alfabética; Valor e PV do maior para o menor; Atualizada da mais recente. Clique de novo para inverter.',
         ],
       },
       {

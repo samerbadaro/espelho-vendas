@@ -42,6 +42,9 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const [lista, setLista] = useState<(PropostaSalva & { unidades: { numero: string } | null; pastas: { comprador_nome: string; status?: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null; criado_por_id?: string | null; imobiliarias?: { nome: string } | null } | null; imobiliarias: { nome: string } | null })[] | null>(null);
   const [filtro, setFiltro] = useState<StatusProposta | ''>('');
   const [busca, setBusca] = useState('');
+  /** ordenação da lista: clique no título da coluna (de novo inverte) */
+  type Coluna = 'codigo' | 'unidade' | 'comprador' | 'imobiliaria' | 'corretor' | 'valor' | 'pv' | 'status' | 'atualizada';
+  const [ordem, setOrdem] = useState<{ col: Coluna; asc: boolean }>({ col: 'atualizada', asc: false });
   const [verParametros, setVerParametros] = useState(false);
   const [erro, setErro] = useState('');
   const [soSimula, setSoSimula] = useState(false);
@@ -60,14 +63,13 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
     });
   }, [filtro]);
 
-  // resumo por status no topo: uma contagem por linha da lista (a proposta conjunta conta uma vez)
+  // resumo por status no topo: quantidade de unidades em cada status
   const [contagem, setContagem] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     supabase.from('propostas').select('status, grupo_id, pastas(status)').limit(5000).then(({ data }) => {
+      // conta unidades: a proposta conjunta com 3 unidades conta 3 (igual à lista de Contratos)
       const c: Record<string, number> = { '': 0 };
-      const grupos = new Set<string>();
       for (const x of (data ?? []) as unknown as { status: string; grupo_id: string | null; pastas: { status?: string } | null }[]) {
-        if (x.grupo_id) { const k = `${x.grupo_id}|${x.status}`; if (grupos.has(k)) continue; grupos.add(k); }
         c[x.status] = (c[x.status] ?? 0) + 1;
         if (!(x.status === 'cancelada' || x.pastas?.status === 'cancelada' || x.pastas?.status === 'devolucao_pix')) c[''] += 1;
       }
@@ -126,8 +128,22 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       const vt = ms.reduce((t, m) => t + (m.resumo.vpl_tabela ?? 0), 0), vp = ms.reduce((t, m) => t + (m.resumo.vpl_proposta ?? 0), 0);
       l.pv = vt > 0 ? Math.round((vp / vt) * 10000) / 100 : ms[0].resumo.pv_pct_grupo ?? ms[0].resumo.pv_pct ?? null;
     }
-    return linhas;
-  }, [filtradas]); // eslint-disable-line react-hooks/exhaustive-deps
+    const texto = (l: (typeof linhas)[number]): Record<string, string> => ({
+      codigo: l.codigos[0] ?? '', unidade: l.numeros[0] ?? '', comprador: l.p.pastas?.comprador_nome ?? '',
+      imobiliaria: l.p.imobiliarias?.nome ?? 'Direto', corretor: l.p.criado_por_nome || l.p.criado_por || '',
+      status: rotuloProposta(l.p.status), atualizada: l.p.atualizada_em,
+    });
+    const num = (l: (typeof linhas)[number]) => (ordem.col === 'valor' ? l.total : l.pv) ?? -Infinity;
+    const sinal = ordem.asc ? 1 : -1;
+    return [...linhas].sort((a, b) => {
+      if (ordem.col === 'valor' || ordem.col === 'pv') return (num(a) - num(b)) * sinal;
+      const ta = texto(a)[ordem.col], tb = texto(b)[ordem.col];
+      // sem comprador / sem valor sempre no fim
+      if (!ta && tb) return 1;
+      if (ta && !tb) return -1;
+      return ta.localeCompare(tb, 'pt-BR', { numeric: true, sensitivity: 'base' }) * sinal;
+    });
+  }, [filtradas, ordem]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section className="secao">
@@ -147,9 +163,10 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
           <button key={st.valor || 'todas'} type="button" role="tab" aria-selected={filtro === st.valor}
             className={`resumo-status-item rs-${st.valor || 'todas'}${filtro === st.valor ? ' ativo' : ''}`}
             onClick={() => setFiltro(filtro === st.valor ? '' : st.valor)}
-            title={st.valor ? `Mostrar só as propostas "${st.rotulo}"` : 'Todas, menos as canceladas'}>
+            title={st.valor ? `Unidades com proposta "${st.rotulo}" (a proposta conjunta conta uma por unidade). Clique para filtrar.` : 'Todas as unidades com proposta, menos as canceladas'}>
             <strong>{contagem ? contagem[st.valor] ?? 0 : '…'}</strong>
             <span>{st.rotulo}</span>
+            <small>{(contagem?.[st.valor] ?? 0) === 1 ? 'unidade' : 'unidades'}</small>
           </button>
         ))}
       </div>
@@ -163,7 +180,17 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       ) : (
         <div className="tabela-rolagem">
           <table className="tabela">
-            <thead><tr><th>Código</th><th>Unidade</th><th>Comprador</th>{equipe && <th>Imobiliária</th>}<th>Corretor</th><th className="dir">Valor</th><th className="dir" title="Variação do PV da proposta sobre o VPL da tabela: 99,51% aparece como -0,49%; 102% como +2,00%">PV (variação)</th><th>Status</th><th>Atualizada</th></tr></thead>
+            <thead><tr>
+              {([['codigo', 'Código'], ['unidade', 'Unidade'], ['comprador', 'Comprador'], ...(equipe ? [['imobiliaria', 'Imobiliária']] : []), ['corretor', 'Corretor'],
+                ['valor', 'Valor', 'dir'], ['pv', 'PV (variação)', 'dir'], ['status', 'Status'], ['atualizada', 'Atualizada']] as [Coluna, string, string?][]).map(([col, rotulo, cls]) => (
+                <th key={col} className={`ordenavel ${cls ?? ''}`} aria-sort={ordem.col === col ? (ordem.asc ? 'ascending' : 'descending') : 'none'}
+                  title={col === 'pv' ? 'Variação do PV da proposta sobre o VPL da tabela: 99,51% aparece como -0,49%; 102% como +2,00%. Clique para ordenar.' : 'Clique para ordenar'}>
+                  <button type="button" onClick={() => setOrdem(ordem.col === col ? { col, asc: !ordem.asc } : { col, asc: col !== 'valor' && col !== 'pv' && col !== 'atualizada' })}>
+                    {rotulo}<span className="seta" aria-hidden="true">{ordem.col === col ? (ordem.asc ? '▲' : '▼') : '↕'}</span>
+                  </button>
+                </th>
+              ))}
+            </tr></thead>
             <tbody>
               {visiveis.map(({ p, codigos, numeros, total, pv }) => (
                 <tr key={`${p.id}-${codigos.length}`} tabIndex={0} onClick={() => ir(`/painel/propostas/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && ir(`/painel/propostas/${p.id}`)}>
