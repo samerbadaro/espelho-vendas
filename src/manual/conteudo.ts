@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '10/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '10/12/2026', titulo: 'Modo TV sem o contador de status', papeis: EQUIPE, itens: ['O painel da direita do Modo TV mostra a marca, a última mudança e a hora, sem o contador de unidades por status.'] },
   { data: '10/12/2026', titulo: 'Novo status no espelho: Reserva técnica', itens: ['A unidade em “Reserva técnica” funciona como bloqueada: fica fora da venda e da simulação, não pode ser reservada nem receber proposta.'] },
   { data: '10/12/2026', titulo: 'Resumo da proposta para o cliente', itens: ['Na proposta, o botão “Resumo para o cliente” (canto inferior direito) gera o resumo sem o destacamento da comissão; no celular, abre o compartilhar para enviar pelo WhatsApp.'] },
   { data: '09/12/2026', titulo: 'Propostas: contagem por unidade e ordenação', itens: ['Os quadros de status contam unidades (a proposta conjunta conta uma por unidade), batendo com Contratos.', 'Clique no título de uma coluna da lista para ordenar (ordem alfabética ou por valor).'] },
@@ -437,7 +438,7 @@ export const CAPITULOS: Capitulo[] = [
           'No menu, clique em “Modo TV” (ou abra o endereço /tv na TV).',
           'Deixe a página aberta em tela cheia. Ela se atualiza sozinha a cada mudança no espelho.',
         ],
-        dica: 'O Modo TV mostra só disponível e vendida, como o espelho dos parceiros. Ele pode ser desligado em Empreendimento → Módulos.',
+        dica: 'O Modo TV mostra só disponível e vendida, como o espelho dos parceiros, sem o contador de unidades por status. Ele pode ser desligado em Empreendimento → Módulos.',
       },
     ],
   },
