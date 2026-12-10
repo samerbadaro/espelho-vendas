@@ -5,6 +5,7 @@ import {
   type Serie, type Unidade,
 } from './motor';
 import { SimulacaoINCC } from './SimulacaoINCC';
+import { SimulacaoMoeda } from './SimulacaoMoeda';
 import './proposta.css';
 
 // =====================================================================
@@ -84,7 +85,7 @@ export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal
 
 export function EditorProposta({
   cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial, coordPctInicial, coordParcelasInicial, nomeCoordenacao,
-  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes, margemMaxima = 1, verINCC = false,
+  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes, margemMaxima = 1, verINCC = false, financiamentoDireto = false,
 }: {
   cfg: ConfigEmpreendimento; unidade: Unidade; hoje: string; dataMinima: string; dias: number[];
   seriesIniciais?: Serie[]; comissaoInicial?: number | null; parteInicial?: number | null;
@@ -96,6 +97,8 @@ export function EditorProposta({
   margemMaxima?: number;
   /** Simulação de INCC: só o administrador vê */
   verINCC?: boolean;
+  /** Financiamento direto (só administrador): o financiamento pode ter várias parcelas mensais depois da entrega */
+  financiamentoDireto?: boolean;
 }) {
   const CFG = cfg;
   const preChavesTabela = CFG.tabelas[unidade.tabela].filter((s) => s.periodicidade !== 'Financiamento').reduce((s, x) => s + x.percentual, 0);
@@ -224,16 +227,18 @@ export function EditorProposta({
                     {ro ? (
                       <>
                         <td className="dir mono">{s.qtd}</td>
-                        <td className="mono">{PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo}</td>
+                        <td className="mono">{s.periodicidade === 'Financiamento' && s.qtd > 1 ? 'Financiamento direto' : PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo}</td>
                         <td className="mono">{fmtData(s.vencimento)}</td>
                         <td className="dir mono">{fmtNum(s.valor)}</td>
                       </>
                     ) : (
                       <>
-                        <td className="estreita"><CelulaNumero rotulo="Número de parcelas" valor={s.qtd} casas={0} aoMudar={(n) => mudar(s.id, { qtd: Math.max(1, Math.round(n)) })} /></td>
+                        {s.periodicidade === 'Financiamento' && !financiamentoDireto
+                          ? <td className="dir mono" title={s.qtd > 1 ? 'Financiamento direto: só o administrador altera o número de parcelas' : 'Financiamento em parcela única (financiamento direto: só o administrador)'}>{s.qtd}</td>
+                          : <td className="estreita"><CelulaNumero rotulo="Número de parcelas" valor={s.qtd} casas={0} aoMudar={(n) => mudar(s.id, { qtd: Math.max(1, Math.round(n)) })} /></td>}
                         <td>
                           <select className="celula" value={s.periodicidade} onChange={(e) => { mudar(s.id, { periodicidade: e.target.value as Periodicidade }); ordenar(); }}>
-                            {PERIODICIDADES.map((p) => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
+                            {PERIODICIDADES.map((p) => <option key={p.valor} value={p.valor}>{p.valor === 'Financiamento' && s.periodicidade === 'Financiamento' && s.qtd > 1 ? 'Financiamento direto' : p.rotulo}</option>)}
                           </select>
                         </td>
                         <td><input className="celula" type="date" min={dataMinima} value={s.vencimento} onChange={(e) => mudar(s.id, { vencimento: e.target.value })} onBlur={ordenar} /></td>
@@ -260,6 +265,13 @@ export function EditorProposta({
             </tfoot>
           </table>
         </div>
+        {(() => {
+          const fd = series.find((x) => x.periodicidade === 'Financiamento' && x.qtd > 1);
+          const mesSec = fmtMes(somarMeses(CFG.mesEntrega, 1));
+          if (fd) return <p className="dica prop-fin-direto">Financiamento direto com a incorporadora: {fd.qtd} parcelas mensais de {fmtData(fd.vencimento)} a {fmtData(dataDaParcela(fd, fd.qtd - 1))}. No PV, o saldo inteiro ({fmtReal(fd.valor * fd.qtd)}) conta em {mesSec}, o mês do financiamento da tabela, qualquer que seja o prazo.</p>;
+          if (financiamentoDireto && !ro && series.some((x) => x.periodicidade === 'Financiamento')) return <p className="dica">Financiamento direto: aumente o nº de parcelas do financiamento (parcelas mensais depois da entrega). No PV, o saldo continua contando em {mesSec}.</p>;
+          return null;
+        })()}
         {mensagem && <p className="erro">{mensagem}</p>}
         {series.flatMap((s) => avisosDa(s.id).map((a, i) => (
           <p key={s.id + i} className={a.nivel === 'erro' ? 'erro' : 'alerta'}>{PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo} ({s.qtd}x): {a.texto}</p>
@@ -336,6 +348,9 @@ export function EditorProposta({
 
       {/* ===== Simulação de INCC (recolhida) ===== */}
       {verINCC && <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />}
+
+      {/* ===== Simulação em dólar e euro (recolhida) ===== */}
+      <SimulacaoMoeda series={series} resultado={r} />
 
       {/* ===== Comissão ===== */}
       <section className="prop-bloco">

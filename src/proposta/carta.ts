@@ -146,9 +146,9 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     const venc = s.qtd > 1 ? `${fmtData(s.vencimento)} a ${fmtData(ultimo).slice(3)}` : fmtData(s.vencimento);
     const fin = s.periodicidade === 'Financiamento';
     return [
-      ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
+      fin && s.qtd > 1 ? 'Fin. direto (mensal)' : ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
       s.periodicidade === 'Sinal' ? 'Fixa' : s.periodicidade === 'Permuta' ? '—' : 'INCC até o habite-se',
-      fin ? 'Financiamento bancário' : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
+      fin ? (s.qtd > 1 ? 'Financiamento direto com a incorporadora' : 'Financiamento bancário') : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
     ];
   };
   const ordenar = (l: Serie[]) => [...l].sort((a, z) => a.vencimento.localeCompare(z.vencimento));

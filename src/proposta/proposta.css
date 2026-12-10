@@ -217,3 +217,30 @@ select.celula { cursor: pointer; }
 .comparativo .valor-final { font-size: 12px; font-weight: 700; fill: var(--tinta); }
 .comparativo .guia { stroke: var(--tinta-2); stroke-width: 1; stroke-dasharray: 2 3; }
 .comparativo .dica-comp { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.8125rem; padding: 6px 10px; background: var(--fundo, #F6F5F1); border-radius: var(--raio); margin-top: 4px; }
+/* simulação em dólar e euro */
+.simulacao-moeda summary { display: flex; align-items: baseline; gap: 12px; cursor: pointer; list-style: none; }
+.simulacao-moeda summary::-webkit-details-marker { display: none; }
+.simulacao-moeda summary h2 { margin: 0; }
+.moeda-topo { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 14px 0; }
+.moeda-escolha { display: flex; gap: 6px; }
+.moeda-escolha button { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--borda-forte); background: var(--superficie); color: var(--tinta); font: inherit; font-size: 0.875rem; cursor: pointer; }
+.moeda-escolha button.ativo { background: var(--tinta); border-color: var(--tinta); color: var(--superficie); }
+.moeda-cotacao { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.moeda-cotacao label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-2); }
+.moeda-cotacao input { width: 130px; font-variant-numeric: tabular-nums; }
+.moeda-tabela tfoot td { border-top: 1px solid var(--borda); }
+.prop-fin-direto { margin-top: 8px; }
+.moeda-escolha { align-items: flex-end; flex-wrap: wrap; }
+.moeda-outra { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-2); margin-left: 6px; }
+.moeda-outra select { min-width: 220px; }
+/* resumo por status na lista de propostas */
+.resumo-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 4px 0 16px; }
+.resumo-status-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 12px; background: var(--superficie); color: var(--tinta); font: inherit; cursor: pointer; text-align: left; }
+.resumo-status-item strong { font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.resumo-status-item span { font-size: 0.8125rem; color: var(--tinta-2); }
+.resumo-status-item:hover { border-color: var(--borda-forte); }
+.resumo-status-item.ativo { border-color: var(--tinta); box-shadow: inset 0 0 0 1px var(--tinta); }
+.resumo-status-item.rs-enviada strong { color: #7F5309; }
+.resumo-status-item.rs-devolvida strong { color: #8E2A23; }
+.resumo-status-item.rs-aprovada strong { color: #21683F; }
+.resumo-status-item.rs-cancelada strong, .resumo-status-item.rs-recusada strong { color: var(--tinta-2); }
