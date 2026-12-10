@@ -77,9 +77,9 @@ type Bloco =
 const vazio = (v: string) => !v || v === '—' || v.includes('____');
 
 /** Opções: `simples` tira campos em branco e as assinaturas (resumo para o cliente). */
-export interface OpcoesCarta { blob?: boolean; simples?: boolean; /** recebe onde ficou cada linha de assinatura (mm, A4) */ aoAssinaturas?: (p: { pagina: number; x: number; y: number; largura: number; nomes: string[] }[]) => void }
+export interface OpcoesCarta { blob?: boolean; simples?: boolean; /** resumo para o cliente: sem o destacamento da intermediação (o sinal aparece cheio) */ cliente?: boolean; /** recebe onde ficou cada linha de assinatura (mm, A4) */ aoAssinaturas?: (p: { pagina: number; x: number; y: number; largura: number; nomes: string[] }[]) => void }
 
-function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
+function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
   const c = d.comercial;
   const b: Bloco[] = [];
   const campos = (linhas: Campo[][]) => {
@@ -154,14 +154,15 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
   const ordenar = (l: Serie[]) => [...l].sort((a, z) => a.vencimento.localeCompare(z.vencimento));
   // Como no contrato: o sinal aparece líquido (o que fica para a vendedora). A intermediação sai do sinal
   // e vem separada logo abaixo; preço do imóvel + intermediação = total da proposta.
-  const destacada = d.resultado.comissao.destacada;
+  // resumo para o cliente: o sinal aparece cheio (com a intermediação) e não há quadro de intermediação
+  const destacada = cliente ? 0 : d.resultado.comissao.destacada;
   // no máximo 4 parcelas fixas de sinal; da 5ª em diante viram parcelas únicas reajustáveis (como no contrato)
   const parcelasSinal = d.resultado.comissao.linhas.filter((l) => l.incorporador > 0.004).sort((a, z) => a.data.localeCompare(z.data));
-  const sinalLiquido = parcelasSinal.slice(0, MAX_SINAL_FIXO)
+  const sinalLiquido = cliente ? ordenar(d.series.filter((s) => s.periodicidade === 'Sinal')).map(linhaSerie) : parcelasSinal.slice(0, MAX_SINAL_FIXO)
     .map((l): RowInput => ['Sinal', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'Fixa', c.forma_parcelas]);
-  const sinalComoUnica = parcelasSinal.slice(MAX_SINAL_FIXO)
+  const sinalComoUnica = (cliente ? [] : parcelasSinal.slice(MAX_SINAL_FIXO))
     .map((l) => ({ data: l.data, linha: ['Única', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'INCC até o habite-se', c.forma_parcelas] as RowInput }));
-  const somaSinal = d.resultado.comissao.linhas.reduce((t, l) => t + l.incorporador, 0);
+  const somaSinal = cliente ? d.series.filter((s) => s.periodicidade === 'Sinal').reduce((t, s) => t + s.valor * s.qtd, 0) : d.resultado.comissao.linhas.reduce((t, l) => t + l.incorporador, 0);
   const direto = ordenar(d.series.filter((s) => s.periodicidade !== 'Financiamento' && s.periodicidade !== 'Sinal'));
   const intermediarias = [...sinalComoUnica, ...direto.map((s) => ({ data: s.vencimento, linha: linhaSerie(s) }))].sort((a, z) => a.data.localeCompare(z.data)).map((x) => x.linha);
   const fin = ordenar(d.series.filter((s) => s.periodicidade === 'Financiamento'));
@@ -188,7 +189,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     ...(l.coordenacao > 0 ? [{ quem: nomeCoord, funcao: 'Coordenação de vendas', valor: l.coordenacao, data: l.data }] : []),
     ...(l.imobiliaria > 0 ? [{ quem: d.imobiliaria || (simples ? 'Venda direta' : branco), funcao: 'Imobiliária', valor: l.imobiliaria, data: l.data }] : []),
   ]);
-  if (!simples || linhasCom.length) {
+  if (!cliente && (!simples || linhasCom.length)) {
     b.push({ k: 'secao', t: 'Intermediação imobiliária', minimo: 50 });
     b.push({ k: 'texto', t: 'Paga pelo proponente diretamente aos intermediários, com as parcelas do sinal; não integra o preço do imóvel.', tam: 8.5, cinza: true });
     const total = d.resultado.proposta.total;
@@ -204,11 +205,15 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
       colunas: { 2: { halign: 'right' }, 3: { halign: 'right' } },
     });
   }
-  campos([[{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, { r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }]]);
+  campos([cliente
+    ? [{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }]
+    : [{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, { r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }]]);
 
   // Observações e condições
   if (d.observacoes?.trim()) { b.push({ k: 'secao', t: 'Observações' }); b.push({ k: 'texto', t: d.observacoes.trim() }); }
-  const condicoes = c.texto_condicoes.split(/\n+/).map((t) => t.replace(/^\s*\d+\s*[-.)]\s*/, '').trim()).filter(Boolean);
+  const condicoes = c.texto_condicoes.split(/\n+/).map((t) => t.replace(/^\s*\d+\s*[-.)]\s*/, '').trim()).filter(Boolean)
+    // resumo para o cliente: sem a condição que fala da intermediação (honorários)
+    .filter((t) => !cliente || !/intermedia|honor[aá]rio/i.test(t));
   if (condicoes.length) { b.push({ k: 'secao', t: 'Condições gerais' }); b.push({ k: 'condicoes', itens: condicoes }); }
   const [aa, mm, dd] = (d.dataDocumento || d.dataProposta).split('-').map(Number);
   const local = c.cidade_carta || (simples ? '' : branco);
@@ -239,7 +244,7 @@ const totalLinha = (rotulo: string, valor: string, colunas: number, colValor: nu
     ...(colunas - colValor - 1 > 0 ? [{ content: '', colSpan: colunas - colValor - 1, styles: { fillColor: fundo } }] : []),
   ];
 };
-const nomeArquivo = (d: DadosCarta, ext: string, simples = false) => `${simples ? 'resumo' : 'carta'}-proposta-${d.codigo}-unidade-${d.unidade.numero}.${ext}`;
+export const nomeArquivo = (d: DadosCarta, ext: string, simples = false) => `${simples ? 'resumo' : 'carta'}-proposta-${d.codigo}-unidade-${d.unidade.numero}.${ext}`;
 
 /** Gera a carta proposta em PDF. Por padrão baixa o arquivo; com `{ blob: true }` devolve o arquivo (emissão do contrato). */
 export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Blob | void> {
@@ -333,7 +338,7 @@ export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Bl
   doc.text(`N.º ${d.codigo} · ${fmtData(d.dataProposta)}`, L - m, y + 6, { align: 'right' });
   y += 16;
 
-  for (const bl of conteudo(d, !!o.simples)) {
+  for (const bl of conteudo(d, !!o.simples, !!o.cliente)) {
     if (bl.k === 'destinatario') {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(20);
       const ld = doc.splitTextToSize(bl.t, util) as string[];
@@ -390,7 +395,7 @@ export async function gerarCartaWord(d: DadosCarta, o: OpcoesCarta = {}): Promis
   const rotuloValor = (f: Campo) => ({ content: `${f.r}\n${f.v || '—'}`, colSpan: f.span ?? 1 });
   para(o.simples ? 'RESUMO DA PROPOSTA' : 'CARTA PROPOSTA', { negrito: true, centro: true, tam: 13, depois: 1 });
   para(`N.º ${d.codigo} · ${fmtData(d.dataProposta)}`, { centro: true, tam: 8.5, depois: 5 });
-  for (const bl of conteudo(d, !!o.simples)) {
+  for (const bl of conteudo(d, !!o.simples, !!o.cliente)) {
     if (bl.k === 'destinatario') para(bl.t, { negrito: true, depois: 1 });
     else if (bl.k === 'texto') para(bl.t, { tam: bl.tam ?? 9, italico: bl.cinza, antes: /\d{4}\.$/.test(bl.t) && !bl.cinza ? 3 : 0 });
     else if (bl.k === 'secao') para(bl.t.toLocaleUpperCase('pt-BR'), { negrito: true, antes: 4, depois: 1.5, secao: true });

@@ -250,3 +250,7 @@ th.ordenavel button:focus-visible { outline: 2px solid var(--destaque); outline-
 th.ordenavel .seta { font-size: 0.7em; opacity: 0.45; }
 th.ordenavel[aria-sort="ascending"] .seta, th.ordenavel[aria-sort="descending"] .seta { opacity: 1; }
 th.ordenavel.dir button { justify-content: flex-end; width: 100%; }
+/* resumo para o cliente: botão fixo no canto inferior direito da proposta */
+.botao-flutuante { position: fixed; right: 24px; bottom: 24px; z-index: 40; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 999px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+@media (max-width: 640px) { .botao-flutuante { right: 14px; bottom: 14px; } }
+.secao:has(> .botao-flutuante) { padding-bottom: 80px; }

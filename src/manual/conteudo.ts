@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '09/12/2026';
+export const REVISAO_MANUAL = '10/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '10/12/2026', titulo: 'Resumo da proposta para o cliente', itens: ['Na proposta, o botão “Resumo para o cliente” (canto inferior direito) gera o resumo sem o destacamento da comissão; no celular, abre o compartilhar para enviar pelo WhatsApp.'] },
   { data: '09/12/2026', titulo: 'Propostas: contagem por unidade e ordenação', itens: ['Os quadros de status contam unidades (a proposta conjunta conta uma por unidade), batendo com Contratos.', 'Clique no título de uma coluna da lista para ordenar (ordem alfabética ou por valor).'] },
   { data: '09/12/2026', titulo: 'Propostas: resumo por status e tabela no idioma do cliente', itens: ['No topo de Propostas, os quadros mostram quantas propostas há em cada status; clique num quadro para filtrar.', 'Na simulação em moeda estrangeira, a tabela sai no idioma da moeda (ou no que você escolher em “Idioma da tabela”).'] },
   { data: '09/12/2026', titulo: 'Proposta em moeda estrangeira', itens: ['Na proposta, “Simulação em moeda estrangeira” converte o fluxo para dólar, euro ou outra moeda, pela cotação do dia (Banco Central Europeu) ou por uma cotação que você digitar.'] },
@@ -690,6 +691,15 @@ export const CAPITULOS: Capitulo[] = [
           'Em Propostas, filtre por “Rascunho” (ou busque pelo nome da proposta, cliente ou corretor) e abra a simulação.',
           'Ajuste o fluxo, escolha a pasta em “Pasta do comprador” e clique em “Enviar para análise”.',
           'O administrador liga e desliga o modo simulador em Parâmetros da proposta › “Corretores e imobiliárias enviam propostas e vinculam pastas”.',
+        ],
+      },
+      {
+        titulo: 'Resumo para o cliente (WhatsApp)',
+        passos: [
+          'Com a simulação montada, clique em “Resumo para o cliente”, no canto inferior direito da tela da proposta.',
+          'O resumo sai sem o destacamento da intermediação: o sinal aparece cheio, sem o quadro da comissão e sem a condição sobre os honorários. O total é o total da proposta.',
+          'No celular, abre o “compartilhar”: escolha o WhatsApp e a conversa do cliente. No computador, o PDF é baixado para você anexar na conversa.',
+          'O “Resumo da proposta” (no topo) continua com a intermediação destacada, para uso interno.',
         ],
       },
       {

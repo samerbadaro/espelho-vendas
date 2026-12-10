@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, FileDown, Plus, Send, X } from 'lucide-react';
+import { ArrowLeft, FileDown, Plus, Send, Share2, X } from 'lucide-react';
 import { supabase } from '../dados';
 import { ir, type Perfil } from '../util';
 import { useDialogos } from '../ui';
@@ -355,6 +355,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     return salvas.length > 1 ? somarSeries(salvas.map((m) => doBanco(m.series))) : doBanco(salvas[0].series);
   }, [proposta, propostaVista, membros, unidadeIds, conjunta, verOriginal, seriesOriginal]);
 
+  const [gerandoCliente, setGerandoCliente] = useState(false);
   if (erro) return <section className="secao"><p className="erro">{erro}</p><button className="botao" onClick={() => ir('/painel/propostas')}>Voltar</button></section>;
   if (!ctx || !alvo) return <section className="secao"><p className="vazio">Carregando…</p></section>;
 
@@ -565,9 +566,9 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     carregar();
   };
 
-  /** Resumo da proposta (carta simples, sem campos em branco nem assinaturas), em PDF ou Word. */
-  const carta = async (formato: 'pdf' | 'docx' = 'pdf') => {
-    if (!estado) return;
+  /** Dados da carta/resumo a partir do que está na tela. */
+  const dadosDaCarta = async (): Promise<DadosCarta | null> => {
+    if (!estado) return null;
     let dadosPasta: DadosPasta | null = null;
     if (pastaId) {
       const { data } = await supabase.from('pastas').select('codigo, comprador_nome, comprador_cpf, comprador_nascimento, comprador_telefone, comprador_email, comprador_profissao, estado_civil, conjuge_nome, conjuge_cpf, conjuge_nascimento, conjuge_telefone, conjuge_email, conjuge_profissao').eq('id', pastaId).maybeSingle();
@@ -579,7 +580,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     const uCarta = juntas
       ? { numero: unidadesSel.map((u) => u.numero).join(', '), area: unidadesSel.reduce((t, u) => t + u.area, 0), andar: null }
       : { numero: alvo.unidade.numero, area: alvo.unidade.area, andar: (unidadeVista ?? unidadesSel[0])?.andar ?? null };
-    try {
+    {
       const dados: DadosCarta = {
         codigo: (juntas ? codigos : propostaVista?.codigo) || 'SIMULAÇÃO', dataProposta: proposta?.data_proposta ?? hoje, empreendimento: ctx.nome, comercial: ctx.comercial,
         unidade: uCarta, pasta: dadosPasta,
@@ -587,8 +588,36 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         imobiliaria: (im as { nome: string } | null)?.nome ?? '', corretor: proposta ? proposta.criado_por_nome ?? proposta.criado_por ?? '' : perfil.nome || perfil.email,
         series: estado.series, resultado: estado.resultado, observacoes: obs,
       };
-      await (formato === 'docx' ? gerarCartaWord : gerarCarta)(dados, { simples: true });
+      return dados;
+    }
+  };
+  /** Resumo da proposta (carta simples, sem campos em branco nem assinaturas), em PDF ou Word. */
+  const carta = async (formato: 'pdf' | 'docx' = 'pdf') => {
+    try {
+      const dados = await dadosDaCarta();
+      if (dados) await (formato === 'docx' ? gerarCartaWord : gerarCarta)(dados, { simples: true });
     } catch { avisar('Não foi possível gerar a carta proposta.', 'erro'); }
+  };
+  /** Resumo para o cliente (sem o destacamento da intermediação): no celular abre o compartilhar (WhatsApp); no computador baixa o PDF. */
+  const resumoCliente = async () => {
+    setGerandoCliente(true);
+    try {
+      const dados = await dadosDaCarta();
+      if (!dados) return;
+      const blob = (await gerarCarta(dados, { simples: true, cliente: true, blob: true })) as Blob;
+      const nome = `Proposta ${ctx.nome} - unidade ${dados.unidade.numero}.pdf`.replace(/[\\/:*?"<>|]/g, '-');
+      const arquivo = new File([blob], nome, { type: 'application/pdf' });
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      if (nav.canShare?.({ files: [arquivo] }) && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) {
+        try { await nav.share({ files: [arquivo], title: nome, text: `Proposta ${ctx.nome} – unidade ${dados.unidade.numero}` }); return; }
+        catch (e) { if ((e as Error).name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(arquivo); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      avisar('Resumo para o cliente baixado. Anexe o PDF na conversa do WhatsApp.');
+    } catch { avisar('Não foi possível gerar o resumo para o cliente.', 'erro'); }
+    finally { setGerandoCliente(false); }
   };
 
   const recomecar = () => setChaveEditor((k) => k + 1);
@@ -852,6 +881,12 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
             ))}
           </ul>
         </div>
+      )}
+      {estado && (
+        <button type="button" className="botao principal botao-flutuante" onClick={resumoCliente} disabled={gerandoCliente}
+          title="Resumo da proposta para o cliente, sem o destacamento da intermediação. No celular, abre o compartilhar (WhatsApp); no computador, baixa o PDF.">
+          <Share2 size={18} /> {gerandoCliente ? 'Gerando…' : 'Resumo para o cliente'}
+        </button>
       )}
     </section>
   );
