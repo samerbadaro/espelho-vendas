@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '10/12/2026';
+export const REVISAO_MANUAL = '11/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '11/12/2026', titulo: 'Assinaturas para a imobiliária', itens: ['A imobiliária passa a ver, no menu “Assinaturas”, os contratos das suas pastas em assinatura: quem já assinou e quem falta.'] },
   { data: '10/12/2026', titulo: 'Modo TV sem o contador de status', papeis: EQUIPE, itens: ['O painel da direita do Modo TV mostra a marca, a última mudança e a hora, sem o contador de unidades por status.'] },
   { data: '10/12/2026', titulo: 'Novo status no espelho: Reserva técnica', itens: ['A unidade em “Reserva técnica” funciona como bloqueada: fica fora da venda e da simulação, não pode ser reservada nem receber proposta.'] },
   { data: '10/12/2026', titulo: 'Resumo da proposta para o cliente', itens: ['Na proposta, o botão “Resumo para o cliente” (canto inferior direito) gera o resumo sem o destacamento da comissão; no celular, abre o compartilhar para enviar pelo WhatsApp.'] },
@@ -876,6 +877,22 @@ export const CAPITULOS: Capitulo[] = [
   },
 
   // =========================================================================
+  {
+    id: 'assinaturas-imobiliaria', modulo: 'contratos', titulo: 'Assinaturas dos contratos', papeis: ['imobiliaria'],
+    resumo: 'Acompanhe os contratos das suas pastas em assinatura na D4Sign: quem já assinou e quem falta.',
+    responsabilidades: { imobiliaria: ['Acompanhar as assinaturas pendentes e lembrar o cliente de assinar pelo link da D4Sign.'] },
+    blocos: [
+      {
+        titulo: 'Acompanhar as assinaturas',
+        passos: [
+          'No menu, clique em “Assinaturas”. Aparecem só os contratos das pastas da sua imobiliária.',
+          'Na visão “Quadro por etapa”, cada cartão mostra a unidade, o cliente, quantos já assinaram e há quantos dias está parado. As colunas dizem com quem está: Comprador, Imobiliária, Incorporadora, Testemunhas ou Assinado.',
+          'Em “Relatório de assinaturas”, veja assinante por assinante (quem assinou e quando) e exporte em Excel.',
+          'A assinatura é feita pelo link que a D4Sign envia por e-mail (ou WhatsApp) a cada assinante. Se alguém não recebeu, fale com a Secretaria de Vendas para reenviar.',
+        ],
+      },
+    ],
+  },
   {
     id: 'contratos', modulo: 'contratos', titulo: 'Contratos e assinatura', papeis: EQUIPE,
     resumo: 'Da proposta aprovada ao contrato assinado: conferência das partes com IA, emissão dos documentos e envelope único na D4Sign.',

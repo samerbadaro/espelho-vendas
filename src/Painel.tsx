@@ -375,6 +375,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
     add(leadsLigados, 'leads'); add(pastasAtivas, 'pastas'); add(funilAtivo, 'funil'); add(propostasLigadas, 'propostas');
     add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(espelhoParceiros, 'espelho');
     add(p === 'imobiliaria', 'corretores');
+    add(p === 'imobiliaria' && propostasLigadas, 'contratos'); // capítulo das assinaturas (igual ao menu)
     return m;
   }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros]);
 
@@ -391,7 +392,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} /> }] : []),
       ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} /> }] : []),
-      ...(propostasVisiveis && equipe ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
+      ...(propostasVisiveis && (equipe || perfil.papel === 'imobiliaria') ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
       ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} /> }] : []),
       ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} /> }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} /> }] : []),
@@ -438,7 +439,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/tabela' && tabelaVisivel) pagina = <TabelaVendasPagina perfil={perfil} />;
   else if (idContrato && equipe && propostasVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
   else if (atual === '/painel/contratos' && equipe && propostasVisiveis) pagina = <ListaContratos />;
-  else if (atual === '/painel/assinaturas' && equipe && propostasVisiveis) pagina = <PainelAssinaturas />;
+  else if (atual === '/painel/assinaturas' && (equipe || perfil.papel === 'imobiliaria') && propostasVisiveis) pagina = <PainelAssinaturas parceiro={!equipe} />;
   else if (catPortal && portalAtivo) pagina = <Portal key={catPortal[1] ?? 'inicio'} perfil={perfil} categoria={catPortal[1]} />;
   else if (atual === '/painel/recepcao' && equipe && meetingAtivo) pagina = <Recepcao />;
   else if (idRodada && rodadasAtivas) pagina = <DetalheRodada key={idRodada} id={idRodada} perfil={perfil} />;
