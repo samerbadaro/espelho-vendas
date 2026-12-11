@@ -1308,3 +1308,4 @@ p.prop-atribuicao { display: flex; align-items: center; gap: 10px; flex-wrap: wr
 .env-manual ol { margin: 0 0 10px; padding-left: 20px; line-height: 1.6; }
 .ass-copiar { white-space: nowrap; }
 .ass-copiar .botao + .botao { margin-left: 4px; }
+.as-cartao.so-leitura { cursor: default; }

@@ -38,7 +38,8 @@ const grupo = (papel: string): Exclude<Etapa, 'montado' | 'concluido' | 'cancela
 const dias = (de: string | null) => (de ? Math.floor((Date.now() - new Date(de).getTime()) / 86_400_000) : 0);
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export function PainelAssinaturas() {
+/** parceiro: imobiliária/corretor — só acompanha (sem atualizar com a D4Sign nem abrir o contrato). */
+export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } = {}) {
   const [envs, setEnvs] = useState<Envelope[] | null>(null);
   const [ass, setAss] = useState<Assinante[]>([]);
   const [erro, setErro] = useState('');
@@ -120,12 +121,16 @@ export function PainelAssinaturas() {
       <div className="secao-topo">
         <div>
           <h2>Assinaturas</h2>
-          <p className="sub">Envelopes da D4Sign por etapa: em que assinatura cada contrato está parado. Atualiza com o retorno automático da D4Sign ou pelo botão “Atualizar status”.</p>
+          {parceiro
+            ? <p className="sub">Contratos das suas pastas em assinatura na D4Sign: quem já assinou, quem falta e há quantos dias está parado. A D4Sign manda o link de assinatura por e-mail (ou WhatsApp) para cada assinante.</p>
+            : <p className="sub">Envelopes da D4Sign por etapa: em que assinatura cada contrato está parado. Atualiza com o retorno automático da D4Sign ou pelo botão “Atualizar status”.</p>}
         </div>
-        <button type="button" className="botao" onClick={atualizarTodos} disabled={!!atualizando}
-          title="Consulta a D4Sign para todos os envelopes em assinatura (usa uma chamada da API por envelope)">
-          <RefreshCw size={16} /> {atualizando || 'Atualizar status'}
-        </button>
+        {!parceiro && (
+          <button type="button" className="botao" onClick={atualizarTodos} disabled={!!atualizando}
+            title="Consulta a D4Sign para todos os envelopes em assinatura (usa uma chamada da API por envelope)">
+            <RefreshCw size={16} /> {atualizando || 'Atualizar status'}
+          </button>
+        )}
       </div>
       {aviso && <p className="sub">{aviso}</p>}
 
@@ -133,7 +138,7 @@ export function PainelAssinaturas() {
         <button role="tab" aria-selected={vista === 'quadro'} className={vista === 'quadro' ? 'ativa' : ''} onClick={() => setVista('quadro')}>Quadro por etapa</button>
         <button role="tab" aria-selected={vista === 'relatorio'} className={vista === 'relatorio' ? 'ativa' : ''} onClick={() => setVista('relatorio')}>Relatório de assinaturas</button>
       </div>
-      {vista === 'relatorio' ? <RelatorioAssinaturas linhas={linhas} /> : <>
+      {vista === 'relatorio' ? <RelatorioAssinaturas linhas={linhas} parceiro={parceiro} /> : <>
 
       <div className="kpis as-kpis">
         <div className="kpi"><strong className="kpi-valor">{emAssinatura.length}</strong><span className="kpi-rotulo">Em assinatura</span><span className="kpi-detalhe">Enviados, faltando alguém</span></div>
@@ -156,7 +161,7 @@ export function PainelAssinaturas() {
               {!itens.length ? <p className="as-vazio">Nenhum</p> : itens.map((l) => {
                 const feitos = l.lista.filter((a) => a.assinado).length;
                 return (
-                  <button key={l.e.id} type="button" className="as-cartao" onClick={() => l.e.proposta_id && ir(`/painel/contratos/${l.e.proposta_id}`)} disabled={!l.e.proposta_id}>
+                  <button key={l.e.id} type="button" className={`as-cartao${parceiro ? ' so-leitura' : ''}`} onClick={() => !parceiro && l.e.proposta_id && ir(`/painel/contratos/${l.e.proposta_id}`)} disabled={!parceiro && !l.e.proposta_id}>
                     <div className="as-linha1"><strong>{l.unidade}</strong><span>{l.cliente}</span></div>
                     <div className="as-linha2">{l.imobiliaria}</div>
                     {l.lista.length > 0 && (
@@ -187,7 +192,7 @@ export function PainelAssinaturas() {
 // Relatório: uma linha por assinante, filtrando imobiliária, unidades e situação
 // ---------------------------------------------------------------------
 type LinhaQuadro = { e: Envelope; etapa: Etapa; lista: Assinante[]; cliente: string; unidade: string; imobiliaria: string };
-function RelatorioAssinaturas({ linhas }: { linhas: LinhaQuadro[] }) {
+function RelatorioAssinaturas({ linhas, parceiro = false }: { linhas: LinhaQuadro[]; parceiro?: boolean }) {
   const [imob, setImob] = useState('');
   const [unidades, setUnidades] = useState<string[]>([]);
   const [situacao, setSituacao] = useState<'todas' | 'assinou' | 'falta'>('todas');
@@ -203,8 +208,9 @@ function RelatorioAssinaturas({ linhas }: { linhas: LinhaQuadro[] }) {
   const total = tabela.length, assinados = tabela.filter((x) => x.a.assinado).length;
 
   const exportar = () => {
-    const cab = ['Imobiliária', 'Unidade', 'Cliente', 'Proposta', 'Envelope', 'Ordem', 'Papel', 'Assinante', 'E-mail', 'Situação', 'Assinou em'];
-    const ls = tabela.map(({ l, a }) => [l.imobiliaria, l.unidade, l.cliente, l.e.propostas?.codigo ?? '', rotEnvelope[l.e.status] ?? l.e.status, a.ordem, a.papel, a.nome ?? '', a.email,
+    // imobiliária: sem os e-mails dos assinantes (exportações escondem e-mail por padrão)
+    const cab = ['Imobiliária', 'Unidade', 'Cliente', 'Proposta', 'Envelope', 'Ordem', 'Papel', 'Assinante', ...(parceiro ? [] : ['E-mail']), 'Situação', 'Assinou em'];
+    const ls = tabela.map(({ l, a }) => [l.imobiliaria, l.unidade, l.cliente, l.e.propostas?.codigo ?? '', rotEnvelope[l.e.status] ?? l.e.status, a.ordem, a.papel, a.nome ?? '', ...(parceiro ? [] : [a.email]),
       a.assinado ? 'Assinou' : 'Falta assinar', a.assinado_em ? formatarDataHora(a.assinado_em) : '']);
     const csv = [cab, ...ls].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const el = document.createElement('a');
