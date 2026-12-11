@@ -375,6 +375,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
     add(leadsLigados, 'leads'); add(pastasAtivas, 'pastas'); add(funilAtivo, 'funil'); add(propostasLigadas, 'propostas');
     add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(espelhoParceiros, 'espelho');
     add(p === 'imobiliaria', 'corretores');
+    add(p === 'imobiliaria' && propostasLigadas, 'contratos'); // capítulo das assinaturas (igual ao menu)
     return m;
   }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros]);
 
