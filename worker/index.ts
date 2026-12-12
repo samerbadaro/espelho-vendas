@@ -303,6 +303,39 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     return json({ ok: true });
   }
 
+  // Trocar o perfil (e a imobiliária) de um login: só o administrador, nunca o próprio
+  if (caminho === '/api/usuarios/perfil') {
+    if (quem.papel !== 'admin') return erro('Só o administrador troca o perfil de um login.', 403);
+    const papel = String(corpo.papel || '') as Papel;
+    if (!PAPEIS.includes(papel)) return erro('Perfil inválido.');
+    const comImob = papel === 'imobiliaria' || papel === 'corretor';
+    const imobiliaria_id = comImob ? String(corpo.imobiliaria_id || '') : null;
+    if (comImob && !imobiliaria_id) return erro('Escolha a imobiliária.');
+    if (comImob) {
+      const { data: im } = await adm.from('imobiliarias').select('id').eq('id', imobiliaria_id!).maybeSingle();
+      if (!im) return erro('Imobiliária não encontrada.');
+    }
+    const nome = String(corpo.nome || '').trim() || null;
+    const cpf = digitos(corpo.cpf);
+    const creci = creciLimpo(corpo.creci);
+    if (comImob) {
+      if (!nome || !nomeCompleto(nome)) return erro('Informe o nome completo.');
+      if (!cpfValido(cpf)) return erro('O CPF não é válido. Confira os números.');
+      if (!creci) return erro('Informe o CRECI.');
+    }
+    const { data: antes } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', user_id).maybeSingle();
+    if (!antes) return erro('Login não encontrado.');
+    const { error } = await adm.from('perfis').update({
+      papel, imobiliaria_id, ...(comImob ? { nome, cpf, creci } : {}),
+    }).eq('user_id', user_id);
+    if (error) return erro(/cpf/i.test(error.message) ? 'Esse CPF já está em outro login ou não é válido.' : 'Não foi possível trocar o perfil.');
+    // gestor que deixa a imobiliária deixa de ser o responsável por ela
+    if (antes.papel === 'imobiliaria' && (papel !== 'imobiliaria' || antes.imobiliaria_id !== imobiliaria_id)) {
+      await adm.from('imobiliarias').update({ responsavel_id: null }).eq('responsavel_id', user_id);
+    }
+    return json({ ok: true });
+  }
+
   // Remover login (as pastas criadas continuam com a imobiliária)
   if (caminho === '/api/usuarios/remover') {
     const { error } = await adm.auth.admin.deleteUser(user_id);
