@@ -155,7 +155,7 @@ export function Imobiliarias({ perfil }: { perfil: Perfil }) {
         </table>}
       </div>
       {editImob && <EditarImob imob={editImob === 'nova' ? null : editImob} logins={editImob === 'nova' ? [] : usuarios.filter((u) => u.imobiliaria_id === editImob.id && (u.papel === 'imobiliaria' || u.papel === 'corretor'))} aoFechar={() => setEditImob(null)} aoSalvar={() => { setEditImob(null); avisar('Imobiliária salva.'); carregar(); }} />}
-      {editLogin && <EditarDadosLogin login={editLogin} aoFechar={() => setEditLogin(null)} aoSalvar={() => { setEditLogin(null); avisar('Dados salvos.'); carregar(); }} />}
+      {editLogin && <EditarDadosLogin login={editLogin} imobs={imobs} aoFechar={() => setEditLogin(null)} aoSalvar={() => { setEditLogin(null); avisar('Dados salvos.'); carregar(); }} />}
     </section>
   );
 }
@@ -239,17 +239,27 @@ function EditarImob({ imob, logins, aoFechar, aoSalvar }: { imob: Imob | null; l
   );
 }
 
-/** Nome completo, CPF e CRECI PF de um login (administrador, ou a imobiliária para seus corretores). */
-function EditarDadosLogin({ login, aoFechar, aoSalvar }: { login: Perfil; aoFechar: () => void; aoSalvar: () => void }) {
-  const exige = login.papel === 'imobiliaria' || login.papel === 'corretor';
+/** Nome completo, CPF e CRECI PF de um login (administrador, ou a imobiliária para seus corretores).
+ *  Com `imobs` (só o administrador): também troca o perfil e a imobiliária do login. */
+function EditarDadosLogin({ login, imobs, aoFechar, aoSalvar }: { login: Perfil; imobs?: Imob[]; aoFechar: () => void; aoSalvar: () => void }) {
+  const [papel, setPapel] = useState<Perfil['papel']>(login.papel);
+  const [imob, setImob] = useState(login.imobiliaria_id ?? '');
+  const exige = papel === 'imobiliaria' || papel === 'corretor';
   const [nome, setNome] = useState(login.nome ?? '');
   const [cpf, setCpf] = useState(formatarCPF(login.cpf));
   const [creci, setCreci] = useState(login.creci ?? '');
   const [erro, setErro] = useState('');
+  const mudouPerfil = papel !== login.papel || (exige && imob !== (login.imobiliaria_id ?? ''));
   const salvar = async (e: FormEvent) => {
     e.preventDefault(); setErro('');
+    if (exige && !imob) { setErro('Escolha a imobiliária.'); return; }
     if (exige && !nomeCompleto(nome)) { setErro(ERROS_CADASTRO.NOME_COMPLETO_OBRIGATORIO); return; }
     if (exige && !cpfValido(cpf)) { setErro(ERROS_CADASTRO.CPF_INVALIDO); return; }
+    if (exige && !creci.trim()) { setErro('Informe o CRECI.'); return; }
+    if (mudouPerfil) {
+      const r = await chamarApi('/api/usuarios/perfil', { user_id: login.user_id, papel, imobiliaria_id: exige ? imob : null, nome, cpf, creci });
+      if (r.erro) { setErro(r.erro); return; }
+    }
     const { error } = await supabase.rpc('salvar_dados_login', { p_user: login.user_id, p_nome: nome, p_cpf: cpf, p_creci: creci });
     if (error) { setErro(ERROS_CADASTRO[error.message] ?? 'Não foi possível salvar.'); return; }
     aoSalvar();
@@ -259,6 +269,22 @@ function EditarDadosLogin({ login, aoFechar, aoSalvar }: { login: Perfil; aoFech
       <form className="dialogo" role="dialog" aria-modal="true" aria-labelledby="login-titulo" onClick={(e) => e.stopPropagation()} onSubmit={salvar}>
         <h2 id="login-titulo">Dados de {login.email}</h2>
         <div className="campos">
+          {imobs && (<>
+            <label>Perfil
+              <select value={papel} onChange={(e) => setPapel(e.target.value as Perfil['papel'])}>
+                {(Object.keys(PAPEL) as Perfil['papel'][]).map((p) => <option key={p} value={p}>{PAPEL[p]}</option>)}
+              </select>
+            </label>
+            {exige && (
+              <label>Imobiliária
+                <select value={imob} onChange={(e) => setImob(e.target.value)}>
+                  <option value="">Escolha…</option>
+                  {imobs.filter((i) => i.ativa || i.id === login.imobiliaria_id).map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}
+                </select>
+              </label>
+            )}
+            {mudouPerfil && <p className="dica largo">O novo perfil vale no próximo acesso dessa pessoa (ela pode precisar sair e entrar de novo). As pastas e propostas que ela criou continuam onde estão.</p>}
+          </>)}
           <label className="largo">Nome completo<input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} required={exige} autoFocus /></label>
           <label>CPF{!exige && ' (opcional)'}<input value={cpf} onChange={(e) => setCpf(formatarCPF(e.target.value))} inputMode="numeric" required={exige} /></label>
           <label>CRECI PF{!exige && ' (opcional)'}<input value={creci} onChange={(e) => setCreci(e.target.value)} maxLength={30} required={exige} /></label>
