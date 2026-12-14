@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, FileDown, Plus, Send, Share2, X } from 'lucide-react';
 import { supabase } from '../dados';
-import { ir, type Perfil } from '../util';
+import { ir, resumirLista, type Perfil } from '../util';
 import { useDialogos } from '../ui';
 import { EditorProposta, type EstadoEditor } from './Proposta';
 import {
@@ -194,8 +194,8 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
             <tbody>
               {visiveis.map(({ p, codigos, numeros, total, pv }) => (
                 <tr key={`${p.id}-${codigos.length}`} tabIndex={0} onClick={() => ir(`/painel/propostas/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && ir(`/painel/propostas/${p.id}`)}>
-                  <td><span className="mono">{codigos.join(', ')}</span>{codigos.length > 1 && <small className="dica nowrap"> conjunta</small>}{p.nome && <><br /><small className="prop-nome-lista">{p.nome}</small></>}</td>
-                  <td className="mono">{numeros.join(', ')}</td>
+                  <td title={codigos.length > 3 ? codigos.join(', ') : undefined}><span className="mono nowrap">{resumirLista(codigos)}</span>{codigos.length > 1 && <><br /><small className="dica nowrap">conjunta · {codigos.length} unidades</small></>}{p.nome && <><br /><small className="prop-nome-lista">{p.nome}</small></>}</td>
+                  <td className="mono nowrap" title={numeros.length > 3 ? numeros.join(', ') : undefined}>{resumirLista(numeros)}</td>
                   <td>{p.pastas?.comprador_nome ?? <span className="dica">sem pasta</span>}</td>
                   {equipe && <td>{p.imobiliarias?.nome ?? 'Direto'}</td>}
                   <td>{p.criado_por}</td>
