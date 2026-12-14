@@ -166,3 +166,14 @@ export function gerarSenha() {
   crypto.getRandomValues(v);
   return Array.from(v, (n) => letras[n % letras.length]).join('');
 }
+
+/** Resume uma lista de códigos para caber numa linha: "PR-0080 a PR-0109" quando
+ *  são seguidos; "PR-0074, PR-0075 e mais 4" quando não. Até 3 itens, mostra todos. */
+export function resumirLista(itens: string[]): string {
+  if (itens.length <= 3) return itens.join(', ');
+  const partes = itens.map((s) => /^(.*?)(\d+)$/.exec(s));
+  const seguidos = partes.every((m, i) => m && m[1] === partes[0]![1]
+    && (i === 0 || Number(m[2]) === Number(partes[i - 1]![2]) + 1));
+  if (seguidos) return `${itens[0]} a ${itens[itens.length - 1]}`;
+  return `${itens[0]}, ${itens[1]} e mais ${itens.length - 2}`;
+}
