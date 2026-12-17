@@ -8,13 +8,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase, formatarDataHora } from '../dados';
 import { ir } from '../util';
 import { FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
+import { nomesDasPastas } from '../proposta/dadosProposta';
 
 interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null }
 interface Envelope {
   id: string; pasta_id: string; proposta_id: string | null; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado';
   criado_em: string; enviado_em: string | null; assinado_em: string | null; cancelado_em: string | null;
   pastas: { comprador_nome: string | null; tipo_pessoa: string | null; empresa_razao_social: string | null; imobiliarias: { nome: string } | null } | null;
-  propostas: { codigo: string; unidades: { numero: string } | null } | null;
+  propostas: { codigo: string; pasta2_id?: string | null; unidades: { numero: string } | null } | null;
 }
 
 type Etapa = 'montado' | 'comprador' | 'imobiliaria' | 'incorporadora' | 'testemunhas' | 'concluido' | 'cancelado';
@@ -41,6 +42,7 @@ const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCas
 /** parceiro: imobiliária/corretor — só acompanha (sem atualizar com a D4Sign nem abrir o contrato). */
 export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } = {}) {
   const [envs, setEnvs] = useState<Envelope[] | null>(null);
+  const [nomes2, setNomes2] = useState<Record<string, string>>({});
   const [ass, setAss] = useState<Assinante[]>([]);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
@@ -75,7 +77,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
   useEffect(() => {
     (async () => {
       const [{ data: e, error }, { data: a }] = await Promise.all([
-        supabase.from('envelopes').select('id, pasta_id, proposta_id, status, criado_em, enviado_em, assinado_em, cancelado_em, pastas(comprador_nome, tipo_pessoa, empresa_razao_social, imobiliarias(nome)), propostas(codigo, unidades(numero))')
+        supabase.from('envelopes').select('id, pasta_id, proposta_id, status, criado_em, enviado_em, assinado_em, cancelado_em, pastas(comprador_nome, tipo_pessoa, empresa_razao_social, imobiliarias(nome)), propostas(codigo, pasta2_id, unidades(numero))')
           .order('criado_em', { ascending: false }).limit(1000),
         supabase.from('envelope_assinantes').select('envelope_id, ordem, papel, nome, email, assinado, assinado_em').order('ordem').limit(10000),
       ]);
@@ -89,6 +91,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
         vistos.add(chave); return true;
       });
       setEnvs(lista); setAss((a as Assinante[]) ?? []);
+      nomesDasPastas(lista.map((x) => x.propostas?.pasta2_id)).then(setNomes2);
     })();
   }, [versao]);
 
@@ -98,12 +101,13 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
     const etapa: Etapa = e.status === 'cancelado' ? 'cancelado' : e.status === 'assinado' || (lista.length > 0 && !pend.length) ? 'concluido'
       : e.status === 'preparado' ? 'montado' : pend.length ? grupo(pend[0].papel) : 'comprador';
     const ultima = lista.filter((a) => a.assinado_em).map((a) => a.assinado_em!).sort().pop() ?? null;
-    const cliente = (e.pastas?.tipo_pessoa === 'pj' ? e.pastas?.empresa_razao_social : e.pastas?.comprador_nome) ?? '—';
+    const n2 = nomes2[e.propostas?.pasta2_id ?? ''];
+    const cliente = `${(e.pastas?.tipo_pessoa === 'pj' ? e.pastas?.empresa_razao_social : e.pastas?.comprador_nome) ?? '—'}${n2 ? ` e ${n2}` : ''}`;
     return {
       e, etapa, lista, pend, cliente, unidade: e.propostas?.unidades?.numero ?? '—', imobiliaria: e.pastas?.imobiliarias?.nome ?? 'Venda direta',
       parado: dias(ultima ?? e.enviado_em ?? e.criado_em), quem: pend[0] ?? null,
     };
-  }), [envs, ass]);
+  }), [envs, ass, nomes2]);
 
   const filtradas = linhas.filter((l) => (verCancelados || l.etapa !== 'cancelado')
     && (!busca.trim() || sem(`${l.cliente} ${l.unidade} ${l.imobiliaria} ${l.e.propostas?.codigo ?? ''}`).includes(sem(busca.trim()))));

@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '14/12/2026';
+export const REVISAO_MANUAL = '17/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '17/12/2026', titulo: 'Contrato com dois compradores (2º proponente)', itens: ['Na proposta, abaixo de “Pasta do comprador”, o campo “2º proponente (opcional)” liga a pasta de um segundo comprador pessoa física, da mesma imobiliária. O contrato sai com os dois, 50% para cada, cada um com o seu cônjuge quando houver.', 'A proposta só é aprovada com a documentação das duas pastas aprovada; na tela do contrato, cada proponente tem os seus documentos e as suas partes para conferir.'] },
   { data: '14/12/2026', titulo: 'Lista de propostas: conjunta com muitas unidades', itens: ['A proposta conjunta com mais de 3 unidades aparece resumida na lista (ex.: “PR-0080 a PR-0109” ou “PR-0074, PR-0075 e mais 4”), com a quantidade de unidades embaixo. Passe o mouse para ver todos os códigos e unidades.'] },
   { data: '12/12/2026', titulo: 'Trocar o perfil de um login', papeis: ['admin'], itens: ['Em Imobiliárias e logins › “Dados”, o administrador troca o perfil do login (ex.: Sec. Vendas → Administrador) e a imobiliária do corretor.'] },
   { data: '11/12/2026', titulo: 'Assinaturas para a imobiliária', itens: ['A imobiliária passa a ver, no menu “Assinaturas”, os contratos das suas pastas em assinatura: quem já assinou e quem falta.'] },
@@ -784,6 +785,17 @@ export const CAPITULOS: Capitulo[] = [
         atencao: 'As propostas de um conjunto são enviadas e analisadas juntas: a alçada é calculada pelo PV do conjunto, e aprovar, devolver ou recusar vale para todas as unidades. Depois de aprovadas, cada unidade segue sozinha para contrato e assinatura.',
       },
       {
+        titulo: '2º proponente (dois compradores no mesmo contrato)', papeis: TODOS,
+        passos: [
+          'Crie uma pasta para cada comprador, cada uma com os seus documentos, estado civil e cônjuge (ex.: dois solteiros, ou um casado e um solteiro). As duas precisam ser de pessoa física e da mesma imobiliária.',
+          'Na proposta, escolha a pasta do 1º comprador em “Pasta do comprador”. Logo abaixo aparece “2º proponente (opcional)”: escolha a pasta do segundo comprador.',
+          'O resto segue igual: uma proposta, um fluxo, um sinal (um pagamento só) e uma comissão. No espelho e nas listas, o cliente aparece como “Fulano e Beltrano”.',
+          'A Carta Proposta, o Quadro Resumo e a Intermediação qualificam os dois compradores (e os cônjuges, quando houver), com 50% da unidade para cada. No restante do contrato vale o termo “COMPRADOR”, que serve para um ou mais compradores.',
+          'Para tirar o 2º proponente, escolha “— sem 2º proponente —” e salve.',
+        ],
+        atencao: 'A proposta só é aprovada com a documentação das duas pastas aprovada em Pastas.',
+      },
+      {
         titulo: 'Analisar uma proposta conjunta', papeis: ['vendas', 'admin'],
         passos: [
           'Abra a proposta e fique na aba “Conjunta”. O quadro “Análise da proposta conjunta” vale para todas as unidades.',
@@ -928,6 +940,7 @@ export const CAPITULOS: Capitulo[] = [
           'Clique em ler os documentos com IA. Ela lê RG, CNH, certidões, comprovantes e, para empresas, contrato social e cartão CNPJ. Com 2º representante, os dados dele aparecem em um quadro próprio para conferir.',
           'Confira cada campo sugerido (nome, nacionalidade, profissão, documento, endereço, regime de bens). Corrija o que for preciso.',
           'Marque como conferido. Só dados conferidos vão para os documentos.',
+          'Com 2º proponente, a tela mostra os documentos e as partes de cada comprador em quadros separados (“1º proponente” e “2º proponente”). Leia com IA e confira os dois: a emissão só libera com as duas pastas conferidas. No envelope, a lista de assinantes já traz o 2º comprador e o cônjuge dele, quando houver.',
         ],
         atencao: 'A IA sugere; a responsabilidade pela conferência é da equipe. Compare com os documentos originais.',
       },

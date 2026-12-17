@@ -5,7 +5,7 @@ import { ir, resumirLista, type Perfil } from '../util';
 import { useDialogos } from '../ui';
 import { EditorProposta, type EstadoEditor } from './Proposta';
 import {
-  alcadaPrevista, carregarContexto, doBanco, paraBanco, resumoDe, rotuloProposta, traduzirErro, ROTULO_ALCADA, STATUS_PROPOSTA,
+  alcadaPrevista, carregarContexto, nomesDasPastas, doBanco, paraBanco, resumoDe, rotuloProposta, traduzirErro, ROTULO_ALCADA, STATUS_PROPOSTA,
   type Contexto, type PropostaSalva, type StatusProposta,
 } from './dadosProposta';
 import { gerarCarta, gerarCartaWord, type DadosCarta, type DadosPasta } from './carta';
@@ -48,6 +48,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const [verParametros, setVerParametros] = useState(false);
   const [erro, setErro] = useState('');
   const [soSimula, setSoSimula] = useState(false);
+  const [nomes2, setNomes2] = useState<Record<string, string>>({});
   useEffect(() => {
     if (equipe) return;
     supabase.from('comercial').select('*').eq('id', 1).maybeSingle().then(({ data }) => setSoSimula((data as { corretor_envia_proposta?: boolean } | null)?.corretor_envia_proposta === false));
@@ -55,11 +56,13 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
 
   useEffect(() => {
     let q = supabase.from('propostas')
-      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, unidades(numero), pastas(comprador_nome, status, tipo_pessoa, empresa_razao_social, criado_por_id, imobiliarias(nome)), imobiliarias(nome)')
+      .select('id, codigo, status, alcada, analisada_por, data_proposta, resumo, criado_por, criado_por_nome, atualizada_em, grupo_id, contraproposta, nome, pasta2_id, unidades(numero), pastas(comprador_nome, status, tipo_pessoa, empresa_razao_social, criado_por_id, imobiliarias(nome)), imobiliarias(nome)')
       .order('atualizada_em', { ascending: false }).limit(300);
     if (filtro) q = q.eq('status', filtro);
     q.then(({ data, error }) => {
-      if (error) setErro(traduzirErro(error.message, error.hint)); else setLista((data ?? []) as never);
+      if (error) { setErro(traduzirErro(error.message, error.hint)); return; }
+      setLista((data ?? []) as never);
+      nomesDasPastas(((data ?? []) as { pasta2_id?: string | null }[]).map((x) => x.pasta2_id)).then(setNomes2);
     });
   }, [filtro]);
 
@@ -82,7 +85,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
   const termo = sem(busca.trim());
   // “Todas” deixa de fora as propostas canceladas e as de pastas canceladas ou em devolução de Pix (filtre pelo status para vê-las)
   const inativa = (p: { status: string; pastas?: { status?: string } | null }) => p.status === 'cancelada' || p.pastas?.status === 'cancelada' || p.pastas?.status === 'devolucao_pix';
-  const filtradas = (lista ?? []).filter((p) => (filtro || !inativa(p)) && (!termo || sem([p.nome, p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo)));
+  const filtradas = (lista ?? []).filter((p) => (filtro || !inativa(p)) && (!termo || sem([p.nome, p.codigo, p.unidades?.numero, p.pastas?.comprador_nome, nomes2[p.pasta2_id ?? ''], p.imobiliarias?.nome, p.criado_por, p.criado_por_nome].filter(Boolean).join(' ')).includes(termo)));
   /** Relatório para o Excel: uma linha por unidade, com o corretor da pasta (nome, não e-mail). */
   const exportar = async () => {
     const ids = [...new Set(filtradas.map((p) => p.pastas?.criado_por_id).filter(Boolean))] as string[];
@@ -129,7 +132,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
       l.pv = vt > 0 ? Math.round((vp / vt) * 10000) / 100 : ms[0].resumo.pv_pct_grupo ?? ms[0].resumo.pv_pct ?? null;
     }
     const texto = (l: (typeof linhas)[number]): Record<string, string> => ({
-      codigo: l.codigos[0] ?? '', unidade: l.numeros[0] ?? '', comprador: l.p.pastas?.comprador_nome ?? '',
+      codigo: l.codigos[0] ?? '', unidade: l.numeros[0] ?? '', comprador: `${l.p.pastas?.comprador_nome ?? ''}${nomes2[l.p.pasta2_id ?? ''] ? ` e ${nomes2[l.p.pasta2_id ?? '']}` : ''}`,
       imobiliaria: l.p.imobiliarias?.nome ?? 'Direto', corretor: l.p.criado_por_nome || l.p.criado_por || '',
       status: rotuloProposta(l.p.status), atualizada: l.p.atualizada_em,
     });
@@ -196,7 +199,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
                 <tr key={`${p.id}-${codigos.length}`} tabIndex={0} onClick={() => ir(`/painel/propostas/${p.id}`)} onKeyDown={(e) => e.key === 'Enter' && ir(`/painel/propostas/${p.id}`)}>
                   <td title={codigos.length > 3 ? codigos.join(', ') : undefined}><span className="mono nowrap">{resumirLista(codigos)}</span>{codigos.length > 1 && <><br /><small className="dica nowrap">conjunta · {codigos.length} unidades</small></>}{p.nome && <><br /><small className="prop-nome-lista">{p.nome}</small></>}</td>
                   <td className="mono nowrap" title={numeros.length > 3 ? numeros.join(', ') : undefined}>{resumirLista(numeros)}</td>
-                  <td>{p.pastas?.comprador_nome ?? <span className="dica">sem pasta</span>}</td>
+                  <td>{p.pastas?.comprador_nome ? <>{p.pastas.comprador_nome}{nomes2[p.pasta2_id ?? ''] && <> e {nomes2[p.pasta2_id ?? '']}</>}</> : <span className="dica">sem pasta</span>}</td>
                   {equipe && <td>{p.imobiliarias?.nome ?? 'Direto'}</td>}
                   <td>{p.criado_por}</td>
                   <td className="dir mono">{total != null ? fmtReal(total) : '—'}</td>
@@ -234,6 +237,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const [erro, setErro] = useState('');
   const [unidadeIds, setUnidadeIds] = useState<string[]>([]);
   const [pastaId, setPastaId] = useState('');
+  /** 2º proponente (079): outra pasta PF da mesma imobiliária; contrato com 50% para cada */
+  const [pasta2Id, setPasta2Id] = useState('');
   const [obs, setObs] = useState('');
   const [nomeProposta, setNomeProposta] = useState('');
   const [estado, setEstado] = useState<EstadoEditor | null>(null);
@@ -281,7 +286,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       const { data: gs } = await supabase.from('propostas').select('*').eq('grupo_id', p.grupo_id).neq('status', 'cancelada').order('codigo');
       grupo = (gs ?? []) as PropostaSalva[];
     }
-    setProposta(p); setMembros(grupo); setPastaId(p.pasta_id ?? ''); setObs(p.observacoes ?? ''); setNomeProposta(p.nome ?? ''); setModoContra(false); setVerOriginal(false); setFluxoMantido(null);
+    setProposta(p); setMembros(grupo); setPastaId(p.pasta_id ?? ''); setPasta2Id(p.pasta2_id ?? ''); setObs(p.observacoes ?? ''); setNomeProposta(p.nome ?? ''); setModoContra(false); setVerOriginal(false); setFluxoMantido(null);
     const conjunta = grupo.length > 0 && p.status !== 'cancelada';
     setUnidadeIds(conjunta ? grupo.map((m) => m.unidade_id) : [p.unidade_id]);
     // a proposta cancelada de um grupo abre sozinha; o resto abre na visão conjunta (que também serve para uma unidade só)
@@ -360,8 +365,12 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   if (!ctx || !alvo) return <section className="secao"><p className="vazio">Carregando…</p></section>;
 
   const pasta = pastas.find((p) => p.id === pastaId);
-  /** a proposta só é aprovada com a documentação da pasta aprovada */
-  const pastaPendente = !pastaId || (!!pasta && pasta.status !== 'aprovada');
+  const pasta2 = pasta2Id ? pastas.find((p) => p.id === pasta2Id) : undefined;
+  /** pastas que podem ser o 2º proponente: pessoa física, da mesma imobiliária, diferente da principal */
+  const opcoes2 = pasta && (pasta.tipo_pessoa ?? 'pf') === 'pf'
+    ? pastas.filter((p) => p.id !== pastaId && (p.tipo_pessoa ?? 'pf') === 'pf' && p.imobiliaria_id === pasta.imobiliaria_id) : [];
+  /** a proposta só é aprovada com a documentação da pasta aprovada (das duas, com 2º proponente) */
+  const pastaPendente = !pastaId || (!!pasta && pasta.status !== 'aprovada') || (!!pasta2 && pasta2.status !== 'aprovada');
   const temErro = estado?.resultado.avisos.some((a) => a.nivel === 'erro') ?? true;
   const temPermuta = estado?.series.some((s) => s.periodicidade === 'Permuta') ?? false;
   const pvPct = estado ? Math.round((estado.resultado.proposta.vpl / estado.resultado.tabela.vpl) * 10000) / 100 : 0;
@@ -392,7 +401,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     setSalvando(true);
     try {
       const base = {
-        pasta_id: pastaId || null, observacoes: obs.trim() || null, nome: nomeProposta.trim() || null,
+        pasta_id: pastaId || null, pasta2_id: (pastaId && pasta2Id) || null, observacoes: obs.trim() || null, nome: nomeProposta.trim() || null,
         comissao_pct: estado.comissaoPct, parte_sinal: estado.parteSinal,
         coordenacao_pct: estado.coordenacaoPct, coordenacao_parcelas: estado.coordenacaoParcelas,
       };
@@ -453,7 +462,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de enviar.', 'erro'); return; }
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de enviar.', 'erro'); return; }
     if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
-    const avisoPasta = pasta && pasta.status !== 'aprovada' ? ` Atenção: a documentação da pasta ${codigoPasta(pasta)} está ${ROTULO_PASTA[pasta.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.` : '';
+    const avisoPasta = [pasta, pasta2].filter((x) => x && x.status !== 'aprovada').map((x) => ` Atenção: a documentação da pasta ${codigoPasta(x!)} está ${ROTULO_PASTA[x!.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.`).join('');
     const deQuem = ehGrupo ? `as ${unidadesSel.length} propostas serão aprovadas juntas` : 'a proposta será aprovada na hora';
     const textoAlcada = alcada === 'automatica' ? `PV dentro da tabela e sinal cobrindo a comissão: ${deQuem} e ${ehGrupo ? 'as unidades irão' : 'a unidade irá'} para "Proposta aprovada".`
       : `PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%${ehGrupo ? ' no conjunto' : ''}: a aprovação fica com ${alcada === 'vendas' ? 'a Sec. Vendas' : 'o administrador'}. ${ehGrupo ? 'As unidades vão' : 'A unidade vai'} para "Proposta enviada" no espelho já no envio.`;
@@ -557,7 +566,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     if (!proposta) return;
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de aceitar.', 'erro'); return; }
     if (!(await confirmar({ titulo: 'Aceitar a contraproposta?', texto: `Confirme que o cliente aceitou a contraproposta. A proposta${grupoId ? ' conjunta' : ''} será aprovada na hora e ${grupoId ? 'as unidades irão' : 'a unidade irá'} para "Proposta aprovada".`, confirmar: 'Aceitar contraproposta' }))) return;
-    if (pastaId !== (proposta.pasta_id ?? '') || obs.trim() !== (proposta.observacoes ?? '').trim()) { if (!(await salvar())) return; }
+    if (pastaId !== (proposta.pasta_id ?? '') || pasta2Id !== (proposta.pasta2_id ?? '') || obs.trim() !== (proposta.observacoes ?? '').trim()) { if (!(await salvar())) return; }
     setSalvando(true);
     const { error } = await supabase.rpc('aceitar_contraproposta', { p_id: proposta.id });
     setSalvando(false);
@@ -569,10 +578,12 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   /** Dados da carta/resumo a partir do que está na tela. */
   const dadosDaCarta = async (): Promise<DadosCarta | null> => {
     if (!estado) return null;
-    let dadosPasta: DadosPasta | null = null;
+    let dadosPasta: DadosPasta | null = null, dadosPasta2: DadosPasta | null = null;
+    const COLS = 'codigo, comprador_nome, comprador_cpf, comprador_nascimento, comprador_telefone, comprador_email, comprador_profissao, estado_civil, conjuge_nome, conjuge_cpf, conjuge_nascimento, conjuge_telefone, conjuge_email, conjuge_profissao';
     if (pastaId) {
-      const { data } = await supabase.from('pastas').select('codigo, comprador_nome, comprador_cpf, comprador_nascimento, comprador_telefone, comprador_email, comprador_profissao, estado_civil, conjuge_nome, conjuge_cpf, conjuge_nascimento, conjuge_telefone, conjuge_email, conjuge_profissao').eq('id', pastaId).maybeSingle();
+      const { data } = await supabase.from('pastas').select(COLS).eq('id', pastaId).maybeSingle();
       dadosPasta = data as DadosPasta | null;
+      if (pasta2Id) dadosPasta2 = ((await supabase.from('pastas').select(COLS).eq('id', pasta2Id).maybeSingle()).data as DadosPasta | null) ?? null;
     }
     const imobId = pasta?.imobiliaria_id ?? proposta?.imobiliaria_id;
     const { data: im } = imobId ? await supabase.from('imobiliarias').select('nome').eq('id', imobId).maybeSingle() : { data: null };
@@ -583,7 +594,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     {
       const dados: DadosCarta = {
         codigo: (juntas ? codigos : propostaVista?.codigo) || 'SIMULAÇÃO', dataProposta: proposta?.data_proposta ?? hoje, empreendimento: ctx.nome, comercial: ctx.comercial,
-        unidade: uCarta, pasta: dadosPasta,
+        unidade: uCarta, pasta: dadosPasta, pasta2: dadosPasta2,
         logoUrl: ctx.logoUrl, corDestaque: ctx.corDestaque,
         imobiliaria: (im as { nome: string } | null)?.nome ?? '', corretor: proposta ? proposta.criado_por_nome ?? proposta.criado_por ?? '' : perfil.nome || perfil.email,
         series: estado.series, resultado: estado.resultado, observacoes: obs,
@@ -723,7 +734,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
           <strong>{grupoId ? 'Análise da proposta conjunta (vale para todas as unidades)' : 'Análise da equipe'}</strong>
           {pastaPendente && (
             <p className="alerta">{pasta
-              ? <>A pasta {codigoPasta(pasta)}, de {pasta.comprador_nome}, está com a documentação <strong>{ROTULO_PASTA[pasta.status] ?? 'não aprovada'}</strong>.</>
+              ? <>{[pasta, pasta2].filter((x) => x && x.status !== 'aprovada').map((x) => <span key={x!.id}>A pasta {codigoPasta(x!)}, de {x!.comprador_nome}, está com a documentação <strong>{ROTULO_PASTA[x!.status] ?? 'não aprovada'}</strong>. </span>)}</>
               : <>A proposta não tem pasta do comprador vinculada.</>}{' '}A proposta só pode ser aprovada depois que a documentação for aprovada em Pastas. Até lá, ela continua em análise e a unidade não muda no espelho.</p>
           )}
           {propostaVista.alcada === 'admin' && perfil.papel !== 'admin' && <span className="dica">PV de {(propostaVista.resumo.pv_pct_grupo ?? propostaVista.resumo.pv_pct)?.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%: abaixo da alçada da Sec. Vendas, só o administrador aprova.</span>}
@@ -824,9 +835,19 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         ) : (
         <label className="prop-pasta">
           <span>Pasta do comprador</span>
-          <select value={pastaId} onChange={(e) => setPastaId(e.target.value)} disabled={!editavel || modoContra}>
+          <select value={pastaId} onChange={(e) => { setPastaId(e.target.value); if (!e.target.value || e.target.value === pasta2Id) setPasta2Id(''); }} disabled={!editavel || modoContra}>
             <option value="">— vincular depois —</option>
             {[...pastas].sort((a, b) => nomeDaPasta(a).localeCompare(nomeDaPasta(b), 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{rotuloPastaVinculo(p)}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
+          </select>
+        </label>
+        )}
+        {!soSimula && (pasta2Id || (pastaId && opcoes2.length > 0 && editavel && !modoContra)) && (
+        <label className="prop-pasta">
+          <span>{pasta2Id ? '2º proponente (50% para cada comprador)' : '2º proponente (opcional)'}</span>
+          <select value={pasta2Id} onChange={(e) => setPasta2Id(e.target.value)} disabled={!editavel || modoContra} title="Contrato com dois compradores, 50% para cada. Cada um tem a sua pasta, com documentos e cônjuge.">
+            <option value="">— sem 2º proponente —</option>
+            {pasta2Id && !opcoes2.some((p) => p.id === pasta2Id) && pasta2 && <option value={pasta2.id}>{rotuloPastaVinculo(pasta2)}</option>}
+            {[...opcoes2].sort((a, b) => nomeDaPasta(a).localeCompare(nomeDaPasta(b), 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{rotuloPastaVinculo(p)}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
           </select>
         </label>
         )}

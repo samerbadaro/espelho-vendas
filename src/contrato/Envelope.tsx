@@ -35,8 +35,10 @@ const SITUACAO: Record<string, [string, string]> = {
 const ORDEM_DOC: Record<string, number> = { carta_proposta: 0, intermediacao: 1, quadro_resumo: 2, normas: 3 };
 const NOME_ESPERADO: Record<string, string> = { carta_proposta: 'Carta Proposta', intermediacao: 'Intermediação Imobiliária', quadro_resumo: 'Quadro Resumo', normas: 'Normas Contratuais' };
 
-export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, temConjuge, pj, emp, imobiliariaId, aoMudar }: {
+export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, temConjuge, pj, emp, imobiliariaId, aoMudar, segundo }: {
   pastaId: string; propostaId: string; documentos: DocEmitido[]; dados: Dados; temConjuge: boolean; pj: boolean; emp: Record<string, string>; imobiliariaId: string | null; aoMudar: () => void;
+  /** 2º proponente (outra pasta) e se o cônjuge dele assina */
+  segundo?: { dados: Dados; comConjuge: boolean } | null;
 }) {
   const { avisar, confirmar } = useDialogos();
   const [sit, setSit] = useState<{ configurado: boolean; ambiente?: string } | null>(null);
@@ -89,14 +91,18 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
     setLista(([
       { ordem: 1, papel: pj ? `Comprador (representante de ${dados.empresa?.razao_social ?? 'empresa'})` : 'Comprador', nome: c.nome ?? '', email: c.email ?? '', whatsapp: tel(c.telefone), canal: 'email' },
       ...(pj && dados.representante2?.nome ? [{ ordem: 2, papel: `2º representante de ${dados.empresa?.razao_social ?? 'empresa'}`, nome: dados.representante2.nome ?? '', email: dados.representante2.email ?? '', whatsapp: tel(dados.representante2.telefone), canal: 'email' as const }] : []),
-      ...(temConjuge && !pj ? [{ ordem: 2, papel: 'Cônjuge', nome: j.nome ?? '', email: j.email ?? '', whatsapp: tel(j.telefone), canal: 'email' as const }] : []),
+      ...(temConjuge && !pj ? [{ ordem: 2, papel: segundo ? 'Cônjuge do 1º comprador' : 'Cônjuge', nome: j.nome ?? '', email: j.email ?? '', whatsapp: tel(j.telefone), canal: 'email' as const }] : []),
+      ...(segundo && !pj ? [
+        { ordem: 2, papel: '2º comprador', nome: segundo.dados.comprador?.nome ?? '', email: segundo.dados.comprador?.email ?? '', whatsapp: tel(segundo.dados.comprador?.telefone), canal: 'email' as const },
+        ...(segundo.comConjuge && segundo.dados.conjuge?.nome ? [{ ordem: 2, papel: 'Cônjuge do 2º comprador', nome: segundo.dados.conjuge.nome ?? '', email: segundo.dados.conjuge.email ?? '', whatsapp: tel(segundo.dados.conjuge.telefone), canal: 'email' as const }] : []),
+      ] : []),
       { ordem: 3, papel: 'Imobiliária', nome: gestor?.nome ?? '', email: gestor?.email ?? '', whatsapp: '', canal: 'email' },
       ...(emp['coordenacao.signatario_email'] ? [{ ordem: 4, papel: 'Coordenação de vendas', nome: emp['coordenacao.signatario_nome'] || emp['coordenacao.razao_social'] || '', email: emp['coordenacao.signatario_email'], whatsapp: '', canal: 'email' as const }] : []),
       { ordem: 4, papel: 'Incorporadora', nome: emp['vendedora.signatario_nome'] ?? '', email: emp['vendedora.signatario_email'] ?? '', whatsapp: '', canal: 'email' },
       { ordem: 5, papel: 'Testemunha', nome: emp['testemunha1.nome'] ?? '', email: emp['testemunha1.email'] ?? '', whatsapp: '', canal: 'email', testemunha: true },
       { ordem: 6, papel: 'Testemunha', nome: emp['testemunha2.nome'] ?? '', email: emp['testemunha2.email'] ?? '', whatsapp: '', canal: 'email', testemunha: true },
     ] as Assinante[]).map((a, i) => ({ ...a, ordem: i + 1 })));
-  }, [dados, temConjuge, pj, emp, imobiliariaId, propostaId]);
+  }, [dados, temConjuge, pj, emp, imobiliariaId, propostaId, segundo]);
   // sugere uma vez por envelope montado; depois, o que a pessoa digitar não é sobrescrito
   const sugeridoPara = useRef<string | null>(null);
   useEffect(() => {

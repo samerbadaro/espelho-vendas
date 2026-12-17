@@ -10,7 +10,7 @@ interface Registro {
   lido_em: string | null; lido_por: string | null; conferido_em: string | null; conferido_por: string | null;
 }
 
-export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pastaId: string; temConjuge: boolean; pj?: boolean; aoMudar: () => void }) {
+export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo }: { pastaId: string; temConjuge: boolean; pj?: boolean; aoMudar: () => void; titulo?: string }) {
   const { avisar, confirmar } = useDialogos();
   const [liberado, setLiberado] = useState<boolean | null>(null);
   const [reg, setReg] = useState<Registro | null>(null);
@@ -85,7 +85,7 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pa
     <div className="cartao dados-contrato">
       <div className="cartao-topo">
         <div>
-          <h3>Partes do contrato</h3>
+          <h3>{titulo ?? 'Partes do contrato'}</h3>
           <p className="sub">
             {!reg ? 'A IA lê os documentos da pasta e preenche os campos. Depois a equipe confere.'
               : reg.status === 'conferido' ? <>Conferido por {reg.conferido_por} em {formatarDataHora(reg.conferido_em!)}</>

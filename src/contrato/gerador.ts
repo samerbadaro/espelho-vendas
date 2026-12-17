@@ -21,6 +21,8 @@ export interface ContextoContrato {
   conjuge?: Pessoa | null;
   /** 2º representante legal (só PJ) */
   representante2?: Pessoa | null;
+  /** 2º proponente pessoa física (outra pasta), com o cônjuge quando houver; cada comprador fica com 50% */
+  segundo?: { comprador: Pessoa; conjuge?: Pessoa | null } | null;
   unidade: string;
   areas: Areas | null;
   series: SerieContrato[];
@@ -196,7 +198,9 @@ export function nomeVendedora(campos: Record<string, string>): string {
 }
 export function nomesCompradores(c: ContextoContrato): string[][] {
   if (c.tipoPessoa === 'pj') return [c.comprador, ...(c.representante2?.nome ? [c.representante2] : [])].map((r) => [up(c.empresa?.razao_social), up(r?.nome)]);
-  return [[up(c.comprador.nome), 'COMPRADOR(A)'], ...(c.conjuge?.nome ? [[up(c.conjuge.nome), 'COMPRADOR(A)']] : [])];
+  const s = c.segundo;
+  return [[up(c.comprador.nome), 'COMPRADOR(A)'], ...(c.conjuge?.nome ? [[up(c.conjuge.nome), 'COMPRADOR(A)']] : []),
+    ...(s ? [[up(s.comprador.nome), 'COMPRADOR(A)'], ...(s.conjuge?.nome ? [[up(s.conjuge.nome), 'COMPRADOR(A)']] : [])] : [])];
 }
 
 function tabelaPessoa(e: Escritor, p: Pessoa) {
@@ -229,10 +233,20 @@ function blocoPartes(e: Escritor) {
     if (c.representante2?.nome) tabelaPessoa(e, c.representante2);
     return;
   }
+  const s = c.segundo;
+  if (s) e.para('1º COMPRADOR(A), adquirente de 50% (cinquenta por cento) da unidade:', { negrito: true });
   tabelaPessoa(e, c.comprador);
   if (c.conjuge?.nome) {
     e.para('Qualificação do cônjuge, que aqui também comparece como adquirente:', { negrito: true });
     tabelaPessoa(e, c.conjuge);
+  }
+  if (s) {
+    e.para('2º COMPRADOR(A), adquirente de 50% (cinquenta por cento) da unidade:', { negrito: true });
+    tabelaPessoa(e, s.comprador);
+    if (s.conjuge?.nome) {
+      e.para('Qualificação do cônjuge do 2º COMPRADOR(A), que aqui também comparece como adquirente:', { negrito: true });
+      tabelaPessoa(e, s.conjuge);
+    }
   }
 }
 

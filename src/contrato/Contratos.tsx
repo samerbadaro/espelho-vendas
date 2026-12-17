@@ -13,10 +13,10 @@ import { padronizar, type DadosContrato as Dados } from './leitura';
 import { CAMPOS_EMPREENDIMENTO, COLUNAS_AREAS, type Areas } from './campos';
 import { NOME_DOCUMENTO, type Comissao, type DadosIntermediacao, type SerieContrato, type TipoDocumento } from './gerador';
 import { dadosIntermediacao } from './intermediacao';
-import { traduzirErro } from '../proposta/dadosProposta';
+import { nomesDasPastas, traduzirErro } from '../proposta/dadosProposta';
 
 interface Linha {
-  id: string; codigo: string; pasta_id: string; status: string; analisada_em: string | null; resumo: { total?: number } | null;
+  id: string; codigo: string; pasta_id: string; pasta2_id?: string | null; status: string; analisada_em: string | null; resumo: { total?: number } | null;
   contrato_cancelado_em: string | null; contrato_cancelado_motivo: string | null;
   unidades: { numero: string } | null;
   pastas: { id: string; codigo: string; status: string; comprador_nome: string; empresa_razao_social: string | null; imobiliarias: { nome: string } | null } | null;
@@ -57,7 +57,7 @@ const ROTULO_ASSINATURA: Record<string, [string, string]> = {
   assinado: ['Assinado', 'sp-aprovada'], cancelado: ['Cancelado', 'sp-pendente_correcao'],
 };
 const rotuloAssinatura = (s: string) => ROTULO_ASSINATURA[s] ?? [s, 'sp-incompleta'];
-const nomeCliente = (p: Linha['pastas']) => p?.empresa_razao_social || p?.comprador_nome || '—';
+const nomeCliente = (p: Linha['pastas'], segundo?: string) => `${p?.empresa_razao_social || p?.comprador_nome || '—'}${segundo ? ` e ${segundo}` : ''}`;
 
 export function ListaContratos() {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
@@ -67,15 +67,17 @@ export function ListaContratos() {
   const [envelopes, setEnvelopes] = useState<Record<string, string>>({});
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<string>('ativos');
+  const [nomes2, setNomes2] = useState<Record<string, string>>({});
 
   useEffect(() => {
     (async () => {
       // propostas aprovadas (contratos em andamento) e as com contrato cancelado
       const { data } = await supabase.from('propostas')
-        .select('id, codigo, pasta_id, status, analisada_em, resumo, contrato_cancelado_em, contrato_cancelado_motivo, unidades(numero), pastas(id, codigo, status, comprador_nome, empresa_razao_social, imobiliarias(nome))')
+        .select('id, codigo, pasta_id, pasta2_id, status, analisada_em, resumo, contrato_cancelado_em, contrato_cancelado_motivo, unidades(numero), pastas(id, codigo, status, comprador_nome, empresa_razao_social, imobiliarias(nome))')
         .or('status.eq.aprovada,contrato_cancelado_em.not.is.null').not('pasta_id', 'is', null).order('analisada_em', { ascending: false });
       const ls = ((data as unknown as Linha[]) ?? []).filter((l) => l.contrato_cancelado_em || l.pastas?.status === 'aprovada');
       setLinhas(ls);
+      nomesDasPastas(ls.map((l) => l.pasta2_id)).then(setNomes2);
       // uma linha por unidade (proposta): cada unidade do mesmo cliente anda no seu ritmo
       const ids = ls.map((l) => l.pasta_id);
       const props = ls.map((l) => l.id);
@@ -120,9 +122,9 @@ export function ListaContratos() {
     return (linhas ?? []).filter((l) => {
       const e = etapa(l)[0];
       if (filtro === 'ativos' ? e === 'Cancelado' : filtro !== 'todos' && e !== filtro) return false;
-      return !t || [l.codigo, l.pastas?.codigo, nomeCliente(l.pastas), l.unidades?.numero, l.pastas?.imobiliarias?.nome].some((x) => (x ?? '').toLowerCase().includes(t));
+      return !t || [l.codigo, l.pastas?.codigo, nomeCliente(l.pastas, nomes2[l.pasta2_id ?? '']), l.unidades?.numero, l.pastas?.imobiliarias?.nome].some((x) => (x ?? '').toLowerCase().includes(t));
     });
-  }, [linhas, busca, filtro, regs, pagos, emitidos, envelopes]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [linhas, busca, filtro, regs, pagos, emitidos, envelopes, nomes2]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <section className="secao">
@@ -150,7 +152,7 @@ export function ListaContratos() {
                   const [rot, cls] = etapa(l);
                   return (
                     <tr key={l.id} tabIndex={0} onClick={() => ir(`/painel/contratos/${l.id}`)} onKeyDown={(e) => e.key === 'Enter' && ir(`/painel/contratos/${l.id}`)}>
-                      <td className="celula-titulo"><strong>{nomeCliente(l.pastas)}</strong></td>
+                      <td className="celula-titulo"><strong>{nomeCliente(l.pastas, nomes2[l.pasta2_id ?? ''])}</strong></td>
                       <td>{l.unidades?.numero ?? '—'}</td>
                       <td className="mono">{l.pastas?.codigo}</td>
                       <td className="mono">{l.codigo}</td>
@@ -170,7 +172,7 @@ export function ListaContratos() {
 }
 
 interface Proposta {
-  id: string; codigo: string; pasta_id: string; status: string; series: SerieContrato[]; parte_sinal?: number | null;
+  id: string; codigo: string; pasta_id: string; pasta2_id?: string | null; status: string; series: SerieContrato[]; parte_sinal?: number | null;
   comissao_pct?: number | null; coordenacao_pct?: number | null; coordenacao_parcelas?: number | null; imobiliaria_id?: string | null; criado_por_id?: string | null;
   contrato_cancelado_em?: string | null; contrato_cancelado_por?: string | null; contrato_cancelado_motivo?: string | null;
   resumo: { total?: number; comissao?: number; comissao_imobiliaria?: number; comissao_coordenacao?: number } | null;
@@ -186,6 +188,9 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const [prop, setProp] = useState<Proposta | null>(null);
   const [parteSinal, setParteSinal] = useState(0.7);
   const [pasta, setPasta] = useState<PastaC | null>(null);
+  // 2º proponente (079): outra pasta PF, com os dados conferidos dela
+  const [pasta2, setPasta2] = useState<PastaC | null>(null);
+  const [reg2, setReg2] = useState<{ status: string; dados: Dados } | null>(null);
   const [reg, setReg] = useState<Registro | null>(null);
   const [areas, setAreas] = useState<Areas | null | undefined>(undefined);
   const [emp, setEmp] = useState<Record<string, string>>({});
@@ -206,10 +211,18 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const dataContrato = dataHoje || !outraData ? hojeISO() : outraData;
 
   const carregar = useCallback(async () => {
-    const { data: p } = await supabase.from('propostas').select('id, codigo, pasta_id, status, series, resumo, parte_sinal, comissao_pct, coordenacao_pct, coordenacao_parcelas, imobiliaria_id, criado_por_id, contrato_cancelado_em, contrato_cancelado_por, contrato_cancelado_motivo, unidades(numero, status)').eq('id', id).maybeSingle();
+    const { data: p } = await supabase.from('propostas').select('id, codigo, pasta_id, pasta2_id, status, series, resumo, parte_sinal, comissao_pct, coordenacao_pct, coordenacao_parcelas, imobiliaria_id, criado_por_id, contrato_cancelado_em, contrato_cancelado_por, contrato_cancelado_motivo, unidades(numero, status)').eq('id', id).maybeSingle();
     if (!p || (p as unknown as Proposta).status !== 'aprovada') { setErro('Proposta não encontrada ou não aprovada.'); return; }
     const pr = p as unknown as Proposta;
     setProp(pr);
+    if (pr.pasta2_id) {
+      const [{ data: pb }, { data: rb }] = await Promise.all([
+        supabase.from('pastas').select('id, codigo, status, tipo_pessoa, estado_civil, regime_bens, conjuge_participa, comprador_nome, empresa_razao_social, imobiliaria_id, imobiliarias(nome, cnpj)').eq('id', pr.pasta2_id).maybeSingle(),
+        supabase.from('dados_contrato').select('status, dados').eq('pasta_id', pr.pasta2_id).maybeSingle(),
+      ]);
+      setPasta2((pb as unknown as PastaC) ?? null);
+      setReg2((rb as { status: string; dados: Dados } | null) ?? null);
+    } else { setPasta2(null); setReg2(null); }
     const [{ data: pa }, { data: r0 }, { data: pg }, { data: ar }, { data: e }, { data: c }, { data: cm }] = await Promise.all([
       supabase.from('pastas').select('id, codigo, status, tipo_pessoa, estado_civil, regime_bens, conjuge_participa, comprador_nome, empresa_razao_social, imobiliaria_id, imobiliarias(nome, cnpj)').eq('id', pr.pasta_id).maybeSingle(),
       supabase.from('dados_contrato').select('pasta_id, status, dados').eq('pasta_id', pr.pasta_id).maybeSingle(),
@@ -261,12 +274,17 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
 
   const pj = pasta.tipo_pessoa === 'pj';
   const temConj = conjugeNoContrato(pasta.estado_civil, pasta.regime_bens, pasta.conjuge_participa, pasta.tipo_pessoa);
+  const temConj2 = !!pasta2 && conjugeNoContrato(pasta2.estado_civil, pasta2.regime_bens, pasta2.conjuge_participa, pasta2.tipo_pessoa);
+  const dados2 = pasta2 ? padronizar(reg2?.dados ?? {}) : null;
+  const segundo = pasta2 && dados2 ? { comprador: dados2.comprador ?? {}, conjuge: temConj2 ? dados2.conjuge ?? null : null } : null;
+  const segundoCarta = pasta2 && dados2 ? { dados: dados2, comConjuge: temConj2 } : null;
+  const nomeCliente2 = `${pasta.empresa_razao_social || pasta.comprador_nome}${pasta2 ? ` e ${pasta2.comprador_nome}` : ''}`;
   const series = (prop.series ?? []).map((s) => ({ ...s, qtd: Number(s.qtd), valor: Number(s.valor) })).filter((s) => s.qtd > 0 && s.valor > 0);
   const total = series.reduce((t, s) => t + s.qtd * s.valor, 0);
   const difTotal = Math.abs(total - Number(prop.resumo?.total ?? total));
   const camposVazios = CAMPOS_EMPREENDIMENTO.filter((c) => !c.soAssinatura && !c.opcional && !emp[c.chave]?.trim());
   const ok = {
-    partes: reg?.status === 'conferido',
+    partes: reg?.status === 'conferido' && (!prop.pasta2_id || reg2?.status === 'conferido'),
     unidade: !!areas,
     pagamento: !!reg?.pagamento_conferido_em,
     empreendimento: camposVazios.length === 0,
@@ -285,7 +303,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     const d = padronizar(reg?.dados ?? {});
     return {
       campos: emp, tipoPessoa: pasta.tipo_pessoa, empresa: d.empresa ?? null, comprador: d.comprador ?? {}, conjuge: temConj ? d.conjuge ?? null : null,
-      representante2: pasta.tipo_pessoa === 'pj' ? d.representante2 ?? null : null,
+      representante2: pasta.tipo_pessoa === 'pj' ? d.representante2 ?? null : null, segundo,
       unidade: prop.unidades?.numero ?? '', areas: areas ?? null, series, comissao: reg?.comissao ?? [],
       data: dataContrato, referencia: `${pasta.codigo} · ${prop.codigo}`, parteSinal, intermediacao: intermed,
     };
@@ -325,7 +343,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     setOcupado('Montando a Carta Proposta…');
     try {
       const { cartaDaProposta, partesDaLeitura } = await import('./cartaContrato');
-      window.open(URL.createObjectURL(await cartaDaProposta(prop.id, partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj), emp, { data: dataContrato })), '_blank');
+      window.open(URL.createObjectURL(await cartaDaProposta(prop.id, partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj, segundoCarta), emp, { data: dataContrato })), '_blank');
     } catch (e) { avisar(`Não foi possível montar a carta. ${(e as Error).message}`, 'erro'); }
     finally { setOcupado(''); }
   };
@@ -341,7 +359,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       if (comCarta) {
         setOcupado('Gerando a Carta Proposta…');
         const { cartaDaProposta, partesDaLeitura } = await import('./cartaContrato');
-        const partes = partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj);
+        const partes = partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj, segundoCarta);
         let posCarta: unknown[] = [];
         const [pdf, docx] = await Promise.all([
           cartaDaProposta(prop.id, partes, emp, { data: dataContrato, aoAssinaturas: (p) => { posCarta = p; } }),
@@ -382,7 +400,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         }
         const { error } = await supabase.rpc('registrar_contrato', {
           p_pasta: pasta.id, p_proposta: prop.id, p_documento: t, p_nome: `${NOME_DOCUMENTO[t]} — Unidade ${ctx.unidade}`, p_caminho: caminhoPdf, p_caminho_docx: caminhoDocx,
-          p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
+          p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, segundo: ctx.segundo, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
         });
         if (error) throw new Error(error.message.includes('NAO_CONFERIDO') ? 'Confira as partes e o pagamento antes de emitir.' : 'Não foi possível registrar o documento.');
       }
@@ -416,7 +434,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         } catch { fora.push(i.nome); }
       }
       if (!unico.getPageCount()) { avisar('Nenhum documento em PDF para juntar.', 'erro'); return; }
-      const cliente = pasta.tipo_pessoa === 'pj' ? pasta.empresa_razao_social : pasta.comprador_nome;
+      const cliente = pasta.tipo_pessoa === 'pj' ? pasta.empresa_razao_social : nomeCliente2;
       const nome = [prop.unidades?.numero, cliente, 'documentos'].filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, ' ');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([(await unico.save()) as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
@@ -512,9 +530,10 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       <button className="voltar" onClick={() => ir('/painel/contratos')}>‹ Contratos</button>
       <div className="secao-topo">
         <div>
-          <h2>{pasta.empresa_razao_social || pasta.comprador_nome}</h2>
+          <h2>{nomeCliente2}</h2>
           <p className="sub">Unidade <strong>{prop.unidades?.numero}</strong> · pasta <a href={`/painel/pastas/${pasta.id}`} onClick={(e) => { e.preventDefault(); ir(`/painel/pastas/${pasta.id}`); }} className="mono">{pasta.codigo}</a>
             {' '}· proposta <a href={`/painel/propostas/${prop.id}`} onClick={(e) => { e.preventDefault(); ir(`/painel/propostas/${prop.id}`); }} className="mono">{prop.codigo}</a>
+            {pasta2 && <> · 2º proponente: pasta <a href={`/painel/pastas/${pasta2.id}`} onClick={(e) => { e.preventDefault(); ir(`/painel/pastas/${pasta2.id}`); }} className="mono">{pasta2.codigo}</a> (50% cada)</>}
             {pasta.imobiliarias?.nome && <> · {pasta.imobiliarias.nome}</>}{pj && <> · Pessoa jurídica</>}</p>
         </div>
       </div>
@@ -537,9 +556,14 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         <Etapa feito={ok.pagamento} titulo="3. Pagamento" /><Etapa feito={emit.some((c) => !c.cancelado_em)} titulo="4. Emissão" />
       </div>
 
-      <DocumentosCliente pastaId={pasta.id} />
+      <DocumentosCliente pastaId={pasta.id} titulo={pasta2 ? `Documentos do 1º proponente (${pasta.comprador_nome})` : undefined} />
 
-      <DadosContrato pastaId={pasta.id} temConjuge={temConj} pj={pj} aoMudar={carregar} />
+      <DadosContrato pastaId={pasta.id} temConjuge={temConj} pj={pj} aoMudar={carregar} titulo={pasta2 ? `Partes do contrato: 1º proponente (${pasta.comprador_nome})` : undefined} />
+
+      {pasta2 && <>
+        <DocumentosCliente pastaId={pasta2.id} titulo={`Documentos do 2º proponente (${pasta2.comprador_nome})`} />
+        <DadosContrato pastaId={pasta2.id} temConjuge={temConj2} aoMudar={carregar} titulo={`Partes do contrato: 2º proponente (${pasta2.comprador_nome})`} />
+      </>}
 
       <div className="cartao">
         <div className="cartao-topo"><h3>Unidade e quadro de áreas</h3>{areas && <span className="selo sp-aprovada">Encontrada</span>}</div>
@@ -678,7 +702,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       </div>
 
       {emit.some((c) => !c.cancelado_em) && (
-        <EnvelopeAssinatura pastaId={pasta.id} propostaId={prop.id} documentos={emit} dados={padronizar(reg?.dados ?? {})} temConjuge={temConj} pj={pj} emp={emp} imobiliariaId={pasta.imobiliaria_id} aoMudar={carregar} />
+        <EnvelopeAssinatura pastaId={pasta.id} propostaId={prop.id} documentos={emit} dados={padronizar(reg?.dados ?? {})} temConjuge={temConj} pj={pj} segundo={segundoCarta} emp={emp} imobiliariaId={pasta.imobiliaria_id} aoMudar={carregar} />
       )}
 
       {prop.status === 'aprovada' && !contratoCancelado && (
@@ -706,7 +730,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
 }
 
 /** Documentos atuais da pasta, para conferir os dados do contrato sem sair da tela. */
-function DocumentosCliente({ pastaId }: { pastaId: string }) {
+function DocumentosCliente({ pastaId, titulo }: { pastaId: string; titulo?: string }) {
   type Doc = { id: string; nome_arquivo: string; status: string; tipos_documento: { nome: string; pessoa: string; ordem: number } | null };
   const [docs, setDocs] = useState<Doc[] | null>(null);
   const [aberto, setAberto] = useState(true);
@@ -727,7 +751,7 @@ function DocumentosCliente({ pastaId }: { pastaId: string }) {
   return (
     <div className="cartao">
       <div className="cartao-topo">
-        <div><h3>Documentos do cliente</h3><p className="sub">Os arquivos atuais da pasta, para conferir os dados abaixo. Clique para abrir em outra aba.</p></div>
+        <div><h3>{titulo ?? 'Documentos do cliente'}</h3><p className="sub">Os arquivos atuais da pasta, para conferir os dados abaixo. Clique para abrir em outra aba.</p></div>
         <button type="button" className="mini" onClick={() => setAberto((v) => !v)}>{aberto ? 'recolher' : 'mostrar'}</button>
       </div>
       {aberto && (docs == null ? <p className="vazio">Carregando…</p> : docs.length === 0 ? <p className="vazio">A pasta ainda não tem documentos.</p> : (
