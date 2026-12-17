@@ -853,7 +853,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         )}
       </div>
       {equipe && (!proposta || propostaVista?.status !== 'cancelada') && (
-        <AtribuicaoProposta proposta={proposta} pasta={pasta} pendente={atribuirPara} aoEscolher={setAtribuirPara} aoMudar={carregar} />
+        <AtribuicaoProposta proposta={proposta} pasta={pasta} pendente={atribuirPara} aoEscolher={setAtribuirPara} aoMudar={carregar}
+          antes={async () => (editavel && !modoContra ? !!(await gravar()) : true)} />
       )}
       {soSimula && editavel && (
         <p className="dica prop-simulacao">Simulação: monte o fluxo e clique em “Salvar rascunho”. A equipe de vendas abre o rascunho, ajusta se for preciso, vincula a pasta e envia para aprovação.</p>
@@ -1056,9 +1057,11 @@ function ParametrosProposta({ aoFechar }: { aoFechar: () => void }) {
 // =====================================================================
 interface Atribuicao { imob: string; corretor: string; rotulo: string }
 
-function AtribuicaoProposta({ proposta, pasta, pendente, aoEscolher, aoMudar }: {
+function AtribuicaoProposta({ proposta, pasta, pendente, aoEscolher, aoMudar, antes }: {
   proposta: PropostaSalva | null; pasta?: PastaResumo; pendente: Atribuicao | null;
   aoEscolher: (a: Atribuicao | null) => void; aoMudar: () => void;
+  /** grava o que está na tela antes de atribuir: ao recarregar, nada do que foi escolhido (pastas, fluxo) se perde */
+  antes?: () => Promise<boolean>;
 }) {
   const { avisar } = useDialogos();
   const [imobs, setImobs] = useState<{ id: string; nome: string; ativa: boolean }[]>([]);
@@ -1098,6 +1101,7 @@ function AtribuicaoProposta({ proposta, pasta, pendente, aoEscolher, aoMudar }: 
     const rotulo = `${nomeImob(imob)}${nomeCorretor ? ` · ${nomeCorretor}` : ' (sem corretor)'}`;
     if (!proposta) { aoEscolher({ imob, corretor, rotulo }); setAberto(false); return; }
     setSalvando(true);
+    if (antes && !(await antes())) { setSalvando(false); return; }
     const { error } = await supabase.rpc('atribuir_proposta', { p_id: proposta.id, p_imobiliaria: imob, p_corretor: corretor || null });
     setSalvando(false);
     if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
