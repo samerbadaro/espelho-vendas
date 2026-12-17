@@ -843,13 +843,12 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         )}
         {!soSimula && (pasta2Id || (pastaId && opcoes2.length > 0 && editavel && !modoContra)) && (
         <label className="prop-pasta">
-          <span>2º proponente (opcional)</span>
+          <span>{pasta2Id ? '2º proponente (50% para cada comprador)' : '2º proponente (opcional)'}</span>
           <select value={pasta2Id} onChange={(e) => setPasta2Id(e.target.value)} disabled={!editavel || modoContra} title="Contrato com dois compradores, 50% para cada. Cada um tem a sua pasta, com documentos e cônjuge.">
             <option value="">— sem 2º proponente —</option>
             {pasta2Id && !opcoes2.some((p) => p.id === pasta2Id) && pasta2 && <option value={pasta2.id}>{rotuloPastaVinculo(pasta2)}</option>}
             {[...opcoes2].sort((a, b) => nomeDaPasta(a).localeCompare(nomeDaPasta(b), 'pt-BR')).map((p) => <option key={p.id} value={p.id}>{rotuloPastaVinculo(p)}{p.status !== 'aprovada' ? ' (documentação não aprovada)' : ''}</option>)}
           </select>
-          {pasta2Id && <small className="dica">Contrato com dois compradores: 50% para cada.</small>}
         </label>
         )}
       </div>
