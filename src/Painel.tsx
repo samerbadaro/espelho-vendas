@@ -28,6 +28,7 @@ import { Portal } from './Portal';
 import { ListaPropostas, PaginaProposta } from './proposta/Propostas';
 import { TabelaVendasPagina } from './TabelaVendasPagina';
 import { FluxoConsolidado } from './proposta/Fluxo';
+import { nomesDasPastas } from './proposta/dadosProposta';
 import { PainelAssinaturas } from './contrato/Assinaturas';
 import { ListaContratos, PaginaContrato } from './contrato/Contratos';
 import { NovaSugestao, PaginaSugestoes, useAvisoSugestoes } from './Sugestoes';
@@ -594,11 +595,18 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
   const [detalhesNeg, setDetalhesNeg] = useState<Record<string, string[]>>({});
   useEffect(() => {
     if (!(perfil.papel === 'admin' || perfil.papel === 'vendas')) return;
-    supabase.from('negociacoes').select('unidade_id, cliente, imobiliaria, pastas(tipo_pessoa, empresa_razao_social, comprador_nome)').eq('ativa', true)
-      .then(({ data }) => {
+    Promise.all([
+      supabase.from('negociacoes').select('unidade_id, cliente, imobiliaria, pastas(tipo_pessoa, empresa_razao_social, comprador_nome)').eq('ativa', true),
+      // 2º proponente (079): a unidade aparece com os dois compradores
+      supabase.from('propostas').select('unidade_id, pasta2_id').not('pasta2_id', 'is', null).in('status', ['enviada', 'aprovada']),
+    ]).then(async ([{ data }, { data: p2 }]) => {
+        const segundos = (p2 ?? []) as { unidade_id: string; pasta2_id: string }[];
+        const nomes = await nomesDasPastas(segundos.map((x) => x.pasta2_id));
+        const segundo = Object.fromEntries(segundos.map((x) => [x.unidade_id, nomes[x.pasta2_id]]));
         const m: Record<string, string[]> = {};
         for (const n of (data ?? []) as unknown as { unidade_id: string; cliente: string | null; imobiliaria: string | null; pastas: { tipo_pessoa: string | null; empresa_razao_social: string | null; comprador_nome: string | null } | null }[]) {
-          const cliente = n.pastas?.tipo_pessoa === 'pj' && n.pastas.empresa_razao_social ? n.pastas.empresa_razao_social : n.pastas?.comprador_nome || n.cliente;
+          const um = n.pastas?.tipo_pessoa === 'pj' && n.pastas.empresa_razao_social ? n.pastas.empresa_razao_social : n.pastas?.comprador_nome || n.cliente;
+          const cliente = um && segundo[n.unidade_id] ? `${um} e ${segundo[n.unidade_id]}` : um;
           m[n.unidade_id] = [cliente ? `Cliente: ${cliente}` : '', n.imobiliaria ? `Imobiliária: ${n.imobiliaria}` : ''].filter(Boolean);
         }
         setDetalhesNeg(m);

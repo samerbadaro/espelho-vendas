@@ -19,6 +19,8 @@ export interface DadosPasta {
 export interface DadosCarta {
   codigo: string; dataProposta: string; empreendimento: string; comercial: Comercial;
   unidade: { numero: string; area: number; andar: number | null }; pasta: DadosPasta | null;
+  /** pasta do 2º proponente (contrato com dois compradores, 50% cada) */
+  pasta2?: DadosPasta | null;
   imobiliaria: string; corretor: string; /** gestor que assina pela imobiliária */ gestor?: string; series: Serie[]; resultado: Resultado; observacoes: string | null;
   logoUrl?: string | null; corDestaque?: string;
   /** Dados conferidos (leitura com IA) — quando informados, substituem os da pasta e preenchem tudo (RG, endereço, regime…). */
@@ -101,8 +103,8 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
 
   // Proponentes
   const p = d.pasta;
-  const civil = p ? ESTADO_CIVIL[p.estado_civil] ?? p.estado_civil : '';
-  const proponente = (n: number, nome: string | null, doc_: string | null, nasc: string | null, prof: string | null, fone: string | null, email: string | null) => {
+  const proponente = (n: number, nome: string | null, doc_: string | null, nasc: string | null, prof: string | null, fone: string | null, email: string | null, de: DadosPasta | null = p) => {
+    const civil = de ? ESTADO_CIVIL[de.estado_civil] ?? de.estado_civil : '';
     b.push({ k: 'secao', t: `Proponente ${n}` });
     campos([
       [{ r: 'Nome', v: nome || branco, span: 2 }, { r: 'CPF', v: cpf(doc_) || branco }],
@@ -133,10 +135,13 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
       pt.proponentes.forEach((x, i) => completo(pt.proponentes.length > 1 ? `Representante legal ${i + 1}` : 'Representante legal', x));
     } else pt.proponentes.forEach((x, i) => completo(`Proponente ${i + 1}`, x));
   } else if (p || !simples) {
-    proponente(1, p?.comprador_nome ?? null, p?.comprador_cpf ?? null, p?.comprador_nascimento ?? null, p?.comprador_profissao ?? null, p?.comprador_telefone ?? null, p?.comprador_email ?? null);
-    if (p?.conjuge_nome)
-      proponente(2, p.conjuge_nome, p.conjuge_cpf, p.conjuge_nascimento, p.conjuge_profissao, p.conjuge_telefone, p.conjuge_email);
+    let n = 0;
+    for (const x of [p, ...(d.pasta2 ? [d.pasta2] : [])]) {
+      proponente(++n, x?.comprador_nome ?? null, x?.comprador_cpf ?? null, x?.comprador_nascimento ?? null, x?.comprador_profissao ?? null, x?.comprador_telefone ?? null, x?.comprador_email ?? null, x);
+      if (x?.conjuge_nome) proponente(++n, x.conjuge_nome, x.conjuge_cpf, x.conjuge_nascimento, x.conjuge_profissao, x.conjuge_telefone, x.conjuge_email, x);
+    }
   }
+  if (d.pasta2) b.push({ k: 'texto', t: 'Os proponentes adquirem a unidade em conjunto, na proporção de 50% (cinquenta por cento) para cada comprador (com seu cônjuge, quando houver).' });
 
   // Preço e forma de pagamento
   b.push({ k: 'secao', t: 'Preço e forma de pagamento', minimo: 50 });
@@ -225,12 +230,12 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
       ? pt.empresa
         ? pt.proponentes.filter((x) => x.nome).map((x) => ({ nome: pt.empresa!.razao_social || 'Proponente', sub: `${x.nome}${pt.empresa!.cnpj ? ` · CNPJ ${cnpj(pt.empresa!.cnpj)}` : ''}` }))
         : pt.proponentes.map((x) => ({ nome: x.nome || 'Proponente', sub: `Proponente${x.cpf ? ` · CPF ${cpf(x.cpf.replace(/\D/g, ''))}` : ''}` }))
-      : [
-        { nome: p?.comprador_nome || 'Proponente', sub: `Proponente${p?.comprador_cpf ? ` · CPF ${cpf(p.comprador_cpf)}` : ''}` },
-        ...(p?.conjuge_nome ? [{ nome: p.conjuge_nome, sub: `Proponente${p.conjuge_cpf ? ` · CPF ${cpf(p.conjuge_cpf)}` : ''}` }] : []),
-      ];
+      : [p, ...(d.pasta2 ? [d.pasta2] : [])].flatMap((x) => [
+        { nome: x?.comprador_nome || 'Proponente', sub: `Proponente${x?.comprador_cpf ? ` · CPF ${cpf(x.comprador_cpf)}` : ''}` },
+        ...(x?.conjuge_nome ? [{ nome: x.conjuge_nome, sub: `Proponente${x.conjuge_cpf ? ` · CPF ${cpf(x.conjuge_cpf)}` : ''}` }] : []),
+      ]);
     // assinam: proponente(s), a imobiliária (pelo gestor) e a vendedora
-    b.push({ k: 'assinaturas', quem: quem.slice(0, 2), corretor: { nome: d.imobiliaria || 'Imobiliária', sub: d.gestor ? `${d.gestor} · Imobiliária` : 'Imobiliária' }, vendedora: c.vendedora || 'Vendedora' });
+    b.push({ k: 'assinaturas', quem: quem.slice(0, 4), corretor: { nome: d.imobiliaria || 'Imobiliária', sub: d.gestor ? `${d.gestor} · Imobiliária` : 'Imobiliária' }, vendedora: c.vendedora || 'Vendedora' });
   }
   return b;
 }
@@ -361,9 +366,11 @@ export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Bl
       });
     } else if (bl.k === 'assinaturas') {
       const metade = (util - 12) / 2;
-      garantir(30); y += 14;
-      bl.quem.forEach((q, i) => assinatura(m + i * (metade + 12), metade, q.nome, q.sub));
-      y += 12;
+      for (let r = 0; r < bl.quem.length; r += 2) {
+        garantir(30); y += 14;
+        bl.quem.slice(r, r + 2).forEach((q, i) => assinatura(m + i * (metade + 12), metade, q.nome, q.sub));
+        y += 12;
+      }
       garantir(26); y += 12;
       assinatura(m, metade, bl.corretor.nome, bl.corretor.sub);
       y += 14;
