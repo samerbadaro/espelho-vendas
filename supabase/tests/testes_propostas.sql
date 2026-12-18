@@ -2,6 +2,7 @@
 \set ON_ERROR_STOP 0
 \pset tuples_only on
 \set QUIET on
+update public.comercial set corretor_envia_proposta = true;  -- estes testes conferem o corretor enviando (no Duo Haus ele só simula, 130)
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'admin-p@teste'),
   ('00000000-0000-0000-0000-0000000000c1', 'corretor-a@teste'),

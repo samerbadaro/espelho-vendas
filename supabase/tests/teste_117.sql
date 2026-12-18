@@ -26,7 +26,7 @@ insert into r(teste, ok) select 'Envio do grupo confere tabela vigente e empreen
   and position('PASTA_DE_OUTRO_EMPREENDIMENTO' in pg_temp.def('public.enviar_grupo(uuid)')) > 0;
 insert into r(teste, ok) select 'Nenhuma função lê os parâmetros comerciais fixos no id 1',
   not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-               where n.nspname = 'public' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~* '(comercial|config)\s+where\s+id\s*=\s*1\y');
+               where n.nspname = 'public' and p.prokind = 'f' and pg_get_functiondef(p.oid) ~* '\y(comercial|config)\s+where\s+id\s*=\s*1\y');
 insert into r(teste, ok) select 'Contraproposta usa a tabela da proposta',
   position('v.tabela_id, v.data_proposta' in pg_temp.def('public.contrapropor(uuid, jsonb, text)')) > 0
   and position('v.tabela_id, v.data_proposta' in pg_temp.def('public.contrapropor_grupo(uuid, jsonb, text)')) > 0;

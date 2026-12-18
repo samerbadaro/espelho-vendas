@@ -48,6 +48,14 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '18/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '18/12/2026', titulo: 'Melhorias do Duo Haus nesta versão', papeis: EQUIPE,
+    itens: [
+      'Entraram as melhorias feitas no Duo Haus até 17/12: 2º proponente, atribuir e alterar proposta aprovada, financiamento direto, simulação em moeda estrangeira e de INCC, “Resumo para o cliente”, exportar propostas para o Excel, envio manual pela D4Sign, assinaturas para a imobiliária, responsável da imobiliária, Sugestões de melhoria, limite de unidades por pasta, aprovação sem Pix e dados da pasta sincronizados com o contrato.',
+      'As regras são de cada empreendimento: Pix obrigatório, limite de unidades por pasta e a tabela de vendas para imobiliárias e corretores ficam em Empreendimento; a opção “Corretores e imobiliárias enviam propostas e vinculam pastas” fica em Propostas › Parâmetros da proposta. No Duo Haus valem as mesmas escolhas da produção; um empreendimento novo começa no padrão (Pix obrigatório, sem limite, corretor envia, tabela só para a equipe).',
+      'Os preços continuam vindo da Tabela de vendas de cada empreendimento (o “Preço por m²” do Duo Haus não se aplica aqui).',
+    ],
+  },
   { data: '17/12/2026', titulo: 'Contrato com dois compradores (2º proponente)', itens: ['Na proposta, abaixo de “Pasta do comprador”, o campo “2º proponente (opcional)” liga a pasta de um segundo comprador pessoa física, da mesma imobiliária. O contrato sai com os dois, 50% para cada, cada um com o seu cônjuge quando houver.', 'A proposta só é aprovada com a documentação das duas pastas aprovada; na tela do contrato, cada proponente tem os seus documentos e as suas partes para conferir.'] },
   { data: '14/12/2026', titulo: 'Lista de propostas: conjunta com muitas unidades', itens: ['A proposta conjunta com mais de 3 unidades aparece resumida na lista (ex.: “PR-0080 a PR-0109” ou “PR-0074, PR-0075 e mais 4”), com a quantidade de unidades embaixo. Passe o mouse para ver todos os códigos e unidades.'] },
   { data: '12/12/2026', titulo: 'Trocar o perfil de um login', papeis: ['admin'], itens: ['Em Imobiliárias e logins › “Dados”, o administrador troca o perfil do login (ex.: Sec. Vendas → Administrador) e a imobiliária do corretor.'] },
@@ -81,10 +89,9 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
   { data: '04/12/2026', titulo: 'Responsável da imobiliária', papeis: ['admin'], itens: ['Em Imobiliárias e logins › Dados: veja e troque o responsável que assina pela imobiliária, com nome, CPF e CRECI.'] },
   { data: '04/12/2026', titulo: 'Carta proposta e intermediação revisadas', papeis: EQUIPE, itens: ['Carta: vaga “01 (uma) vaga de uso rotativo”, todas as parcelas por boleto e assinaturas do cliente, da imobiliária e da vendedora.', 'Carta e contrato: no máximo 4 parcelas fixas de sinal; da 5ª em diante saem como parcelas únicas reajustáveis.', 'Carta e intermediação trazem a imobiliária da pasta, com o gestor assinando por ela.', 'Intermediação 1.1 com a sede da vendedora, a cidade, o registro da incorporação e a matrícula, como no Quadro Resumo.'] },
   { data: '04/12/2026', titulo: 'Propostas e pastas', itens: ['Proposta: ao trocar, adicionar ou tirar unidade, escolha “Manter o fluxo” (mesmas parcelas, PV recalculado) ou “Recomeçar pela tabela”.', 'Corretores e imobiliárias: a proposta passa a ser um simulador nas unidades disponíveis; salve o rascunho e a equipe de vendas dá sequência.', 'Pastas: nova aba “Pasta cancelada e devolução Pix”; “Todas as pastas” mostra só as ativas.'] },
-  { data: '04/12/2026', titulo: 'Preços pela tela', papeis: ['admin'], itens: ['Em Parâmetros da proposta › Preços: mude o preço do m² de cada tipologia ou reajuste todas por um percentual.', 'Mude o preço de uma unidade ou de um grupo (por filtro): reajuste em %, preço definido em R$ ou volta ao preço da tabela, com prévia antes de salvar.'] },
   { data: '04/12/2026', titulo: 'Tabela de vendas com observações', itens: ['O PDF da tabela de vendas termina com as observações de correção, condições, comissão do corretor e registro do empreendimento.'] },
   { data: '04/12/2026', titulo: 'Contrato: assinaturas e endereço do cônjuge', papeis: EQUIPE, itens: ['Casados ou em união estável: o cônjuge sai no contrato com o mesmo endereço do comprador.', 'A linha da VENDEDORA mostra a razão social da SPE.', 'Sem “p.p.” nas assinaturas: cada representante da empresa e o gestor da imobiliária assinam com o próprio nome.', 'No envelope, o quadro “Onde cada um assina” lista as páginas de assinatura de cada pessoa.'] },
-  { data: '04/12/2026', titulo: 'Pix do sinal deixa de ser obrigatório', itens: ['A pasta pode ser submetida ao incorporador sem o comprovante do Pix; ele aparece como “Opcional” e continua podendo ser anexado.', 'Administrador: a exigência liga e desliga em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”.'] },
+  { data: '04/12/2026', titulo: 'Pix do sinal deixa de ser obrigatório', itens: ['A pasta pode ser submetida ao incorporador sem o comprovante do Pix; ele aparece como “Opcional” e continua podendo ser anexado.', 'Administrador: a exigência liga e desliga em Empreendimento › Sinal via Pix na pasta › “Exigir o Pix para submeter a pasta”, em cada empreendimento.'] },
   {
     data: '04/12/2026', titulo: 'Contratos, pastas e funil', papeis: EQUIPE,
     itens: [
@@ -954,18 +961,6 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: 'Buscar propostas', papeis: TODOS,
         texto: 'Na lista de Propostas, use o campo de busca para encontrar pelo nome da proposta, unidade, nome do cliente, imobiliária, corretor ou código. A busca não diferencia acentos nem maiúsculas e funciona junto com o filtro de status.',
-      },
-      {
-        titulo: 'Mudar preços', papeis: ['admin'],
-        texto: 'O preço de cada unidade é o preço do m² da tipologia × área × peso da unidade, com o ajuste próprio da unidade quando houver. Nada grava antes de “Salvar preços”: a coluna “Novo preço” mostra a prévia. Propostas já feitas não mudam; vale para as novas simulações, a tabela em PDF e o relatório do espelho.',
-        passos: [
-          'Em Propostas, clique em “Parâmetros da proposta” e desça até “Preços”.',
-          'Para reajustar tudo: em “Preço do m² por tipologia”, digite o novo valor de cada tipologia, ou informe um percentual em “Reajustar todas as tipologias (%)” e clique em “Aplicar às tipologias”.',
-          'Para uma unidade ou um grupo: em “Preço por unidade”, filtre (unidades separadas por vírgula, tipologia, tabela, situação, andar de/até) e marque as unidades — a caixa do cabeçalho marca todas as da lista.',
-          'Com as unidades marcadas, use “Aplicar reajuste” (um percentual, ex.: 3 ou -2,5), “Definir preço” (o preço final em R$ de cada unidade marcada) ou “Voltar ao preço da tabela”.',
-          'Confira a coluna “Novo preço” e o total no rodapé, escreva o motivo se quiser e clique em “Salvar preços”. “Descartar” desfaz o que não foi salvo.',
-          'O ajuste da unidade acompanha os reajustes de m²: uma unidade com +3% continua 3% acima da tabela quando o m² muda. As últimas alterações ficam em “Últimas alterações de preço”.',
-        ],
       },
       {
         titulo: 'Parâmetros da proposta', papeis: ['admin'],
