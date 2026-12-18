@@ -4,7 +4,7 @@
 import type { jsPDF as JsPDF } from 'jspdf';
 import type { RowInput, UserOptions } from 'jspdf-autotable';
 import { formatarCNPJ, formatarCPF, soDigitos } from '../util';
-import { dataDaParcela, fmtData, fmtNum, fmtReal, type Periodicidade } from '../proposta/motor';
+import { dataDaParcela, fmtData, fmtNum, fmtReal, MAX_SINAL_FIXO, type Periodicidade } from '../proposta/motor';
 import { extensoReais, qtdExtenso } from './extenso';
 import type { Areas } from './campos';
 import type { Pessoa } from './leitura';
@@ -21,6 +21,8 @@ export interface ContextoContrato {
   conjuge?: Pessoa | null;
   /** 2º representante legal (só PJ) */
   representante2?: Pessoa | null;
+  /** 2º proponente pessoa física (outra pasta), com o cônjuge quando houver; cada comprador fica com 50% */
+  segundo?: { comprador: Pessoa; conjuge?: Pessoa | null } | null;
   unidade: string;
   areas: Areas | null;
   series: SerieContrato[];
@@ -190,9 +192,15 @@ class EscritorPdf {
 }
 
 // ---------- blocos ----------
+/** Nome na linha de assinatura da vendedora: o campo próprio ou, vazio, a razão social da SPE. */
+export function nomeVendedora(campos: Record<string, string>): string {
+  return (campos['vendedora.assinante'] || '').trim() || (campos['vendedora.razao_social'] || '').trim();
+}
 export function nomesCompradores(c: ContextoContrato): string[][] {
-  if (c.tipoPessoa === 'pj') return [[up(c.empresa?.razao_social), `p.p. ${up(c.comprador.nome)}${c.representante2?.nome ? ` e ${up(c.representante2.nome)}` : ''}`]];
-  return [[up(c.comprador.nome), 'COMPRADOR(A)'], ...(c.conjuge?.nome ? [[up(c.conjuge.nome), 'COMPRADOR(A)']] : [])];
+  if (c.tipoPessoa === 'pj') return [c.comprador, ...(c.representante2?.nome ? [c.representante2] : [])].map((r) => [up(c.empresa?.razao_social), up(r?.nome)]);
+  const s = c.segundo;
+  return [[up(c.comprador.nome), 'COMPRADOR(A)'], ...(c.conjuge?.nome ? [[up(c.conjuge.nome), 'COMPRADOR(A)']] : []),
+    ...(s ? [[up(s.comprador.nome), 'COMPRADOR(A)'], ...(s.conjuge?.nome ? [[up(s.conjuge.nome), 'COMPRADOR(A)']] : [])] : [])];
 }
 
 function tabelaPessoa(e: Escritor, p: Pessoa) {
@@ -225,10 +233,20 @@ function blocoPartes(e: Escritor) {
     if (c.representante2?.nome) tabelaPessoa(e, c.representante2);
     return;
   }
+  const s = c.segundo;
+  if (s) e.para('1º COMPRADOR(A), adquirente de 50% (cinquenta por cento) da unidade:', { negrito: true });
   tabelaPessoa(e, c.comprador);
   if (c.conjuge?.nome) {
     e.para('Qualificação do cônjuge, que aqui também comparece como adquirente:', { negrito: true });
     tabelaPessoa(e, c.conjuge);
+  }
+  if (s) {
+    e.para('2º COMPRADOR(A), adquirente de 50% (cinquenta por cento) da unidade:', { negrito: true });
+    tabelaPessoa(e, s.comprador);
+    if (s.conjuge?.nome) {
+      e.para('Qualificação do cônjuge do 2º COMPRADOR(A), que aqui também comparece como adquirente:', { negrito: true });
+      tabelaPessoa(e, s.conjuge);
+    }
   }
 }
 
@@ -256,8 +274,19 @@ export const TEXTO_BOLETOS = 'Todas as parcelas deverão ser pagas através de b
 
 /** Números, textos e numeração do item 4 (preço e pagamento), a partir das séries da proposta.
  *  Cada série (mesmo várias mensais) vira um item próprio; tipos ausentes não geram item. */
+/** Abre o sinal em parcelas e passa da 5ª em diante para parcelas únicas reajustáveis. */
+export function limitarSinal(series: SerieContrato[]): SerieContrato[] {
+  const sinal = series.filter((x) => x.periodicidade === 'Sinal')
+    .flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ ...x, qtd: 1, vencimento: dataDaParcela(x, k) })))
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
+  if (sinal.length <= MAX_SINAL_FIXO) return series;
+  const extras: SerieContrato[] = sinal.slice(MAX_SINAL_FIXO).map((x) => ({ ...x, periodicidade: 'Unica' as Periodicidade }));
+  const resto = series.filter((x) => x.periodicidade !== 'Sinal');
+  return [...sinal.slice(0, MAX_SINAL_FIXO), ...[...extras, ...resto].sort((a, b) => a.vencimento.localeCompare(b.vencimento))];
+}
+
 export function calcularPagamento(series: SerieContrato[]) {
-  const s = series.filter((x) => x.qtd > 0 && x.valor > 0);
+  const s = limitarSinal(series.filter((x) => x.qtd > 0 && x.valor > 0));
   const total = s.reduce((t, x) => t + x.qtd * x.valor, 0);
   const pct = (v: number) => `${fmtNum((v * 100) / (total || 1), 2)}%`;
   const tabela = s.map((x, i) => ({
@@ -284,11 +313,17 @@ export function calcularPagamento(series: SerieContrato[]) {
   });
   // habite-se: todas as séries de financiamento num único item (várias datas, se houver)
   const fins = s.filter((x) => x.periodicidade === 'Financiamento');
-  const partes = fins.flatMap((x) => Array.from({ length: x.qtd }, (_, k) => `01 (uma) parcela “de Habite-se”, no valor originário de ${valorExt(x.valor)}, reajustável na forma deste contrato, a ser paga pelo(s) COMPRADOR(ES) em ${fmtData(dataDaParcela(x, k))}`));
+  // financiamento direto (várias parcelas mensais depois da entrega, pagas à VENDEDORA): uma frase por série
+  const diretos = fins.filter((x) => x.qtd > 1);
+  const partes = fins.filter((x) => x.qtd <= 1).flatMap((x) => Array.from({ length: x.qtd }, (_, k) => `01 (uma) parcela “de Habite-se”, no valor originário de ${valorExt(x.valor)}, reajustável na forma deste contrato, a ser paga pelo(s) COMPRADOR(ES) em ${fmtData(dataDaParcela(x, k))}`));
+  const textoDireto = diretos.map((x) => `${qtdExtenso(x.qtd)} parcelas mensais e sucessivas de financiamento direto junto à VENDEDORA, no valor originário de ${valorExt(x.valor)} cada, reajustáveis e acrescidas dos encargos na forma deste contrato, vencendo-se a primeira em ${fmtData(x.vencimento)} e a última em ${fmtData(dataDaParcela(x, x.qtd - 1))}`);
   const habite = {
     item: `4.${item}`,
-    texto: partes.length ? `PARCELA${partes.length > 1 ? 'S' : ''} “DE HABITE-SE”: ${partes.join('; e ')}.` : 'PARCELA “DE HABITE-SE”: Sem efeito.',
-    tem: partes.length > 0,
+    texto: [
+      partes.length ? `PARCELA${partes.length > 1 ? 'S' : ''} “DE HABITE-SE”: ${partes.join('; e ')}.` : '',
+      textoDireto.length ? `PARCELAS DE FINANCIAMENTO DIRETO: ${textoDireto.join('; e ')}.` : '',
+    ].filter(Boolean).join(' ') || 'PARCELA “DE HABITE-SE”: Sem efeito.',
+    tem: partes.length > 0 || textoDireto.length > 0,
   };
   return {
     total, totalTexto: real(total), totalExtenso: extensoReais(total), totalCompleto: valorExt(total), tabela,
@@ -345,7 +380,7 @@ function blocoLocalData(e: Escritor) {
 function blocoAssinaturasFinais(e: Escritor) {
   e.espaco(4);
   e.para('VENDEDORA', { negrito: true, secao: true });
-  e.assinaturas([[up(e.campo('{{vendedora.assinante}}')), 'VENDEDORA']], 1);
+  e.assinaturas([[up(nomeVendedora(e.ctx.campos) || e.campo('{{vendedora.razao_social}}')), 'VENDEDORA']], 1);
   e.para('COMPRADOR(ES):', { negrito: true, secao: true });
   e.assinaturas(nomesCompradores(e.ctx));
   e.para('TESTEMUNHAS', { negrito: true, secao: true });
@@ -406,12 +441,15 @@ function blocoPagamentoQuadro(e: Escritor) {
       return { valor: Math.round((p.bruto - c) * 100) / 100, venc: p.venc };
     })
     .filter((p) => p.valor > 0);
+  // no máximo 4 parcelas fixas de sinal; da 5ª em diante viram parcelas únicas reajustáveis (item b)
+  const sinalComoUnica: SerieContrato[] = parcSinal.splice(MAX_SINAL_FIXO).map((p) => ({ periodicidade: 'Unica', qtd: 1, valor: p.valor, vencimento: p.venc }));
   const totalSinal = parcSinal.reduce((t, p) => t + p.valor, 0);
   const soma = (l: SerieContrato[]) => l.reduce((t, x) => t + x.qtd * x.valor, 0);
-  const total = totalSinal + soma(s.filter((x) => x.periodicidade !== 'Sinal'));
+  const total = totalSinal + soma(sinalComoUnica) + soma(s.filter((x) => x.periodicidade !== 'Sinal'));
   const pct = (v: number) => `${fmtNum((v * 100) / (total || 1), 2)}%`;
   const fins = s.filter((x) => x.periodicidade === 'Financiamento');
-  const meio = s.filter((x) => x.periodicidade !== 'Sinal' && x.periodicidade !== 'Financiamento');
+  const meio = [...sinalComoUnica, ...s.filter((x) => x.periodicidade !== 'Sinal' && x.periodicidade !== 'Financiamento')]
+    .sort((a, b) => a.vencimento.localeCompare(b.vencimento));
 
   e.para(`O preço ajustado para aquisição da unidade autônoma objeto deste contrato é de ${valorExt(total)} e deverá ser pago pelo COMPRADOR conforme previsto no item 4.1 abaixo.`);
   e.para('4.1 – FORMA DE PAGAMENTO DO PREÇO', { negrito: true, secao: true });
@@ -426,6 +464,13 @@ function blocoPagamentoQuadro(e: Escritor) {
     meio.forEach((x, i) => { const t = textoSerieIntermediaria(x); e.para(`b.${i + 1}) ${i === meio.length - 1 ? t : t.replace(/\.$/, ';')}`, { recuo: 8 }); });
   } else e.para('b) Parcelas intermediárias: sem efeito.', { recuo: 8 });
 
+  // financiamento direto com a VENDEDORA (só o administrador monta): várias parcelas mensais depois da entrega
+  const diretos = fins.filter((x) => x.qtd > 1);
+  if (diretos.length) {
+    e.para(`c) Financiamento direto – saldo do preço (${pct(soma(diretos))} do valor do contrato): o valor de ${valorExt(soma(diretos))}, a ser pago diretamente à VENDEDORA da forma abaixo, acrescido da correção monetária e dos juros previstos no item 4.3 deste Quadro Resumo:`, { recuo: 8 });
+    diretos.forEach((x, i) => e.para(`c.${i + 1}) ${qtdExtenso(x.qtd)} parcelas mensais e sucessivas, no valor originário de ${valorExt(x.valor)} cada, vencendo-se a primeira em ${fmtData(x.vencimento)} e as demais no mesmo dia dos meses subsequentes, até ${fmtData(dataDaParcela(x, x.qtd - 1))}${i === diretos.length - 1 ? '.' : ';'}`, { recuo: 8 }));
+    return;
+  }
   const parcFin = fins.flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ valor: x.valor, venc: dataDaParcela(x, k) })));
   const fimHabite = 'ou no prazo de até 30 (trinta) dias após a expedição do habite-se do empreendimento, o que ocorrer por último. O pagamento poderá ser feito com recursos próprios ou por meio de financiamento bancário obtido pelo COMPRADOR, nos termos do item 2.5 das Normas Contratuais.';
   if (parcFin.length === 1)
@@ -494,8 +539,8 @@ function blocoAssinaturasIntermediacao(e: Escritor) {
   e.assinaturas(nomesCompradores(e.ctx));
   e.para('CONTRATADAS:', { negrito: true, secao: true });
   e.assinaturas([
-    [up(e.campo('{{intermediacao.imobiliaria}}')), `p.p. ${up(e.campo('{{intermediacao.gestor_nome}}'))}`],
-    [up(e.campo('{{coordenacao.razao_social}}')), `p.p. ${up(e.campo('{{coordenacao.signatario_nome}}'))}`],
+    [up(e.campo('{{intermediacao.imobiliaria}}')), up(e.campo('{{intermediacao.gestor_nome}}'))],
+    [up(e.campo('{{coordenacao.razao_social}}')), up(e.campo('{{coordenacao.signatario_nome}}'))],
   ]);
   e.para('TESTEMUNHAS', { negrito: true, secao: true });
   e.assinaturas([

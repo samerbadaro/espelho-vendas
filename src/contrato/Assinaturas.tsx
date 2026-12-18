@@ -8,13 +8,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase, formatarDataHora } from '../dados';
 import { ir } from '../util';
 import { FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
+import { nomesDasPastas } from '../proposta/dadosProposta';
 
 interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null }
 interface Envelope {
   id: string; pasta_id: string; proposta_id: string | null; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado';
   criado_em: string; enviado_em: string | null; assinado_em: string | null; cancelado_em: string | null;
   pastas: { comprador_nome: string | null; tipo_pessoa: string | null; empresa_razao_social: string | null; imobiliarias: { nome: string } | null } | null;
-  propostas: { codigo: string; unidades: { numero: string } | null } | null;
+  propostas: { codigo: string; pasta2_id?: string | null; unidades: { numero: string } | null } | null;
 }
 
 type Etapa = 'montado' | 'comprador' | 'imobiliaria' | 'incorporadora' | 'testemunhas' | 'concluido' | 'cancelado';
@@ -38,8 +39,10 @@ const grupo = (papel: string): Exclude<Etapa, 'montado' | 'concluido' | 'cancela
 const dias = (de: string | null) => (de ? Math.floor((Date.now() - new Date(de).getTime()) / 86_400_000) : 0);
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-export function PainelAssinaturas() {
+/** parceiro: imobiliária/corretor — só acompanha (sem atualizar com a D4Sign nem abrir o contrato). */
+export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } = {}) {
   const [envs, setEnvs] = useState<Envelope[] | null>(null);
+  const [nomes2, setNomes2] = useState<Record<string, string>>({});
   const [ass, setAss] = useState<Assinante[]>([]);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
@@ -74,7 +77,7 @@ export function PainelAssinaturas() {
   useEffect(() => {
     (async () => {
       const [{ data: e, error }, { data: a }] = await Promise.all([
-        supabase.from('envelopes').select('id, pasta_id, proposta_id, status, criado_em, enviado_em, assinado_em, cancelado_em, pastas(comprador_nome, tipo_pessoa, empresa_razao_social, imobiliarias(nome)), propostas(codigo, unidades(numero))')
+        supabase.from('envelopes').select('id, pasta_id, proposta_id, status, criado_em, enviado_em, assinado_em, cancelado_em, pastas(comprador_nome, tipo_pessoa, empresa_razao_social, imobiliarias(nome)), propostas(codigo, pasta2_id, unidades(numero))')
           .order('criado_em', { ascending: false }).limit(1000),
         supabase.from('envelope_assinantes').select('envelope_id, ordem, papel, nome, email, assinado, assinado_em').order('ordem').limit(10000),
       ]);
@@ -88,6 +91,7 @@ export function PainelAssinaturas() {
         vistos.add(chave); return true;
       });
       setEnvs(lista); setAss((a as Assinante[]) ?? []);
+      nomesDasPastas(lista.map((x) => x.propostas?.pasta2_id)).then(setNomes2);
     })();
   }, [versao]);
 
@@ -97,12 +101,13 @@ export function PainelAssinaturas() {
     const etapa: Etapa = e.status === 'cancelado' ? 'cancelado' : e.status === 'assinado' || (lista.length > 0 && !pend.length) ? 'concluido'
       : e.status === 'preparado' ? 'montado' : pend.length ? grupo(pend[0].papel) : 'comprador';
     const ultima = lista.filter((a) => a.assinado_em).map((a) => a.assinado_em!).sort().pop() ?? null;
-    const cliente = (e.pastas?.tipo_pessoa === 'pj' ? e.pastas?.empresa_razao_social : e.pastas?.comprador_nome) ?? '—';
+    const n2 = nomes2[e.propostas?.pasta2_id ?? ''];
+    const cliente = `${(e.pastas?.tipo_pessoa === 'pj' ? e.pastas?.empresa_razao_social : e.pastas?.comprador_nome) ?? '—'}${n2 ? ` e ${n2}` : ''}`;
     return {
       e, etapa, lista, pend, cliente, unidade: e.propostas?.unidades?.numero ?? '—', imobiliaria: e.pastas?.imobiliarias?.nome ?? 'Venda direta',
       parado: dias(ultima ?? e.enviado_em ?? e.criado_em), quem: pend[0] ?? null,
     };
-  }), [envs, ass]);
+  }), [envs, ass, nomes2]);
 
   const filtradas = linhas.filter((l) => (verCancelados || l.etapa !== 'cancelado')
     && (!busca.trim() || sem(`${l.cliente} ${l.unidade} ${l.imobiliaria} ${l.e.propostas?.codigo ?? ''}`).includes(sem(busca.trim()))));
@@ -120,12 +125,16 @@ export function PainelAssinaturas() {
       <div className="secao-topo">
         <div>
           <h2>Assinaturas</h2>
-          <p className="sub">Envelopes da D4Sign por etapa: em que assinatura cada contrato está parado. Atualiza com o retorno automático da D4Sign ou pelo botão “Atualizar status”.</p>
+          {parceiro
+            ? <p className="sub">Contratos das suas pastas em assinatura na D4Sign: quem já assinou, quem falta e há quantos dias está parado. A D4Sign manda o link de assinatura por e-mail (ou WhatsApp) para cada assinante.</p>
+            : <p className="sub">Envelopes da D4Sign por etapa: em que assinatura cada contrato está parado. Atualiza com o retorno automático da D4Sign ou pelo botão “Atualizar status”.</p>}
         </div>
-        <button type="button" className="botao" onClick={atualizarTodos} disabled={!!atualizando}
-          title="Consulta a D4Sign para todos os envelopes em assinatura (usa uma chamada da API por envelope)">
-          <RefreshCw size={16} /> {atualizando || 'Atualizar status'}
-        </button>
+        {!parceiro && (
+          <button type="button" className="botao" onClick={atualizarTodos} disabled={!!atualizando}
+            title="Consulta a D4Sign para todos os envelopes em assinatura (usa uma chamada da API por envelope)">
+            <RefreshCw size={16} /> {atualizando || 'Atualizar status'}
+          </button>
+        )}
       </div>
       {aviso && <p className="sub">{aviso}</p>}
 
@@ -133,7 +142,7 @@ export function PainelAssinaturas() {
         <button role="tab" aria-selected={vista === 'quadro'} className={vista === 'quadro' ? 'ativa' : ''} onClick={() => setVista('quadro')}>Quadro por etapa</button>
         <button role="tab" aria-selected={vista === 'relatorio'} className={vista === 'relatorio' ? 'ativa' : ''} onClick={() => setVista('relatorio')}>Relatório de assinaturas</button>
       </div>
-      {vista === 'relatorio' ? <RelatorioAssinaturas linhas={linhas} /> : <>
+      {vista === 'relatorio' ? <RelatorioAssinaturas linhas={linhas} parceiro={parceiro} /> : <>
 
       <div className="kpis as-kpis">
         <div className="kpi"><strong className="kpi-valor">{emAssinatura.length}</strong><span className="kpi-rotulo">Em assinatura</span><span className="kpi-detalhe">Enviados, faltando alguém</span></div>
@@ -156,7 +165,7 @@ export function PainelAssinaturas() {
               {!itens.length ? <p className="as-vazio">Nenhum</p> : itens.map((l) => {
                 const feitos = l.lista.filter((a) => a.assinado).length;
                 return (
-                  <button key={l.e.id} type="button" className="as-cartao" onClick={() => l.e.proposta_id && ir(`/painel/contratos/${l.e.proposta_id}`)} disabled={!l.e.proposta_id}>
+                  <button key={l.e.id} type="button" className={`as-cartao${parceiro ? ' so-leitura' : ''}`} onClick={() => !parceiro && l.e.proposta_id && ir(`/painel/contratos/${l.e.proposta_id}`)} disabled={!parceiro && !l.e.proposta_id}>
                     <div className="as-linha1"><strong>{l.unidade}</strong><span>{l.cliente}</span></div>
                     <div className="as-linha2">{l.imobiliaria}</div>
                     {l.lista.length > 0 && (
@@ -187,7 +196,7 @@ export function PainelAssinaturas() {
 // Relatório: uma linha por assinante, filtrando imobiliária, unidades e situação
 // ---------------------------------------------------------------------
 type LinhaQuadro = { e: Envelope; etapa: Etapa; lista: Assinante[]; cliente: string; unidade: string; imobiliaria: string };
-function RelatorioAssinaturas({ linhas }: { linhas: LinhaQuadro[] }) {
+function RelatorioAssinaturas({ linhas, parceiro = false }: { linhas: LinhaQuadro[]; parceiro?: boolean }) {
   const [imob, setImob] = useState('');
   const [unidades, setUnidades] = useState<string[]>([]);
   const [situacao, setSituacao] = useState<'todas' | 'assinou' | 'falta'>('todas');
@@ -203,8 +212,9 @@ function RelatorioAssinaturas({ linhas }: { linhas: LinhaQuadro[] }) {
   const total = tabela.length, assinados = tabela.filter((x) => x.a.assinado).length;
 
   const exportar = () => {
-    const cab = ['Imobiliária', 'Unidade', 'Cliente', 'Proposta', 'Envelope', 'Ordem', 'Papel', 'Assinante', 'E-mail', 'Situação', 'Assinou em'];
-    const ls = tabela.map(({ l, a }) => [l.imobiliaria, l.unidade, l.cliente, l.e.propostas?.codigo ?? '', rotEnvelope[l.e.status] ?? l.e.status, a.ordem, a.papel, a.nome ?? '', a.email,
+    // imobiliária: sem os e-mails dos assinantes (exportações escondem e-mail por padrão)
+    const cab = ['Imobiliária', 'Unidade', 'Cliente', 'Proposta', 'Envelope', 'Ordem', 'Papel', 'Assinante', ...(parceiro ? [] : ['E-mail']), 'Situação', 'Assinou em'];
+    const ls = tabela.map(({ l, a }) => [l.imobiliaria, l.unidade, l.cliente, l.e.propostas?.codigo ?? '', rotEnvelope[l.e.status] ?? l.e.status, a.ordem, a.papel, a.nome ?? '', ...(parceiro ? [] : [a.email]),
       a.assinado ? 'Assinou' : 'Falta assinar', a.assinado_em ? formatarDataHora(a.assinado_em) : '']);
     const csv = [cab, ...ls].map((x) => x.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const el = document.createElement('a');

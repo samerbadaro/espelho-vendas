@@ -142,13 +142,19 @@ export const ERROS_CADASTRO: Record<string, string> = {
 
 /** Chama o servidor (/api) com o login atual. */
 export async function chamarApi(caminho: string, corpo: unknown): Promise<{ ok?: boolean; erro?: string; url?: string; nome_zip?: string; arquivos?: { nome: string; url: string }[] }> {
+  const enviar = (token: string) => fetch(caminho, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify(corpo),
+  });
   const { data } = await supabase.auth.getSession();
   try {
-    const r = await fetch(caminho, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
-      body: JSON.stringify(corpo),
-    });
+    let r = await enviar(data.session?.access_token ?? '');
+    // sessão vencida (aba aberta há muito tempo): renova uma vez e tenta de novo
+    if (r.status === 401) {
+      const { data: novo } = await supabase.auth.refreshSession();
+      if (novo.session) r = await enviar(novo.session.access_token);
+    }
     return await r.json();
   } catch {
     return { erro: 'Sem conexão com o servidor. Verifique a internet.' };
@@ -160,4 +166,15 @@ export function gerarSenha() {
   const v = new Uint32Array(10);
   crypto.getRandomValues(v);
   return Array.from(v, (n) => letras[n % letras.length]).join('');
+}
+
+/** Resume uma lista de códigos para caber numa linha: "PR-0080 a PR-0109" quando
+ *  são seguidos; "PR-0074, PR-0075 e mais 4" quando não. Até 3 itens, mostra todos. */
+export function resumirLista(itens: string[]): string {
+  if (itens.length <= 3) return itens.join(', ');
+  const partes = itens.map((s) => /^(.*?)(\d+)$/.exec(s));
+  const seguidos = partes.every((m, i) => m && m[1] === partes[0]![1]
+    && (i === 0 || Number(m[2]) === Number(partes[i - 1]![2]) + 1));
+  if (seguidos) return `${itens[0]} a ${itens[itens.length - 1]}`;
+  return `${itens[0]}, ${itens[1]} e mais ${itens.length - 2}`;
 }

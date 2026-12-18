@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEspelho, rotuloStatus, type Unidade } from './dados';
-import { Predio, Resumo } from './Predio';
+import { Predio } from './Predio';
 import { Aviso, StatusConexao, useAgora, useTitulo } from './Publico';
 import { Logo, useMarca } from './ui';
 
 /**
  * Na TV do salão só existem dois estados: disponível ou vendida.
- * Reservada, proposta, contrato, bloqueada e permutante aparecem como vendida.
+ * Reservada, proposta, contrato, bloqueada, permutante e reserva técnica aparecem como vendida.
  */
 const paraTV = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : { ...u, status: 'vendida' });
 
@@ -59,7 +59,6 @@ export function TV() {
           {marca.logo_escuro_url || marca.logo_url ? <Logo escuro /> : <h1 className="nome">{config?.nome_empreendimento}</h1>}
           {marca.cidade && <span className="tv-cidade">{marca.cidade}</span>}
         </div>
-        <Resumo unidades={unidades} grande apenas={['disponivel', 'vendida']} />
         {mostrarUltima && (
           <p className={`tv-ultima s-borda-${ultima!.u.status}`} key={ultima!.quando}>
             Unidade {ultima!.u.numero} agora está {rotuloStatus(ultima!.u.status).toLowerCase()}

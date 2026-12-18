@@ -1,5 +1,6 @@
 -- Pix do sinal (rodar depois do teste_040)
 \set ON_ERROR_STOP 0
+update public.config set pix_obrigatorio = true where id = 1;  -- estes testes conferem o Pix obrigatório (065 deixa opcional)
 do $$ declare v_imob uuid; p uuid; c cobrancas_pix; s text; begin
   select id into v_imob from imobiliarias limit 1;
   insert into pastas (imobiliaria_id, comprador_nome, comprador_cpf, comprador_telefone, comprador_email, comprador_profissao)
@@ -29,3 +30,5 @@ do $$ declare v_imob uuid; p uuid; c cobrancas_pix; s text; begin
   exception when others then raise notice '%  Provedor real ainda não ligado (%)', case when sqlerrm = 'PROVEDOR_NAO_CONFIGURADO' then 'OK    ' else 'FALHOU' end, sqlerrm; end;
   update config set pix_modo = 'comprovante', pix_provedor = 'simulado' where id = 1;
 end $$;
+
+update public.config set pix_obrigatorio = false where id = 1;

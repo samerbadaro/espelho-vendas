@@ -9,6 +9,7 @@ import type { Session } from '@supabase/supabase-js';
 import {
   Home, LayoutGrid, FolderOpen, Building2, Users, Settings, LogOut, ExternalLink, Tv, Menu, X, Kanban, Handshake, ClipboardCheck, Library, GraduationCap,
   FileSignature, BarChart3, ListOrdered, Table2, ArrowLeft, ScrollText, Megaphone, BookOpen, LineChart, PenLine, FileSpreadsheet, Wand2, ChevronDown, Briefcase, TrendingUp, Percent, CalendarRange, Landmark, Building, PieChart, SlidersHorizontal,
+  Lightbulb, MessagesSquare, FileText,
 } from 'lucide-react';
 import {
   supabase, configurado, useEspelho, STATUS, rotuloStatus, formatarArea, formatarDataHora, formatarReais, lerNumero,
@@ -37,8 +38,10 @@ import { Treinamentos } from './Treinamentos';
 import { Portal } from './Portal';
 import { ListaPropostas, PaginaProposta } from './proposta/Propostas';
 import { FluxoConsolidado } from './proposta/Fluxo';
+import { nomesDasPastas } from './proposta/dadosProposta';
 import { PainelAssinaturas } from './contrato/Assinaturas';
 import { ListaContratos, PaginaContrato } from './contrato/Contratos';
+import { NovaSugestao, PaginaSugestoes, useAvisoSugestoes } from './Sugestoes';
 import { useRota, ir, CAMPOS_PERFIL, formatarCPF, formatarCNPJ, cpfValido, cnpjValido, nomeCompleto, ERROS_CADASTRO, type Perfil } from './util';
 import { Logo, useMarca, useDialogos, useSaidaPorInatividade } from './ui';
 
@@ -334,6 +337,8 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const treinosAtivos = (marca as { modulo_treinamentos?: boolean }).modulo_treinamentos !== false;
   const meetingAtivo = marca.modulo_meeting !== false;
   const espelhoParceiros = marca.modulo_espelho_parceiros !== false;
+  /** Tabela de vendas: a equipe sempre; imobiliárias e corretores só com o módulo ligado (069) */
+  const tabelaVisivel = propostasVisiveis && (equipe || marca.modulo_tabela_parceiros === true);
   const tvAtiva = marca.modulo_tv !== false;
   // Leads: desligado, só o administrador vê (para configurar e testar)
   const leadsLigados = (marca as { modulo_leads?: boolean }).modulo_leads === true;
@@ -344,6 +349,15 @@ function Casca({ perfil }: { perfil: Perfil }) {
       .then(({ data }) => setImob((data as { nome: string } | null)?.nome ?? ''));
   }, [equipe, recepcao]);
   useEffect(() => setMenuAberto(false), [rota]);
+  // Sugestões (073): só o responsável vê e responde todas; os demais acompanham as suas
+  const [responsavelSug, setResponsavelSug] = useState(false);
+  const [sugerindo, setSugerindo] = useState(false);
+  useEffect(() => {
+    if (recepcao) return;
+    supabase.rpc('eh_responsavel_sugestoes').then(({ data }) => setResponsavelSug(data === true));
+  }, [recepcao]);
+  const [versaoSug, setVersaoSug] = useState(0);
+  const avisoSug = useAvisoSugestoes(recepcao ? null : perfil, responsavelSug, `${rota}#${versaoSug}`);
   useTitulo(marca.nome_empreendimento ? `Painel, ${marca.nome_empreendimento}` : undefined);
 
   const sair = useCallback(() => {
@@ -368,6 +382,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
     const m = new Set<ModuloManual>();
     const add = (cond: boolean, ...k: ModuloManual[]) => { if (cond) k.forEach((x) => m.add(x)); };
     if (p === 'recepcao') { add(meetingAtivo, 'meeting'); return m; }
+    add(true, 'sugestoes');
     if (p === 'admin' || p === 'vendas') {
       add(true, 'inicio', 'espelho');
       add(tvAtiva, 'tv');
@@ -384,6 +399,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
     add(leadsLigados, 'leads'); add(pastasAtivas, 'pastas'); add(funilAtivo, 'funil'); add(propostasLigadas, 'propostas');
     add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(espelhoParceiros, 'espelho');
     add(p === 'imobiliaria', 'corretores'); add(true, 'tabela'); add(meetingAtivo, 'meeting');
+    add(p === 'imobiliaria' && propostasLigadas, 'contratos'); // capítulo das assinaturas (igual ao menu)
     return m;
   }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros]);
 
@@ -396,7 +412,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       { c: '/painel', r: 'Início', i: <Home size={18} /> },
       { c: '/painel/paineis', r: 'Painéis', i: <BarChart3 size={18} /> },
       { c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} />, g: E },
-      { c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} />, g: E },
+      ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} />, g: E }] : []),
       ...(pastasAtivas ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} />, g: E }] : []),
       ...(leadsVisiveis ? [{ c: '/painel/leads', r: 'Leads', i: <Megaphone size={18} />, g: V }] : []),
       ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} />, g: V }] : []),
@@ -425,10 +441,10 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(fila?.ativa ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} /> }] : []),
       ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} /> }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} /> }] : []),
+      ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
       ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} /> }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} /> }] : []),
       ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} /> }] : []),
-      { c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> },
       ...(meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} /> }] : []),
       ...(gestor ? [{ c: '/painel/corretores', r: 'Corretores', i: <Users size={18} /> }] : []),
       ...(espelhoParceiros ? [{ c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} /> }] : []),
@@ -448,11 +464,12 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const idContrato = atual.match(/^\/painel\/contratos\/([^/]+)$/)?.[1];
   const catPortal = atual.match(/^\/painel\/portal(?:\/([a-z_]+))?$/);
   if (atual === '/painel/manual') pagina = <Manual papel={perfil.papel as PapelManual} modulosDe={modulosDe} />;
+  else if (atual === '/painel/sugestoes' && !recepcao) pagina = <PaginaSugestoes key={versaoSug} perfil={perfil} responsavel={responsavelSug} aoSugerir={() => setSugerindo(true)} />;
   else if (recepcao) pagina = meetingAtivo ? <MeetingPainel perfil={perfil} /> : <Aviso texto="O Meeting não está liberado no momento. Fale com a equipe de vendas." />;
   else if (idLead && (leadsLigados || (admin && leadsVisiveis))) pagina = <DetalheLead key={idLead} id={idLead} perfil={perfil} />;
   else if (atual === '/painel/leads' && leadsVisiveis) pagina = <Leads perfil={perfil} />;
   else if (atual === '/painel/escolha') pagina = <EscolhaUnidades perfil={perfil} />;
-  else if (atual === '/painel/tabela') pagina = <TabelaVendas perfil={perfil} />;
+  else if (atual === '/painel/tabela' && tabelaVisivel) pagina = <TabelaVendas perfil={perfil} />;
   else if (atual === '/painel/montar' && admin) pagina = <Assistente />;
   else if (atual.startsWith('/painel/gestao') && admin) pagina = <Gestao caminho={atual} />;
   else if (atual.startsWith('/painel/cronograma') && admin) pagina = <Cronogramas caminho={atual} />;
@@ -462,7 +479,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/fluxo' && propostasVisiveis && admin) pagina = <FluxoConsolidado />;
   else if (idContrato && equipe && propostasVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
   else if (atual === '/painel/contratos' && equipe && propostasVisiveis) pagina = <ListaContratos />;
-  else if (atual === '/painel/assinaturas' && equipe && propostasVisiveis) pagina = <PainelAssinaturas />;
+  else if (atual === '/painel/assinaturas' && (equipe || perfil.papel === 'imobiliaria') && propostasVisiveis) pagina = <PainelAssinaturas parceiro={!equipe} />;
   else if (catPortal && portalAtivo) pagina = <Portal key={catPortal[1] ?? 'inicio'} perfil={perfil} categoria={catPortal[1]} />;
   else if ((atual === '/painel/meeting' || atual === '/painel/recepcao') && equipe && meetingAtivo) pagina = <MeetingPainel perfil={perfil} />;
   else if (atual === '/painel/meeting' && meetingAtivo) pagina = <MeetingCorretor perfil={perfil} />;
@@ -514,9 +531,14 @@ function Casca({ perfil }: { perfil: Perfil }) {
           </div>
         )}
         <MenuLateral itens={menu} ativo={ativo} navegar={navegar} grupoAtual={itemAtual?.g} />
-        {equipe && (
+        {!recepcao && (
           <div className="lateral-links">
-            {tvAtiva && <a href="/tv" target="_blank" rel="noreferrer"><Tv size={16} /><span>Modo TV</span></a>}
+            <button type="button" className="lateral-sugerir" onClick={() => setSugerindo(true)}><Lightbulb size={16} /><span>Sugerir melhoria</span></button>
+            <a href="/painel/sugestoes" className={ativo('/painel/sugestoes') ? 'ativo' : ''} onClick={navegar('/painel/sugestoes')}>
+              <MessagesSquare size={16} /><span>{responsavelSug ? 'Sugestões recebidas' : 'Minhas sugestões'}</span>
+              {avisoSug > 0 && <span className="lateral-aviso" title={responsavelSug ? 'Sugestões novas' : 'Respostas novas'}>{avisoSug}</span>}
+            </a>
+            {equipe && tvAtiva && <a href="/tv" target="_blank" rel="noreferrer"><Tv size={16} /><span>Modo TV</span></a>}
           </div>
         )}
         <div className="lateral-usuario">
@@ -529,6 +551,10 @@ function Casca({ perfil }: { perfil: Perfil }) {
         </div>
       </aside>
       <div className="fundo-menu so-celular" onClick={() => setMenuAberto(false)} />
+      {sugerindo && (
+        <NovaSugestao tela={atual === '/painel/sugestoes' ? 'Sugestões' : menu.find((m) => ativo(m.c))?.r ?? 'Painel'}
+          aoFechar={(enviada) => { setSugerindo(false); if (enviada) setVersaoSug((v) => v + 1); }} />
+      )}
 
       <div className="conteudo">
         <header className="barra-celular so-celular">
@@ -555,11 +581,15 @@ function Casca({ perfil }: { perfil: Perfil }) {
   );
 }
 
+/** Nome do cliente da pasta: na pessoa jurídica, a razão social da empresa. */
+const nomePasta = (p: { comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null }) =>
+  (p.tipo_pessoa === 'pj' && p.empresa_razao_social ? p.empresa_razao_social : p.comprador_nome);
+
 /** Imobiliária e corretor veem só disponível ou vendida, como na TV. O andamento fica no funil. */
 const paraParceiro = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : { ...u, status: 'vendida' });
 
 /** Alterna o espelho entre a tabela (fachada) e o prédio em 3D; no loteamento, entre quadras e implantação. A escolha fica neste navegador. */
-function VistaEspelho({ unidades, recentes, aoSelecionar, implantacao }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void; implantacao?: string | null }) {
+function VistaEspelho({ unidades, recentes, aoSelecionar, implantacao, detalhes }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void; implantacao?: string | null; detalhes?: Record<string, string[]> }) {
   const [vista, setVista] = useState<string>(() => { try { return localStorage.getItem('espelho.vista') ?? 'tabela'; } catch { return 'tabela'; } });
   const trocar = (v: string) => { setVista(v); try { localStorage.setItem('espelho.vista', v); } catch { /* sem armazenamento */ } };
   if (ehLoteamento(unidades)) {
@@ -584,8 +614,8 @@ function VistaEspelho({ unidades, recentes, aoSelecionar, implantacao }: { unida
         <button type="button" role="tab" aria-selected={em3d} className={em3d ? 'ativo' : ''} onClick={() => trocar('3d')}>3D</button>
       </div>
       {em3d
-        ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} /></Suspense>
-        : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} />}
+        ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} detalhes={detalhes} /></Suspense>
+        : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} detalhes={detalhes} />}
     </>
   );
 }
@@ -624,6 +654,8 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
   const esp = useEspelho();
   const { confirmar, avisar } = useDialogos();
   const [selecionada, setSelecionada] = useState<Unidade | null>(null);
+  /** “Últimas alterações” começa recolhido; o espelho usa a largura toda */
+  const [verHistorico, setVerHistorico] = useState(false);
   const [historico, setHistorico] = useState<Registro[]>([]);
 
   const carregarHistorico = useCallback(async () => {
@@ -637,29 +669,83 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
 
   const atual = selecionada ? esp.unidades.find((u) => u.id === selecionada.id) ?? selecionada : null;
 
+  // dica da unidade (equipe): cliente e imobiliária da negociação ativa; na PJ, o nome da empresa
+  const [detalhesNeg, setDetalhesNeg] = useState<Record<string, string[]>>({});
+  useEffect(() => {
+    if (!(perfil.papel === 'admin' || perfil.papel === 'vendas')) return;
+    Promise.all([
+      supabase.from('negociacoes').select('unidade_id, cliente, imobiliaria, pastas(tipo_pessoa, empresa_razao_social, comprador_nome)').eq('ativa', true),
+      // 2º proponente (079): a unidade aparece com os dois compradores
+      supabase.from('propostas').select('unidade_id, pasta2_id').not('pasta2_id', 'is', null).in('status', ['enviada', 'aprovada']),
+    ]).then(async ([{ data }, { data: p2 }]) => {
+        const segundos = (p2 ?? []) as { unidade_id: string; pasta2_id: string }[];
+        const nomes = await nomesDasPastas(segundos.map((x) => x.pasta2_id));
+        const segundo = Object.fromEntries(segundos.map((x) => [x.unidade_id, nomes[x.pasta2_id]]));
+        const m: Record<string, string[]> = {};
+        for (const n of (data ?? []) as unknown as { unidade_id: string; cliente: string | null; imobiliaria: string | null; pastas: { tipo_pessoa: string | null; empresa_razao_social: string | null; comprador_nome: string | null } | null }[]) {
+          const um = n.pastas?.tipo_pessoa === 'pj' && n.pastas.empresa_razao_social ? n.pastas.empresa_razao_social : n.pastas?.comprador_nome || n.cliente;
+          const cliente = um && segundo[n.unidade_id] ? `${um} e ${segundo[n.unidade_id]}` : um;
+          m[n.unidade_id] = [cliente ? `Cliente: ${cliente}` : '', n.imobiliaria ? `Imobiliária: ${n.imobiliaria}` : ''].filter(Boolean);
+        }
+        setDetalhesNeg(m);
+      });
+  }, [perfil.papel, ultimaMudanca]);
+
+  // só o administrador: observação da última mudança de status de cada unidade
+  const [observacoes, setObservacoes] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (perfil.papel !== 'admin') return;
+    supabase.from('historico').select('unidade_id, motivo, criado_em').order('criado_em', { ascending: false }).limit(2000)
+      .then(({ data }) => {
+        const o: Record<string, string> = {};
+        const vistas = new Set<string>();
+        for (const h of (data ?? []) as { unidade_id: string; motivo: string | null }[]) {
+          if (vistas.has(h.unidade_id)) continue;   // vale só a última mudança da unidade
+          vistas.add(h.unidade_id);
+          if (h.motivo?.trim()) o[h.unidade_id] = h.motivo.trim();
+        }
+        setObservacoes(o);
+      });
+  }, [perfil.papel, ultimaMudanca]);
+  const detalhesDica = useMemo(() => {
+    const ids = new Set([...Object.keys(detalhesNeg), ...Object.keys(observacoes)]);
+    return Object.fromEntries([...ids].map((id) => [id, [...(detalhesNeg[id] ?? []), ...(observacoes[id] ? [`Obs.: ${observacoes[id]}`] : [])]]));
+  }, [detalhesNeg, observacoes]);
+
   return (
     <section className="secao larga">
       <div className="secao-topo">
         <div><h2>Espelho de unidades</h2><p className="sub">Toque em uma unidade para alterar o status.</p></div>
         <div className="botoes-linha">
           {(perfil.papel === 'admin' || perfil.papel === 'vendas') && (
-            <button type="button" className="botao" title="Todas as unidades com status, pasta, proposta e etapa do contrato (abre no Excel)"
-              onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho(); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
-              <FileSpreadsheet size={16} /> Relatório de unidades
-            </button>
+            <>
+              <button type="button" className="botao" title="Indicadores, resumo por status, mapa por andar, imobiliárias e unidades em negociação"
+                onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho('pdf'); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
+                <FileText size={16} /> Relatório gerencial (PDF)
+              </button>
+              <button type="button" className="botao" title="Todas as unidades com status, pasta, proposta e etapa do contrato (abre no Excel)"
+                onClick={async () => { try { const { baixarRelatorioEspelho } = await import('./relatorioEspelho'); await baixarRelatorioEspelho('csv'); } catch (e) { avisar(`Não foi possível gerar o relatório. ${(e as Error).message}`, 'erro'); } }}>
+                <FileSpreadsheet size={16} /> Planilha (CSV)
+              </button>
+            </>
           )}
           <StatusConexao conectado={esp.conectado} />
         </div>
       </div>
-      <div className="painel-corpo">
+      <div className={`painel-corpo${verHistorico ? '' : ' sem-lateral'}`}>
         <div className="cartao espelho-cartao">
           <Resumo unidades={esp.unidades} />
-          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} implantacao={esp.config?.implantacao_url} />
+          <VistaEspelho unidades={esp.unidades} recentes={esp.recentes} aoSelecionar={setSelecionada} implantacao={esp.config?.implantacao_url} detalhes={detalhesDica} />
         </div>
 
+        {!verHistorico ? (
+          <button type="button" className="historico-recolhido" aria-expanded={false} onClick={() => setVerHistorico(true)} title="Mostrar as últimas alterações">
+            <span aria-hidden="true">◂</span> Últimas alterações{historico.length ? ` (${historico.length})` : ''}
+          </button>
+        ) : (
         <aside className="painel-lateral">
           <div className="cartao">
-            <h3>Últimas alterações</h3>
+            <div className="titulo-linha"><h3>Últimas alterações</h3><button type="button" className="mini" aria-expanded onClick={() => setVerHistorico(false)}>recolher ▸</button></div>
             {historico.length === 0 ? <p className="vazio">Nenhuma alteração ainda.</p> : (
               <ol className="historico">
                 {historico.map((h) => (
@@ -674,6 +760,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
             )}
           </div>
         </aside>
+        )}
       </div>
 
       {atual && (
@@ -700,7 +787,7 @@ interface Negociacao {
 }
 
 interface PastaLivre {
-  id: string; codigo: string; codigo_aprovacao: string | null; comprador_nome: string;
+  id: string; codigo: string; codigo_aprovacao: string | null; comprador_nome: string; tipo_pessoa?: string | null; empresa_razao_social?: string | null;
   criado_por: string | null; imobiliarias: { nome: string } | null; unidades_numeros: string | null;
 }
 
@@ -716,6 +803,7 @@ const ERROS: Record<string, string> = {
   PV_INVALIDO: 'O PV aprovado não pode ser negativo.',
   SEM_PERMISSAO: 'Seu usuário não tem permissão para alterar unidades.',
   UNIDADE_COM_PROCESSO: 'Esta unidade tem proposta ou contrato em andamento. Cancele antes para poder liberar.',
+  LIMITE_UNIDADES_PASTA: 'Esta pasta já atingiu o limite de unidades do empreendimento.',
 };
 
 const formatarPV = (v: number | null | undefined) =>
@@ -757,11 +845,14 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   // propostas em andamento da unidade: são canceladas se a unidade for liberada
   // processos em andamento da unidade (proposta, contrato emitido, envelope): enquanto houver, ela não pode ser liberada
   const [processos, setProcessos] = useState<string[]>([]);
+  /** atalhos do diálogo: propostas da unidade (para abrir) */
+  const [propsUnidade, setPropsUnidade] = useState<{ id: string; codigo: string; status: string }[]>([]);
   useEffect(() => {
     (async () => {
       const { data } = await supabase.from('propostas').select('id, codigo, status, enviada_em, analisada_em, pastas(codigo, codigo_aprovacao)').eq('unidade_id', unidade.id);
       const ps = (data ?? []) as unknown as { id: string; codigo: string; status: string; enviada_em: string | null; analisada_em: string | null; pastas: { codigo: string; codigo_aprovacao: string | null } | null }[];
       const ids = ps.map((x) => x.id);
+      setPropsUnidade(ps.map((x) => ({ id: x.id, codigo: x.codigo, status: x.status })));
       const [{ data: ev }, { data: ct }] = ids.length ? await Promise.all([
         supabase.from('envelopes').select('proposta_id, status').in('proposta_id', ids).in('status', ['preparado', 'enviado']),
         supabase.from('contratos').select('proposta_id').in('proposta_id', ids).is('cancelado_em', null),
@@ -783,9 +874,9 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
   // pastas com documentação aprovada (um cliente pode comprar mais de uma unidade)
   useEffect(() => {
     supabase.from('pastas')
-      .select('id, codigo, codigo_aprovacao, comprador_nome, criado_por, imobiliarias(nome), unidades_numeros')
+      .select('id, codigo, codigo_aprovacao, comprador_nome, tipo_pessoa, empresa_razao_social, criado_por, imobiliarias(nome), unidades_numeros')
       .eq('status', 'aprovada').order('comprador_nome')
-      .then(({ data }) => setPastasLivres((data as unknown as PastaLivre[]) ?? []));
+      .then(({ data }) => setPastasLivres([...((data as unknown as PastaLivre[]) ?? [])].sort((a, b) => nomePasta(a).localeCompare(nomePasta(b), 'pt-BR'))));
   }, []);
 
   useEffect(() => {
@@ -825,7 +916,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
     setSalvando(false);
     if (error) {
       const chave = Object.keys(ERROS).find((k) => error.message.includes(k));
-      setErro(chave === 'UNIDADE_COM_PROCESSO' && error.hint ? error.hint : chave ? ERROS[chave] : `Não foi possível salvar: ${error.message}`);
+      setErro(error.hint && ['UNIDADE_COM_PROCESSO', 'LIMITE_UNIDADES_PASTA'].includes(chave ?? '') ? error.hint : chave ? ERROS[chave] : `Não foi possível salvar: ${error.message}`);
       if (chave === 'CONFLITO') aoConflito();
       return;
     }
@@ -871,6 +962,33 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
           </dl>
         )}
 
+        {comPropostas && (() => {
+          const ativas = propsUnidade.filter((x) => ['rascunho', 'enviada', 'devolvida', 'aprovada'].includes(x.status));
+          const aprovada = ativas.find((x) => x.status === 'aprovada');
+          const simular = !ativas.some((x) => x.status !== 'rascunho') && ['reservada', 'proposta_enviada'].includes(unidade.status) && neg?.pasta_id;
+          if (!ativas.length && !simular) return null;
+          const rot: Record<string, string> = { rascunho: 'rascunho', enviada: 'em análise', devolvida: 'devolvida', aprovada: 'aprovada' };
+          return (
+            <div className="atalhos-unidade">
+              {simular && (
+                <button type="button" className="botao principal" onClick={() => ir(`/painel/propostas/nova?unidade=${encodeURIComponent(unidade.id)}&pasta=${encodeURIComponent(neg!.pasta_id!)}`)}>
+                  <FileSignature size={16} /> Simular proposta
+                </button>
+              )}
+              {ativas.map((x) => (
+                <button key={x.id} type="button" className="botao" onClick={() => ir(`/painel/propostas/${x.id}`)}>
+                  <FileSignature size={16} /> Abrir proposta {x.codigo} ({rot[x.status]})
+                </button>
+              ))}
+              {aprovada && (
+                <button type="button" className="botao" onClick={() => ir(`/painel/contratos/${aprovada.id}`)}>
+                  <ScrollText size={16} /> Abrir contrato
+                </button>
+              )}
+            </div>
+          );
+        })()}
+
         {mudouPorOutro && <p className="erro" role="alert">Esta unidade acabou de ser alterada por outra pessoa. Feche e abra de novo antes de mudar.</p>}
 
         <fieldset className="opcoes" disabled={mudouPorOutro || salvando}>
@@ -901,7 +1019,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
                 <option value="">{pastasLivres == null ? 'Carregando…' : pastasLivres.length ? 'Escolha a pasta' : 'Nenhuma pasta disponível'}</option>
                 {pastasLivres?.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.codigo_aprovacao ? `${p.codigo_aprovacao} (${p.codigo})` : p.codigo} · {p.comprador_nome}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
+                    {[nomePasta(p), p.codigo_aprovacao, p.codigo].filter(Boolean).join(' · ')}{p.imobiliarias ? ` · ${p.imobiliarias.nome}` : ''}{p.unidades_numeros ? ` · já com ${p.unidades_numeros}` : ''}
                   </option>
                 ))}
               </select>

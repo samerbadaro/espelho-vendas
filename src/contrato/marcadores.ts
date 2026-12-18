@@ -4,7 +4,7 @@
 import { formatarCNPJ, formatarCPF, formatarTelefone, soDigitos } from '../util';
 import { fmtNum } from '../proposta/motor';
 import { CAMPOS_EMPREENDIMENTO, DADOS_EXEMPLO, type Areas } from './campos';
-import { calcularPagamento, data, enderecoTexto, MESES, nomesCompradores, real, up, type ContextoContrato, type Endereco } from './gerador';
+import { calcularPagamento, data, enderecoTexto, MESES, nomesCompradores, nomeVendedora, real, up, type ContextoContrato, type Endereco } from './gerador';
 import type { Pessoa } from './leitura';
 
 type Dados = Record<string, unknown>;
@@ -45,13 +45,16 @@ export function dadosParaModelo(ctx: ContextoContrato): Dados {
   const com = ctx.comissao.filter((c) => c.nome || c.valor);
   const doc = (x: string) => { const s = soDigitos(x ?? ''); return s.length === 14 ? formatarCNPJ(s) : s.length === 11 ? formatarCPF(s) : x ?? ''; };
   const emp = ctx.empresa ?? {};
-  const base = aninhar(ctx.campos);
+  const base = aninhar({ ...ctx.campos, 'vendedora.assinante': nomeVendedora(ctx.campos) });
   return {
     ...base,
     eh_pf: !pj, eh_pj: pj, tem_conjuge: temConj, tem_representante2: pj && !!ctx.representante2?.nome,
     representante2: pj && ctx.representante2?.nome ? pessoa(ctx.representante2) : pessoa(null),
     comprador: pessoa(ctx.comprador),
     conjuge: temConj ? pessoa(ctx.conjuge) : pessoa(null),
+    tem_comprador2: !pj && !!ctx.segundo, tem_conjuge2: !pj && !!ctx.segundo?.conjuge?.nome,
+    comprador2: !pj && ctx.segundo ? pessoa(ctx.segundo.comprador) : pessoa(null),
+    conjuge2: !pj && ctx.segundo?.conjuge?.nome ? pessoa(ctx.segundo.conjuge) : pessoa(null),
     empresa: {
       razao_social: up(emp.razao_social), cnpj: formatarCNPJ(emp.cnpj), atividade: up(emp.atividade), registro_junta: up(emp.registro_junta),
       data_abertura: data(emp.data_abertura), telefone: emp.telefone ? formatarTelefone(emp.telefone) : '', email: (emp.email ?? '').toLowerCase(), endereco: up(enderecoTexto(emp.endereco)),
@@ -94,9 +97,13 @@ export const MARCADORES: Marcador[] = [
   { tag: 'eh_pj', descricao: 'Condição: comprador pessoa jurídica. Use {#eh_pj} … {/eh_pj}', grupo: 'Condições' },
   { tag: 'tem_conjuge', descricao: 'Condição: cônjuge participa do contrato. Use {#tem_conjuge} … {/tem_conjuge}', grupo: 'Condições' },
   ...P('comprador', 'Comprador (ou representante legal, se PJ)', 'do comprador'),
+  { tag: 'tem_comprador2', descricao: 'Condição: 2º comprador (outra pasta, 50% para cada). Use {#tem_comprador2} … {/tem_comprador2}', grupo: 'Condições' },
+  { tag: 'tem_conjuge2', descricao: 'Condição: cônjuge do 2º comprador participa. Use {#tem_conjuge2} … {/tem_conjuge2}', grupo: 'Condições' },
   { tag: 'tem_representante2', descricao: 'Condição: PJ com 2º representante legal. Use {#tem_representante2} … {/tem_representante2}', grupo: 'Condições' },
   ...P('representante2', '2º representante legal (PJ)', 'do 2º representante'),
   ...P('conjuge', 'Cônjuge', 'do cônjuge'),
+  ...P('comprador2', '2º comprador', 'do 2º comprador'),
+  ...P('conjuge2', 'Cônjuge do 2º comprador', 'do cônjuge do 2º comprador'),
   ...[['razao_social', 'Razão social'], ['cnpj', 'CNPJ'], ['atividade', 'Atividade econômica'], ['registro_junta', 'Registro na junta'], ['data_abertura', 'Data de abertura'], ['telefone', 'Telefone'], ['email', 'E-mail'], ['endereco', 'Endereço']]
     .map(([k, d]) => ({ tag: `empresa.${k}`, descricao: `${d} da empresa compradora`, grupo: 'Empresa compradora (PJ)' })),
   ...[['numero', 'Número da unidade'], ['torre', 'Torre'], ['pavimento', 'Pavimento'], ['vagas', 'Vagas / localização'], ['area_privativa', 'Área privativa principal'], ['area_acessoria', 'Área acessória (vagas)'], ['area_privativa_total', 'Área privativa total'], ['area_comum', 'Área comum'], ['area_total', 'Área total real'], ['fracao_ideal', 'Fração ideal (%)'], ['escaninho', 'Escaninho'], ['escaninho_local', 'Local do escaninho'], ['escaninho_area', 'Área do escaninho']]

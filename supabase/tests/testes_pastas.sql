@@ -3,6 +3,7 @@
 \pset tuples_only on
 \set QUIET on
 -- usuários: a=admin, b=vendas, d=imobiliária A, e=imobiliária B
+update public.config set pix_obrigatorio = true where id = 1;  -- estes testes conferem o Pix obrigatório (065 deixa opcional)
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'admin@teste'),
   ('00000000-0000-0000-0000-00000000000b', 'vendas@teste'),
@@ -254,3 +255,5 @@ reset role;
 
 select (case when ok then 'OK    ' else 'FALHOU' end) || '  ' || teste from r order by n;
 select 'RESUMO: ' || count(*) filter (where ok) || ' de ' || count(*) || ' passaram' from r;
+
+update public.config set pix_obrigatorio = false where id = 1;

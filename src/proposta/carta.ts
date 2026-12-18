@@ -4,7 +4,10 @@
 import type { RowInput } from 'jspdf-autotable';
 import type { Item } from '../contrato/gerador';
 import type { Comercial } from './dadosProposta';
-import { dataDaParcela, fmtData, fmtNum, fmtReal, type Resultado, type Serie } from './motor';
+import { dataDaParcela, fmtData, fmtNum, fmtReal, MAX_SINAL_FIXO, type Resultado, type Serie } from './motor';
+
+/** Mesmo texto do Quadro Resumo (item 3): no Duo Haus a vaga é rotativa, sem vaga vinculada. */
+const VAGA_ROTATIVA = '01 (uma) vaga de uso rotativo';
 
 export interface DadosPasta {
   codigo: string; comprador_nome: string; comprador_cpf: string; comprador_nascimento: string | null;
@@ -16,7 +19,9 @@ export interface DadosPasta {
 export interface DadosCarta {
   codigo: string; dataProposta: string; empreendimento: string; comercial: Comercial;
   unidade: { numero: string; area: number; andar: number | null }; pasta: DadosPasta | null;
-  imobiliaria: string; corretor: string; series: Serie[]; resultado: Resultado; observacoes: string | null;
+  /** pasta do 2º proponente (contrato com dois compradores, 50% cada) */
+  pasta2?: DadosPasta | null;
+  imobiliaria: string; corretor: string; /** gestor que assina pela imobiliária */ gestor?: string; series: Serie[]; resultado: Resultado; observacoes: string | null;
   logoUrl?: string | null; corDestaque?: string;
   /** loteamento: quadra, lote e plano de pagamento (sem pavimento, vaga e escaninho) */
   lote?: { quadra: string; lote: string; plano: string; correcao: string | null; valor: number } | null;
@@ -76,9 +81,9 @@ type Bloco =
 const vazio = (v: string) => !v || v === '—' || v.includes('____');
 
 /** Opções: `simples` tira campos em branco e as assinaturas (resumo para o cliente). */
-export interface OpcoesCarta { blob?: boolean; simples?: boolean; /** recebe onde ficou cada linha de assinatura (mm, A4) */ aoAssinaturas?: (p: { pagina: number; x: number; y: number; largura: number; nomes: string[] }[]) => void }
+export interface OpcoesCarta { blob?: boolean; simples?: boolean; /** resumo para o cliente: sem o destacamento da intermediação (o sinal aparece cheio) */ cliente?: boolean; /** recebe onde ficou cada linha de assinatura (mm, A4) */ aoAssinaturas?: (p: { pagina: number; x: number; y: number; largura: number; nomes: string[] }[]) => void }
 
-function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
+function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
   const c = d.comercial;
   const b: Bloco[] = [];
   const campos = (linhas: Campo[][]) => {
@@ -99,14 +104,14 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
   ]);
   else campos([
     [{ r: 'Empreendimento', v: d.empreendimento, span: 2 }, { r: 'Unidade', v: d.unidade.numero }],
-    [{ r: 'Pavimento', v: d.unidade.andar != null ? `${d.unidade.andar}º` : '—' }, { r: 'Área privativa', v: `${fmtNum(d.unidade.area)} m²` }, { r: 'Vaga', v: c.vaga ?? 'Não inclui' }],
+    [{ r: 'Pavimento', v: d.unidade.andar != null ? `${d.unidade.andar}º` : '—' }, { r: 'Área privativa', v: `${fmtNum(d.unidade.area)} m²` }, { r: 'Vaga', v: VAGA_ROTATIVA }],
     [{ r: 'Escaninho', v: c.escaninho ?? 'Não inclui' }, { r: 'Valor da proposta', v: fmtReal(d.resultado.proposta.total) }],
   ]);
 
   // Proponentes
   const p = d.pasta;
-  const civil = p ? ESTADO_CIVIL[p.estado_civil] ?? p.estado_civil : '';
-  const proponente = (n: number, nome: string | null, doc_: string | null, nasc: string | null, prof: string | null, fone: string | null, email: string | null) => {
+  const proponente = (n: number, nome: string | null, doc_: string | null, nasc: string | null, prof: string | null, fone: string | null, email: string | null, de: DadosPasta | null = p) => {
+    const civil = de ? ESTADO_CIVIL[de.estado_civil] ?? de.estado_civil : '';
     b.push({ k: 'secao', t: `Proponente ${n}` });
     campos([
       [{ r: 'Nome', v: nome || branco, span: 2 }, { r: 'CPF', v: cpf(doc_) || branco }],
@@ -137,10 +142,13 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
       pt.proponentes.forEach((x, i) => completo(pt.proponentes.length > 1 ? `Representante legal ${i + 1}` : 'Representante legal', x));
     } else pt.proponentes.forEach((x, i) => completo(`Proponente ${i + 1}`, x));
   } else if (p || !simples) {
-    proponente(1, p?.comprador_nome ?? null, p?.comprador_cpf ?? null, p?.comprador_nascimento ?? null, p?.comprador_profissao ?? null, p?.comprador_telefone ?? null, p?.comprador_email ?? null);
-    if (p?.conjuge_nome)
-      proponente(2, p.conjuge_nome, p.conjuge_cpf, p.conjuge_nascimento, p.conjuge_profissao, p.conjuge_telefone, p.conjuge_email);
+    let n = 0;
+    for (const x of [p, ...(d.pasta2 ? [d.pasta2] : [])]) {
+      proponente(++n, x?.comprador_nome ?? null, x?.comprador_cpf ?? null, x?.comprador_nascimento ?? null, x?.comprador_profissao ?? null, x?.comprador_telefone ?? null, x?.comprador_email ?? null, x);
+      if (x?.conjuge_nome) proponente(++n, x.conjuge_nome, x.conjuge_cpf, x.conjuge_nascimento, x.conjuge_profissao, x.conjuge_telefone, x.conjuge_email, x);
+    }
   }
+  if (d.pasta2) b.push({ k: 'texto', t: 'Os proponentes adquirem a unidade em conjunto, na proporção de 50% (cinquenta por cento) para cada comprador (com seu cônjuge, quando houver).' });
 
   // Preço e forma de pagamento
   b.push({ k: 'secao', t: 'Preço e forma de pagamento', minimo: 50 });
@@ -150,19 +158,25 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     const venc = s.qtd > 1 ? `${fmtData(s.vencimento)} a ${fmtData(ultimo).slice(3)}` : fmtData(s.vencimento);
     const fin = s.periodicidade === 'Financiamento';
     return [
-      ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
-      s.periodicidade === 'Sinal' ? 'Fixa' : fin || s.periodicidade === 'Permuta' ? '—' : d.lote ? (d.lote.correcao ? d.lote.correcao : 'Fixa') : 'INCC até o habite-se',
-      s.periodicidade === 'Sinal' ? c.forma_sinal : fin ? 'Financiamento bancário' : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
+      fin && s.qtd > 1 ? 'Fin. direto (mensal)' : ROTULO[s.periodicidade] ?? s.periodicidade, String(s.qtd), venc, fmtReal(s.valor), fmtReal(s.valor * s.qtd),
+      s.periodicidade === 'Sinal' ? 'Fixa' : s.periodicidade === 'Permuta' ? '—' : d.lote ? (d.lote.correcao ? d.lote.correcao : 'Fixa') : 'INCC até o habite-se',
+      s.periodicidade === 'Sinal' ? c.forma_sinal : fin ? (s.qtd > 1 ? 'Financiamento direto com a incorporadora' : 'Financiamento bancário') : s.periodicidade === 'Permuta' ? 'Permuta (ver observações)' : c.forma_parcelas,
     ];
   };
   const ordenar = (l: Serie[]) => [...l].sort((a, z) => a.vencimento.localeCompare(z.vencimento));
   // Como no contrato: o sinal aparece líquido (o que fica para a vendedora). A intermediação sai do sinal
   // e vem separada logo abaixo; preço do imóvel + intermediação = total da proposta.
-  const destacada = d.resultado.comissao.destacada;
-  const sinalLiquido = d.resultado.comissao.linhas.filter((l) => l.incorporador > 0.004)
-    .map((l): RowInput => ['Sinal', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'Fixa', c.forma_sinal]);
-  const somaSinal = d.resultado.comissao.linhas.reduce((t, l) => t + l.incorporador, 0);
+  // resumo para o cliente: o sinal aparece cheio (com a intermediação) e não há quadro de intermediação
+  const destacada = cliente ? 0 : d.resultado.comissao.destacada;
+  // no máximo 4 parcelas fixas de sinal; da 5ª em diante viram parcelas únicas reajustáveis (como no contrato)
+  const parcelasSinal = d.resultado.comissao.linhas.filter((l) => l.incorporador > 0.004).sort((a, z) => a.data.localeCompare(z.data));
+  const sinalLiquido = cliente ? ordenar(d.series.filter((s) => s.periodicidade === 'Sinal')).map(linhaSerie) : parcelasSinal.slice(0, MAX_SINAL_FIXO)
+    .map((l): RowInput => ['Sinal', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'Fixa', c.forma_parcelas]);
+  const sinalComoUnica = (cliente ? [] : parcelasSinal.slice(MAX_SINAL_FIXO))
+    .map((l) => ({ data: l.data, linha: ['Única', '1', fmtData(l.data), fmtReal(l.incorporador), fmtReal(l.incorporador), 'INCC até o habite-se', c.forma_parcelas] as RowInput }));
+  const somaSinal = cliente ? d.series.filter((s) => s.periodicidade === 'Sinal').reduce((t, s) => t + s.valor * s.qtd, 0) : d.resultado.comissao.linhas.reduce((t, l) => t + l.incorporador, 0);
   const direto = ordenar(d.series.filter((s) => s.periodicidade !== 'Financiamento' && s.periodicidade !== 'Sinal'));
+  const intermediarias = [...sinalComoUnica, ...direto.map((s) => ({ data: s.vencimento, linha: linhaSerie(s) }))].sort((a, z) => a.data.localeCompare(z.data)).map((x) => x.linha);
   const fin = ordenar(d.series.filter((s) => s.periodicidade === 'Financiamento'));
   const soma = (l: Serie[]) => l.reduce((t, s) => t + s.valor * s.qtd, 0);
   const precoImovel = d.resultado.proposta.total - destacada;
@@ -171,7 +185,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     head: ['Série', 'Parc.', 'Vencimentos', 'Valor da parcela', 'Total da série', 'Correção', 'Pagamento'],
     body: [
       ...sinalLiquido,
-      ...direto.map(linhaSerie),
+      ...intermediarias,
       totalLinha('Total até as chaves', fmtReal(somaSinal + soma(direto)), 7, 4),
       ...fin.map(linhaSerie),
       ...(fin.length ? [totalLinha('Total pós-chaves / financiamento', fmtReal(soma(fin)), 7, 4)] : []),
@@ -187,7 +201,7 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
     ...(l.coordenacao > 0 ? [{ quem: nomeCoord, funcao: 'Coordenação de vendas', valor: l.coordenacao, data: l.data }] : []),
     ...(l.imobiliaria > 0 ? [{ quem: d.imobiliaria || (simples ? 'Venda direta' : branco), funcao: 'Imobiliária', valor: l.imobiliaria, data: l.data }] : []),
   ]);
-  if (!simples || linhasCom.length) {
+  if (!cliente && (!simples || linhasCom.length)) {
     b.push({ k: 'secao', t: 'Intermediação imobiliária', minimo: 50 });
     b.push({ k: 'texto', t: 'Paga pelo proponente diretamente aos intermediários, com as parcelas do sinal; não integra o preço do imóvel.', tam: 8.5, cinza: true });
     // percentual sobre o valor do imóvel (no lote, o valor com desconto, sem os juros)
@@ -204,11 +218,15 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
       colunas: { 2: { halign: 'right' }, 3: { halign: 'right' } },
     });
   }
-  campos([[{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, ...((c.coordenacao_modo ?? 'destaque') === 'nenhuma' ? [] : [{ r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }])]]);
+  campos([cliente || (c.coordenacao_modo ?? 'destaque') === 'nenhuma'
+    ? [{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }]
+    : [{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, { r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }]]);
 
   // Observações e condições
   if (d.observacoes?.trim()) { b.push({ k: 'secao', t: 'Observações' }); b.push({ k: 'texto', t: d.observacoes.trim() }); }
-  const condicoes = c.texto_condicoes.split(/\n+/).map((t) => t.replace(/^\s*\d+\s*[-.)]\s*/, '').trim()).filter(Boolean);
+  const condicoes = c.texto_condicoes.split(/\n+/).map((t) => t.replace(/^\s*\d+\s*[-.)]\s*/, '').trim()).filter(Boolean)
+    // resumo para o cliente: sem a condição que fala da intermediação (honorários)
+    .filter((t) => !cliente || !/intermedia|honor[aá]rio/i.test(t));
   if (condicoes.length) { b.push({ k: 'secao', t: 'Condições gerais' }); b.push({ k: 'condicoes', itens: condicoes }); }
   const [aa, mm, dd] = (d.dataDocumento || d.dataProposta).split('-').map(Number);
   const local = c.cidade_carta || (simples ? '' : branco);
@@ -218,13 +236,14 @@ function conteudo(d: DadosCarta, simples: boolean): Bloco[] {
   if (!simples) {
     const quem = pt
       ? pt.empresa
-        ? [{ nome: pt.empresa.razao_social || 'Proponente', sub: `p.p. ${pt.proponentes.map((x) => x.nome).filter(Boolean).join(' e ')}${pt.empresa.cnpj ? ` · CNPJ ${cnpj(pt.empresa.cnpj)}` : ''}` }]
+        ? pt.proponentes.filter((x) => x.nome).map((x) => ({ nome: pt.empresa!.razao_social || 'Proponente', sub: `${x.nome}${pt.empresa!.cnpj ? ` · CNPJ ${cnpj(pt.empresa!.cnpj)}` : ''}` }))
         : pt.proponentes.map((x) => ({ nome: x.nome || 'Proponente', sub: `Proponente${x.cpf ? ` · CPF ${cpf(x.cpf.replace(/\D/g, ''))}` : ''}` }))
-      : [
-        { nome: p?.comprador_nome || 'Proponente', sub: `Proponente${p?.comprador_cpf ? ` · CPF ${cpf(p.comprador_cpf)}` : ''}` },
-        ...(p?.conjuge_nome ? [{ nome: p.conjuge_nome, sub: `Proponente${p.conjuge_cpf ? ` · CPF ${cpf(p.conjuge_cpf)}` : ''}` }] : []),
-      ];
-    b.push({ k: 'assinaturas', quem: quem.slice(0, 2), corretor: { nome: d.corretor || 'Corretor', sub: `Corretor${d.imobiliaria ? ` · ${d.imobiliaria}` : ''}` }, vendedora: c.vendedora || 'Vendedora' });
+      : [p, ...(d.pasta2 ? [d.pasta2] : [])].flatMap((x) => [
+        { nome: x?.comprador_nome || 'Proponente', sub: `Proponente${x?.comprador_cpf ? ` · CPF ${cpf(x.comprador_cpf)}` : ''}` },
+        ...(x?.conjuge_nome ? [{ nome: x.conjuge_nome, sub: `Proponente${x.conjuge_cpf ? ` · CPF ${cpf(x.conjuge_cpf)}` : ''}` }] : []),
+      ]);
+    // assinam: proponente(s), a imobiliária (pelo gestor) e a vendedora
+    b.push({ k: 'assinaturas', quem: quem.slice(0, 4), corretor: { nome: d.imobiliaria || 'Imobiliária', sub: d.gestor ? `${d.gestor} · Imobiliária` : 'Imobiliária' }, vendedora: c.vendedora || 'Vendedora' });
   }
   return b;
 }
@@ -238,7 +257,7 @@ const totalLinha = (rotulo: string, valor: string, colunas: number, colValor: nu
     ...(colunas - colValor - 1 > 0 ? [{ content: '', colSpan: colunas - colValor - 1, styles: { fillColor: fundo } }] : []),
   ];
 };
-const nomeArquivo = (d: DadosCarta, ext: string, simples = false) => `${simples ? 'resumo' : 'carta'}-proposta-${d.codigo}-unidade-${d.unidade.numero}.${ext}`;
+export const nomeArquivo = (d: DadosCarta, ext: string, simples = false) => `${simples ? 'resumo' : 'carta'}-proposta-${d.codigo}-unidade-${d.unidade.numero}.${ext}`;
 
 /** Gera a carta proposta em PDF. Por padrão baixa o arquivo; com `{ blob: true }` devolve o arquivo (emissão do contrato). */
 export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Blob | void> {
@@ -332,7 +351,7 @@ export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Bl
   doc.text(`N.º ${d.codigo} · ${fmtData(d.dataProposta)}`, L - m, y + 6, { align: 'right' });
   y += 16;
 
-  for (const bl of conteudo(d, !!o.simples)) {
+  for (const bl of conteudo(d, !!o.simples, !!o.cliente)) {
     if (bl.k === 'destinatario') {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(20);
       const ld = doc.splitTextToSize(bl.t, util) as string[];
@@ -355,9 +374,11 @@ export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Bl
       });
     } else if (bl.k === 'assinaturas') {
       const metade = (util - 12) / 2;
-      garantir(30); y += 14;
-      bl.quem.forEach((q, i) => assinatura(m + i * (metade + 12), metade, q.nome, q.sub));
-      y += 12;
+      for (let r = 0; r < bl.quem.length; r += 2) {
+        garantir(30); y += 14;
+        bl.quem.slice(r, r + 2).forEach((q, i) => assinatura(m + i * (metade + 12), metade, q.nome, q.sub));
+        y += 12;
+      }
       garantir(26); y += 12;
       assinatura(m, metade, bl.corretor.nome, bl.corretor.sub);
       y += 14;
@@ -389,7 +410,7 @@ export async function gerarCartaWord(d: DadosCarta, o: OpcoesCarta = {}): Promis
   const rotuloValor = (f: Campo) => ({ content: `${f.r}\n${f.v || '—'}`, colSpan: f.span ?? 1 });
   para(o.simples ? 'RESUMO DA PROPOSTA' : 'CARTA PROPOSTA', { negrito: true, centro: true, tam: 13, depois: 1 });
   para(`N.º ${d.codigo} · ${fmtData(d.dataProposta)}`, { centro: true, tam: 8.5, depois: 5 });
-  for (const bl of conteudo(d, !!o.simples)) {
+  for (const bl of conteudo(d, !!o.simples, !!o.cliente)) {
     if (bl.k === 'destinatario') para(bl.t, { negrito: true, depois: 1 });
     else if (bl.k === 'texto') para(bl.t, { tam: bl.tam ?? 9, italico: bl.cinza, antes: /\d{4}\.$/.test(bl.t) && !bl.cinza ? 3 : 0 });
     else if (bl.k === 'secao') para(bl.t.toLocaleUpperCase('pt-BR'), { negrito: true, antes: 4, depois: 1.5, secao: true });

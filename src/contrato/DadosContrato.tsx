@@ -3,14 +3,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Sparkles } from 'lucide-react';
 import { supabase, formatarDataHora } from '../dados';
 import { useDialogos } from '../ui';
-import { CAMPOS_EMPRESA, CAMPOS_ENDERECO, CAMPOS_PESSOA, lerDocumentosComIA, MODELO_IA, padronizar, type Alerta, type DadosContrato as Dados, type Empresa, type Pessoa } from './leitura';
+import { CAMPOS_EMPRESA, CAMPOS_ENDERECO, CAMPOS_PESSOA, lerDocumentosComIA, mesmoEndereco, MODELO_IA, padronizar, type Alerta, type DadosContrato as Dados, type Empresa, type Pessoa } from './leitura';
 
 interface Registro {
   dados: Dados; fontes: Record<string, string>; alertas: Alerta[]; status: 'rascunho' | 'conferido';
   lido_em: string | null; lido_por: string | null; conferido_em: string | null; conferido_por: string | null;
 }
 
-export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pastaId: string; temConjuge: boolean; pj?: boolean; aoMudar: () => void }) {
+export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo }: { pastaId: string; temConjuge: boolean; pj?: boolean; aoMudar: () => void; titulo?: string }) {
   const { avisar, confirmar } = useDialogos();
   const [liberado, setLiberado] = useState<boolean | null>(null);
   const [reg, setReg] = useState<Registro | null>(null);
@@ -85,7 +85,7 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pa
     <div className="cartao dados-contrato">
       <div className="cartao-topo">
         <div>
-          <h3>Partes do contrato</h3>
+          <h3>{titulo ?? 'Partes do contrato'}</h3>
           <p className="sub">
             {!reg ? 'A IA lê os documentos da pasta e preenche os campos. Depois a equipe confere.'
               : reg.status === 'conferido' ? <>Conferido por {reg.conferido_por} em {formatarDataHora(reg.conferido_em!)}</>
@@ -137,10 +137,14 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar }: { pa
               {CAMPOS_PESSOA.map(([k, rot]) => (
                 <label key={k} className={k === 'nome' ? 'dc-largo' : ''}>
                   <span>{rot}{fonte(k) && <small className="dc-fonte" >{fonte(k)}</small>}</span>
-                  <input value={(p as Record<string, string>)[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value)} />
+                  {k === 'nascimento'
+                    ? <input type="date" lang="pt-BR" value={/^\d{4}-\d{2}-\d{2}$/.test((p as Record<string, string>)[k] ?? '') ? (p as Record<string, string>)[k] : ''} onChange={(e) => mudar(quem, k, e.target.value)} />
+                    : <input value={(p as Record<string, string>)[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value)} />}
                 </label>
               ))}
-              {CAMPOS_ENDERECO.map(([k, rot]) => (
+              {quem === 'conjuge' && mesmoEndereco(dados.comprador?.estado_civil) && dados.comprador?.endereco
+                ? <p className="sub dc-largo">Endereço: o mesmo do comprador (casados ou em união estável). Para mudar, altere o endereço do comprador.</p>
+                : CAMPOS_ENDERECO.map(([k, rot]) => (
                 <label key={k} className={k === 'logradouro' ? 'dc-largo' : ''}>
                   <span>{rot}{fonte(`endereco.${k}`) && <small className="dc-fonte">{fonte(`endereco.${k}`)}</small>}</span>
                   <input value={p.endereco?.[k] ?? ''} onChange={(e) => mudar(quem, k, e.target.value, true)} />

@@ -10,6 +10,8 @@ export interface Comercial {
   cidade_carta: string | null; forma_sinal: string; forma_parcelas: string; validade_dias: number;
   texto_abertura: string; texto_condicoes: string;
   vaga?: string; escaninho?: string; coordenacao_comercial?: string | null;
+  /** desde a 067: false = corretor e imobiliária só simulam e salvam rascunho */
+  corretor_envia_proposta?: boolean;
   coordenacao_pct?: number; coordenacao_parcelas?: number; coordenacao_documento?: string | null;
   /** nenhuma, destaque (sai do sinal) ou a_parte (paga pelo incorporador, fora do sinal) */
   coordenacao_modo?: 'nenhuma' | 'destaque' | 'a_parte'; comissao_meses_max?: number | null;
@@ -144,7 +146,7 @@ export const STATUS_PROPOSTA: { valor: StatusProposta; rotulo: string }[] = [
 export const rotuloProposta = (s: StatusProposta) => STATUS_PROPOSTA.find((x) => x.valor === s)?.rotulo ?? s;
 
 export interface PropostaSalva {
-  id: string; codigo: string; unidade_id: string; pasta_id: string | null; imobiliaria_id: string | null;
+  id: string; codigo: string; unidade_id: string; pasta_id: string | null; pasta2_id?: string | null; imobiliaria_id: string | null;
   criado_por_id: string | null; criado_por: string | null; criado_por_nome?: string | null; data_proposta: string; status: StatusProposta;
   series: Omit<Serie, 'id'>[]; resumo: Resumo; tabela_id?: string | null; observacoes: string | null; nome?: string | null; comissao_pct: number | null; parte_sinal: number | null;
   coordenacao_pct?: number | null; coordenacao_parcelas?: number | null; plano?: EscolhaLote | null;
@@ -187,6 +189,9 @@ let seq = 0;
 export const doBanco = (series: Omit<Serie, 'id'>[]): Serie[] => series.map((s) => ({ ...s, id: `b${seq++}`, valor: Number(s.valor), qtd: Number(s.qtd) }));
 
 const ERROS: Record<string, string> = {
+  SO_SIMULACAO_PASTA: 'Só a equipe de vendas vincula a pasta.',
+  SO_SIMULACAO: 'Só a equipe de vendas envia a proposta.',
+  UNIDADE_NAO_DISPONIVEL: 'A unidade não está disponível.',
   VENCIMENTO_ANTERIOR: 'Há vencimento anterior à data da proposta.',
   SERIE_INVALIDA: 'Há série sem parcelas ou com valor zerado.',
   PROPOSTA_BLOQUEADA: 'Esta proposta já foi enviada e não pode mais ser editada.',
@@ -228,10 +233,35 @@ const ERROS: Record<string, string> = {
   ENVELOPE_ATIVO: 'Há envelope montado ou em assinatura nesta proposta: use “Cancelar contrato” em Contratos.',
   CONTRATO_SEM_PROPOSTA_APROVADA: 'Só dá para cancelar o contrato de uma proposta aprovada.',
   UNIDADE_COM_PROCESSO: 'A unidade tem proposta ou contrato em andamento: cancele antes para poder liberá-la.',
+  LIMITE_UNIDADES_PASTA: 'A pasta atingiu o limite de unidades do empreendimento.',
   PROPOSTA_EM_GRUPO: 'Esta proposta faz parte de uma proposta conjunta: envie e analise pela visão conjunta.',
   SEM_CONTRAPROPOSTA: 'Esta proposta não tem contraproposta para aceitar.',
   CONTRAPROPOSTA_ALTERADA: 'A proposta foi alterada depois da contraproposta: envie para análise.',
   GRUPO_INCOMPLETO: 'A contraproposta precisa trazer todas as unidades da proposta conjunta.',
   PERMUTA_SEM_OBSERVACAO: 'Descreva a permuta nas observações da proposta antes de enviar.',
+  IMOBILIARIA_DIFERENTE_DA_PASTA: 'A imobiliária precisa ser a mesma da pasta vinculada.',
+  IMOBILIARIA_INVALIDA: 'Escolha a imobiliária.',
+  CORRETOR_INVALIDO: 'Esse corretor não é da imobiliária escolhida.',
+  PROPOSTA_CANCELADA: 'A proposta está cancelada.',
+  CONTRATO_ENVIADO: 'Não é possível alterar a proposta.',
+  PROPOSTA_NAO_APROVADA: 'A proposta não está aprovada.',
+  PASTA2_SEM_PRINCIPAL: 'Vincule primeiro a pasta do 1º proponente.',
+  PASTA2_SO_PF: 'O 2º proponente vale só para pessoa física nas duas pastas.',
+  PASTA2_OUTRA_IMOBILIARIA: 'As duas pastas precisam ser da mesma imobiliária.',
+  propostas_pasta2_diferente: 'Escolha para o 2º proponente uma pasta diferente da do 1º.',
+  FINANCIAMENTO_DIRETO_SO_ADMIN: 'Financiamento direto (mais de uma parcela de financiamento) só pode ser montado pelo administrador.',
 };
-export const traduzirErro = (msg: string) => ERROS[Object.keys(ERROS).find((k) => msg.includes(k)) ?? ''] ?? msg;
+/** Mensagem para o usuário; quando o banco manda uma explicação (hint), ela vem junto. */
+export const traduzirErro = (msg: string, hint?: string | null) => {
+  const base = ERROS[Object.keys(ERROS).find((k) => msg.includes(k)) ?? ''] ?? msg;
+  return hint ? `${base} ${hint}` : base;
+};
+
+/** Nome do cliente de cada pasta (razão social na PJ), para mostrar o 2º proponente nas listas. */
+export async function nomesDasPastas(ids: (string | null | undefined)[]): Promise<Record<string, string>> {
+  const unicos = [...new Set(ids.filter(Boolean))] as string[];
+  if (!unicos.length) return {};
+  const { data } = await supabase.from('pastas').select('id, comprador_nome, tipo_pessoa, empresa_razao_social').in('id', unicos);
+  return Object.fromEntries(((data ?? []) as { id: string; comprador_nome: string; tipo_pessoa: string | null; empresa_razao_social: string | null }[])
+    .map((p) => [p.id, p.tipo_pessoa === 'pj' && p.empresa_razao_social ? p.empresa_razao_social : p.comprador_nome]));
+}

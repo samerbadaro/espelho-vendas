@@ -45,6 +45,7 @@ export const STATUS: { valor: Status; rotulo: string; plural: string }[] = [
   { valor: 'bloqueada', rotulo: 'Bloqueada', plural: 'Bloqueadas' },
   { valor: 'reserva_tecnica', rotulo: 'Reserva Técnica', plural: 'Reserva Técnica' },
   { valor: 'permutante', rotulo: 'Permuta', plural: 'Permutas' },
+  { valor: 'reserva_tecnica', rotulo: 'Reserva técnica', plural: 'Reservas técnicas' },
   { valor: 'reservada', rotulo: 'Reservada', plural: 'Reservadas' },
   { valor: 'proposta_enviada', rotulo: 'Proposta enviada', plural: 'Propostas enviadas' },
   { valor: 'proposta', rotulo: 'Proposta aprovada', plural: 'Propostas aprovadas' },

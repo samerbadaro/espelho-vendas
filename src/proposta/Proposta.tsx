@@ -5,6 +5,8 @@ import {
   PERIODICIDADES, TOLERANCIA_PV, aumentarSinal, redistribuir, somarMeses, type ConfigEmpreendimento, type Modelo, type Periodicidade, type Resultado,
   type Serie, type Unidade,
 } from './motor';
+import { SimulacaoINCC } from './SimulacaoINCC';
+import { SimulacaoMoeda } from './SimulacaoMoeda';
 import './proposta.css';
 
 // =====================================================================
@@ -19,19 +21,64 @@ function lerNumero(s: string) {
   return Number.isFinite(n) ? n : NaN;
 }
 
+/**
+ * Conta digitada no campo, como no Excel: "8.537,44*4", "=(17937,19+5979,07)/2", "1000 x 3".
+ * Aceita + - * / ( ) e também x, × e ÷. Sem operador, é só o número. Devolve NaN se a conta não fechar.
+ */
+export function lerConta(entrada: string): number {
+  const t = entrada.trim().replace(/^=/, '').replace(/[x×X]/g, '*').replace(/÷/g, '/').replace(/\s+/g, '').replace(/R\$/gi, '');
+  if (!t) return NaN;
+  if (!/[+*/()]/.test(t) && !/.-/.test(t)) return lerNumero(t);
+  let i = 0;
+  const numero = (): number => {
+    const m = /^[\d.,]+/.exec(t.slice(i));
+    if (!m) return NaN;
+    i += m[0].length;
+    return lerNumero(m[0]);
+  };
+  const fator = (): number => {
+    if (t[i] === '-') { i++; return -fator(); }
+    if (t[i] === '+') { i++; return fator(); }
+    if (t[i] === '(') { i++; const v = soma(); if (t[i] !== ')') return NaN; i++; return v; }
+    return numero();
+  };
+  const produto = (): number => {
+    let v = fator();
+    while (t[i] === '*' || t[i] === '/') { const op = t[i++]; const d = fator(); v = op === '*' ? v * d : v / d; }
+    return v;
+  };
+  const soma = (): number => {
+    let v = produto();
+    while (t[i] === '+' || t[i] === '-') { const op = t[i++]; const d = produto(); v = op === '+' ? v + d : v - d; }
+    return v;
+  };
+  const v = soma();
+  return i === t.length && Number.isFinite(v) ? v : NaN;
+}
+
 function CelulaNumero({ valor, casas = 2, aoMudar, rotulo }: { valor: number; casas?: number; aoMudar: (n: number) => void; rotulo: string }) {
   const [texto, setTexto] = useState<string | null>(null);
+  // prévia do resultado quando o campo tem uma conta
+  const conta = texto !== null && /[+*/()x×÷=]|\d\s*-/.test(texto.replace(/^-/, '')) ? lerConta(texto) : null;
   return (
-    <input
-      className="celula num"
-      aria-label={rotulo}
-      inputMode="decimal"
-      value={texto ?? (Number.isFinite(valor) ? fmtNum(valor, casas) : '')}
-      onFocus={(e) => { setTexto(Number.isFinite(valor) ? fmtNum(valor, casas).replace(/\./g, '') : ''); requestAnimationFrame(() => e.target.select()); }}
-      onChange={(e) => setTexto(e.target.value)}
-      onBlur={() => { if (texto !== null) { const n = lerNumero(texto); if (!Number.isNaN(n)) aoMudar(n); } setTexto(null); }}
-      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setTexto(null); (e.target as HTMLInputElement).blur(); } }}
-    />
+    <span className="celula-conta">
+      <input
+        className="celula num"
+        aria-label={rotulo}
+        inputMode="decimal"
+        title="Aceita conta: 8.537,44*4 ou (1000+500)/2"
+        value={texto ?? (Number.isFinite(valor) ? fmtNum(valor, casas) : '')}
+        onFocus={(e) => { setTexto(Number.isFinite(valor) ? fmtNum(valor, casas).replace(/\./g, '') : ''); requestAnimationFrame(() => e.target.select()); }}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={() => { if (texto !== null) { const n = lerConta(texto); if (!Number.isNaN(n)) aoMudar(Math.round(n * 10 ** casas) / 10 ** casas); } setTexto(null); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setTexto(null); (e.target as HTMLInputElement).blur(); } }}
+      />
+      {conta !== null && (
+        <span className={`conta-previa${Number.isNaN(conta) ? ' invalida' : ''}`} aria-live="polite">
+          {Number.isNaN(conta) ? 'conta incompleta' : `= ${fmtNum(conta, casas)}`}
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -39,7 +86,7 @@ export interface EstadoEditor { series: Serie[]; comissaoPct: number; parteSinal
 
 export function EditorProposta({
   cfg, unidade, hoje, dataMinima, dias, seriesIniciais, comissaoInicial, parteInicial, coordPctInicial, coordParcelasInicial, nomeCoordenacao,
-  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes,
+  somenteLeitura = false, podeEditarComissao = false, aoMudar, observacoes, margemMaxima = 1, verINCC = false, financiamentoDireto = false,
 }: {
   cfg: ConfigEmpreendimento; unidade: Unidade; hoje: string; dataMinima: string; dias: number[];
   seriesIniciais?: Serie[]; comissaoInicial?: number | null; parteInicial?: number | null;
@@ -47,6 +94,12 @@ export function EditorProposta({
   somenteLeitura?: boolean; podeEditarComissao?: boolean; aoMudar?: (e: EstadoEditor) => void;
   /** Texto das observações da proposta (a permuta exige descrição). */
   observacoes?: string;
+  /** Uso máximo da margem de desconto no “Zerar PV” (administrador 100%; demais perfis 85%). */
+  margemMaxima?: number;
+  /** Simulação de INCC: só o administrador vê */
+  verINCC?: boolean;
+  /** Financiamento direto (só administrador): o financiamento pode ter várias parcelas mensais depois da entrega */
+  financiamentoDireto?: boolean;
 }) {
   const CFG = cfg;
   const preChavesTabela = CFG.tabelas[unidade.tabela].filter((s) => s.periodicidade !== 'Financiamento').reduce((s, x) => s + x.percentual, 0);
@@ -62,7 +115,11 @@ export function EditorProposta({
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [verFluxo, setVerFluxo] = useState(false);
   // "⟲ ajustar": iguala o PV (valor presente) ou o valor nominal ao da tabela
-  const [meta, setMeta] = useState<'pv' | 'nominal'>('pv');
+  const [meta, setMeta] = useState<'pv' | 'nominal'>('nominal');
+  // margem de desconto do “Zerar PV”: começa em 50%; 100% = zerar o PV (desconto máximo)
+  const MARGEM_MIN = 0.5;
+  const [margem, setMargem] = useState(Math.min(0.5, margemMaxima));
+  const [verResultado, setVerResultado] = useState(false);
 
   const r = useMemo(
     () => calcular(CFG, unidade, series, {
@@ -73,7 +130,7 @@ export function EditorProposta({
   useEffect(() => { aoMudar?.({ series, comissaoPct, parteSinal, coordenacaoPct: coordPct, coordenacaoParcelas: coordParcelas, resultado: r }); }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const modelo = (m: Modelo) => {
-    setSeries(aplicarModelo(CFG, unidade, m, { dia, hoje, preChaves: preChaves ?? preChavesTabela }));
+    setSeries(aplicarModelo(CFG, unidade, m, { dia, hoje, preChaves: preChaves ?? preChavesTabela, meta, margem }));
     setMensagem(null);
   };
   const mudar = (id: string, campo: Partial<Serie>) => setSeries((l) => l.map((s) => (s.id === id ? { ...s, ...campo } : s)));
@@ -88,7 +145,7 @@ export function EditorProposta({
     setSeries((l) => ordenarSeries([...l, { id: novoId(), qtd: 1, periodicidade: 'Mensais', vencimento: venc < dataMinima ? dataMinima : venc, valor: 0 }]));
   };
   const pvZero = (id: string) => {
-    const res = redistribuir(CFG, unidade, series, id, meta);
+    const res = redistribuir(CFG, unidade, series, id, meta, margem);
     if ('erro' in res) setMensagem(res.erro);
     else if ('aviso' in res) { setSeries(res.series); setMensagem(res.aviso); }
     else { setSeries(res); setMensagem(null); }
@@ -132,6 +189,14 @@ export function EditorProposta({
               <button className={meta === 'pv' ? 'ativo' : ''} onClick={() => setMeta('pv')} title="Sem desconto em valor presente">Zerar PV</button>
               <button className={meta === 'nominal' ? 'ativo' : ''} onClick={() => setMeta('nominal')} title="Mesmo valor total da tabela; o PV pode ficar abaixo">Zerar nominal</button>
             </div>
+            {meta === 'pv' && (
+              <label className="margem" title="Quanto do desconto possível em valor presente será usado. 100% zera o PV; 50% dá metade desse desconto e o PV fica positivo com o resto.">
+                <span>Margem de desconto <strong>{Math.round(margem * 100)}%</strong></span>
+                <input type="range" min={MARGEM_MIN * 100} max={Math.round(margemMaxima * 100)} step={5} value={Math.round(margem * 100)}
+                  onChange={(e) => setMargem(Number(e.target.value) / 100)} aria-label="Margem de desconto" />
+                <small>{MARGEM_MIN * 100}% a {Math.round(margemMaxima * 100)}%</small>
+              </label>
+            )}
           </div>
           <div className="grupo">
             <span title="Quanto do preço é pago direto até as chaves (sinal incluso). O resto vai para o financiamento. Vale para Mensais, Semestrais e Anuais.">Até as chaves</span>
@@ -163,16 +228,18 @@ export function EditorProposta({
                     {ro ? (
                       <>
                         <td className="dir mono">{s.qtd}</td>
-                        <td className="mono">{PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo}</td>
+                        <td className="mono">{s.periodicidade === 'Financiamento' && s.qtd > 1 ? 'Financiamento direto' : PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo}</td>
                         <td className="mono">{fmtData(s.vencimento)}</td>
                         <td className="dir mono">{fmtNum(s.valor)}</td>
                       </>
                     ) : (
                       <>
-                        <td className="estreita"><CelulaNumero rotulo="Número de parcelas" valor={s.qtd} casas={0} aoMudar={(n) => mudar(s.id, { qtd: Math.max(1, Math.round(n)) })} /></td>
+                        {s.periodicidade === 'Financiamento' && !financiamentoDireto
+                          ? <td className="dir mono" title={s.qtd > 1 ? 'Financiamento direto: só o administrador altera o número de parcelas' : 'Financiamento em parcela única (financiamento direto: só o administrador)'}>{s.qtd}</td>
+                          : <td className="estreita"><CelulaNumero rotulo="Número de parcelas" valor={s.qtd} casas={0} aoMudar={(n) => mudar(s.id, { qtd: Math.max(1, Math.round(n)) })} /></td>}
                         <td>
                           <select className="celula" value={s.periodicidade} onChange={(e) => { mudar(s.id, { periodicidade: e.target.value as Periodicidade }); ordenar(); }}>
-                            {PERIODICIDADES.map((p) => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}
+                            {PERIODICIDADES.map((p) => <option key={p.valor} value={p.valor}>{p.valor === 'Financiamento' && s.periodicidade === 'Financiamento' && s.qtd > 1 ? 'Financiamento direto' : p.rotulo}</option>)}
                           </select>
                         </td>
                         <td><input className="celula" type="date" min={dataMinima} value={s.vencimento} onChange={(e) => mudar(s.id, { vencimento: e.target.value })} onBlur={ordenar} /></td>
@@ -199,14 +266,26 @@ export function EditorProposta({
             </tfoot>
           </table>
         </div>
+        {(() => {
+          const fd = series.find((x) => x.periodicidade === 'Financiamento' && x.qtd > 1);
+          const mesSec = fmtMes(somarMeses(CFG.mesEntrega, 1));
+          if (fd) return <p className="dica prop-fin-direto">Financiamento direto com a incorporadora: {fd.qtd} parcelas mensais de {fmtData(fd.vencimento)} a {fmtData(dataDaParcela(fd, fd.qtd - 1))}. No PV, o saldo inteiro ({fmtReal(fd.valor * fd.qtd)}) conta em {mesSec}, o mês do financiamento da tabela, qualquer que seja o prazo.</p>;
+          if (financiamentoDireto && !ro && series.some((x) => x.periodicidade === 'Financiamento')) return <p className="dica">Financiamento direto: aumente o nº de parcelas do financiamento (parcelas mensais depois da entrega). No PV, o saldo continua contando em {mesSec}.</p>;
+          return null;
+        })()}
         {mensagem && <p className="erro">{mensagem}</p>}
         {series.flatMap((s) => avisosDa(s.id).map((a, i) => (
           <p key={s.id + i} className={a.nivel === 'erro' ? 'erro' : 'alerta'}>{PERIODICIDADES.find((p) => p.valor === s.periodicidade)?.rotulo} ({s.qtd}x): {a.texto}</p>
         )))}
       </section>
 
-      {/* ===== Resultado ===== */}
-      <div className="prop-colunas">
+      {/* ===== Resultado (recolhido por padrão) ===== */}
+      <button type="button" className={`prop-resultado-barra ${estado}`} aria-expanded={verResultado} onClick={() => setVerResultado((v) => !v)}>
+        <span>{verResultado ? '▾' : '▸'} {estado === 'ruim' ? 'PV negativo' : estado === 'pendente' ? 'PV ok · corrigir os erros da grade' : 'PV aprovado'}</span>
+        <strong>{r.diferencaVPL >= 0 ? '+' : ''}{fmtReal(r.diferencaVPL)}</strong>
+        <em>{difNominal < -0.005 ? `desconto nominal ${fmtReal(-difNominal)}` : 'sem desconto nominal'} · {verResultado ? 'recolher' : 'ver o resultado e a captação'}</em>
+      </button>
+      {verResultado && <div className="prop-colunas">
         <section className="prop-bloco">
           <div className={`veredito ${estado}`}>
             <span>{estado === 'ruim' ? 'PV negativo' : estado === 'pendente' ? 'PV ok · corrigir os erros da grade' : 'PV aprovado'}</span>
@@ -255,7 +334,7 @@ export function EditorProposta({
             </tbody>
           </table>
         </section>
-      </div>
+      </div>}
 
       <section className="prop-bloco">
         <div className="titulo-linha">
@@ -267,6 +346,12 @@ export function EditorProposta({
         </div>
         <GraficoFluxo cfg={CFG} tabela={r.tabela.parcelas} proposta={r.proposta.parcelas} />
       </section>
+
+      {/* ===== Simulação de INCC (recolhida) ===== */}
+      {verINCC && <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />}
+
+      {/* ===== Simulação em dólar e euro (recolhida) ===== */}
+      <SimulacaoMoeda series={series} resultado={r} />
 
       {/* ===== Comissão ===== */}
       <section className="prop-bloco">

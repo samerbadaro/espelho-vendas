@@ -19,6 +19,9 @@ export const PERIODICIDADES: { valor: Periodicidade; rotulo: string }[] = [
   { valor: 'Financiamento', rotulo: 'Financiamento' },
 ];
 
+/** Carta proposta e contrato: no máximo 4 parcelas fixas de sinal; da 5ª em diante saem como parcelas únicas reajustáveis. */
+export const MAX_SINAL_FIXO = 4;
+
 export interface Unidade {
   numero: string;
   area: number;
@@ -26,6 +29,8 @@ export interface Unidade {
   peso: number;
   tabela: string; // captação da unidade (chave em cfg.tabelas)
   preco?: number; // preço da unidade na tabela de vendas (quando há tabela por unidade)
+  /** ajuste próprio da unidade (1 = preço da tabela); desde a 066 */
+  ajuste?: number;
 }
 
 export interface SerieTabela {
@@ -134,7 +139,7 @@ export function precoUnidade(cfg: ConfigEmpreendimento, u: Unidade) {
   if (u.preco != null) return u.preco;
   const doTipo = cfg.unidades.filter((x) => x.tipo === u.tipo);
   const pesoMedio = doTipo.reduce((s, x) => s + x.peso, 0) / doTipo.length;
-  return (cfg.precoM2PorTipo[u.tipo] * u.peso * u.area) / pesoMedio;
+  return (cfg.precoM2PorTipo[u.tipo] * u.peso * u.area * (u.ajuste ?? 1)) / pesoMedio;
 }
 
 /** Fluxo da tabela da unidade, como séries (vencimento no dia 1º, como a planilha). */
@@ -355,7 +360,11 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
 // Redistribuir ("atingir meta"): calcula o valor da parcela de uma série
 // para que o VPL da proposta fique igual ao da tabela (PV zero).
 // ---------------------------------------------------------------------
-export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[], serieId: string, meta: 'pv' | 'nominal' = 'pv'): Serie[] | { erro: string } | { series: Serie[]; aviso: string } {
+/**
+ * Ajusta a parcela de uma série. meta 'nominal': o total fecha o preço de tabela. meta 'pv': usa a margem de desconto —
+ * margem 1 (100%) zera o PV (desconto máximo); margem 0,7 dá 70% desse desconto (o PV fica positivo com o resto).
+ */
+export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[], serieId: string, meta: 'pv' | 'nominal' = 'pv', margem = 1): Serie[] | { erro: string } | { series: Serie[]; aviso: string } {
   const alvo = series.find((s) => s.id === serieId);
   if (!alvo) return { erro: 'Série não encontrada.' };
   if (meta === 'nominal') {
@@ -378,6 +387,13 @@ export function redistribuir(cfg: ConfigEmpreendimento, u: Unidade, series: Seri
   // a série fica no valor que leva o total ao preço de tabela e o PV continua negativo.
   const totalTabela = total(parcelas(cfg, seriesDaTabela(cfg, u)));
   const outrasNominal = series.filter((s) => s.id !== serieId).reduce((t, s) => t + s.valor * s.qtd, 0);
+  // margem de desconto: entre o valor que fecha o preço de tabela (0%) e o que zera o PV (100%)
+  const valorNominal = Math.floor(((totalTabela - outrasNominal) / alvo.qtd) * 100) / 100;
+  if (margem < 1 && valor < valorNominal) {
+    const m = Math.max(0, Math.min(1, margem));
+    const comMargem = Math.ceil((valorNominal + m * (valor - valorNominal)) * 100) / 100; // para cima: nunca passa da margem
+    return series.map((s) => (s.id === serieId ? { ...s, valor: Math.min(comMargem, valorNominal) } : s));
+  }
   if (outrasNominal + valor * alvo.qtd > totalTabela + 0.005) {
     const teto = Math.floor(((totalTabela - outrasNominal) / alvo.qtd) * 100) / 100;
     if (teto <= 0) return { erro: 'As outras séries já somam o preço de tabela. Com esta condição não é possível chegar ao PV 0 sem passar do preço de tabela.' };
@@ -423,22 +439,28 @@ export interface OpcoesModelo {
   hoje: string; // data da proposta
   /** Para semestrais/anuais: % do preço pago até as chaves (sinal incluso); o resto vai para o financiamento. */
   preChaves?: number;
+  /** “Ajustar para” da tela: 'pv' (padrão) calcula a série principal para zerar o PV; 'nominal', para o total igualar o preço. */
+  meta?: 'pv' | 'nominal';
+  /** com meta 'pv': quanto da margem de desconto usar (0 a 1; padrão 1 = zerar o PV) */
+  margem?: number;
 }
 
 /** Primeiro vencimento no mês indicado, nunca antes de hoje (se cair antes, vai para o mês seguinte). */
 function vencimentoValido(mes: string, dia: number, hoje: string) {
-  const d = dataNoMes(mes, dia);
-  return d >= hoje ? d : dataNoMes(somarMeses(mes, 1), dia);
+  // mês da tabela que já passou: vai para o mês de hoje (ou o seguinte, se o dia já passou)
+  const m = mes.slice(0, 7) < hoje.slice(0, 7) ? hoje.slice(0, 7) : mes;
+  const d = dataNoMes(m, dia);
+  return d >= hoje ? d : dataNoMes(somarMeses(m, 1), dia);
 }
 
 export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Modelo, op: OpcoesModelo): Serie[] {
   const preco = precoUnidade(cfg, u);
   const tab = cfg.tabelas[u.tabela];
   const mesHoje = op.hoje.slice(0, 7);
-  // a proposta anda junto com o calendário da tabela, a partir do mês de hoje
-  const deslocamento = Math.max(0, mesesEntre(cfg.mesTabela, mesHoje));
+  // as séries começam nos meses da tabela (Parâmetros da proposta e PDF da tabela de vendas), sem deslocar pelo
+  // mês de hoje; um mês que já passou vai para o primeiro vencimento possível (vencimentoValido)
   const mesInicio = (s: SerieTabela) =>
-    s.inicio.base === 'venda' ? somarMeses(cfg.mesTabela, s.inicio.meses + deslocamento) : somarMeses(cfg.mesEntrega, s.inicio.meses);
+    s.inicio.base === 'venda' ? somarMeses(cfg.mesTabela, s.inicio.meses) : somarMeses(cfg.mesEntrega, s.inicio.meses);
 
   const daTabela = tab.map((s) => ({
     id: novoId(),
@@ -486,7 +508,9 @@ export function aplicarModelo(cfg: ConfigEmpreendimento, u: Unidade, modelo: Mod
       id: novoId(), qtd: 1, periodicidade: 'Financiamento',
       vencimento: fin?.vencimento ?? dataNoMes(somarMeses(cfg.mesEntrega, 1), op.dia), valor: centavosAcima(restoFin),
     });
-  const pvZero = redistribuir(cfg, u, lista, principal.id);
+  // zerar nominal: a série já fecha o preço (sinal + principal + financiamento); o PV fica positivo
+  if (op.meta === 'nominal') return limitarAoPreco(cfg, u, lista);
+  const pvZero = redistribuir(cfg, u, lista, principal.id, 'pv', op.margem ?? 1);
   return limitarAoPreco(cfg, u, 'erro' in pvZero ? lista : 'aviso' in pvZero ? pvZero.series : pvZero);
 }
 

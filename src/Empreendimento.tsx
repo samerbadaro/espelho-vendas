@@ -7,7 +7,7 @@ import { ConfigContrato } from './contrato/ConfigContrato';
 import { ConfigPixSinal } from './PixSinal';
 
 type Campos = Pick<Marca, 'nome_empreendimento' | 'cidade' | 'cor_primaria' | 'cor_destaque' | 'cor_apoio' | 'fonte' | 'logo_url' | 'logo_escuro_url' | 'imagem_login_url' | ChaveModulo>;
-type ChaveModulo = 'modulo_leads' | 'modulo_propostas' | 'modulo_treinamentos' | 'modulo_pastas' | 'modulo_funil' | 'modulo_portal' | 'modulo_rodadas' | 'modulo_meeting' | 'modulo_tv' | 'modulo_cadastro' | 'modulo_espelho_parceiros';
+type ChaveModulo = 'modulo_leads' | 'modulo_propostas' | 'modulo_treinamentos' | 'modulo_pastas' | 'modulo_funil' | 'modulo_portal' | 'modulo_rodadas' | 'modulo_meeting' | 'modulo_tv' | 'modulo_cadastro' | 'modulo_espelho_parceiros' | 'modulo_tabela_parceiros';
 
 const MODULOS: { k: ChaveModulo; titulo: string; texto: string; depende?: ChaveModulo }[] = [
   { k: 'modulo_pastas', titulo: 'Pastas de compradores', texto: 'Desligado, o sistema fica só com o espelho e o status das unidades. Pastas já criadas continuam guardadas.' },
@@ -18,13 +18,15 @@ const MODULOS: { k: ChaveModulo; titulo: string; texto: string; depende?: ChaveM
   { k: 'modulo_leads', titulo: 'Leads das campanhas', texto: 'Leads do Meta (pela planilha) com rodízio por imobiliária e corretor, prazo para assumir e funil até a pasta. Desligado, só o administrador vê (para configurar e testar).' },
   { k: 'modulo_treinamentos', titulo: 'Treinamentos', texto: 'Agenda de horários para corretores se inscreverem, com presença e relatórios.' },
   { k: 'modulo_meeting', titulo: 'Meeting', texto: 'Lista de convidados e confirmação de presença na entrada do evento.' },
+  { k: 'modulo_tabela_parceiros', titulo: 'Tabela de vendas para imobiliárias e corretores', texto: 'Menu “Tabela de vendas” com o PDF da tabela. Desligado, só a equipe vê.', depende: 'modulo_propostas' },
   { k: 'modulo_espelho_parceiros', titulo: 'Espelho para imobiliárias e corretores', texto: 'Desligado, só a equipe vê o espelho dentro do painel.' },
   { k: 'modulo_tv', titulo: 'Modo TV', texto: 'Tela cheia do espelho para TVs do plantão e do stand.' },
   { k: 'modulo_cadastro', titulo: 'Cadastro de imobiliárias pelo link', texto: 'Página /cadastro, onde a imobiliária pede o acesso. Desligado, só você cria os logins.' },
 ];
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 // Propostas só aparecem depois que o 035 foi rodado no banco (a coluna existe)
-const modulosDo = (marca: Marca) => MODULOS.filter((m) => (m.k !== 'modulo_propostas' || 'modulo_propostas' in marca) && (m.k !== 'modulo_leads' || 'modulo_leads' in marca));
+const modulosDo = (marca: Marca) => MODULOS.filter((m) => (m.k !== 'modulo_propostas' || 'modulo_propostas' in marca) && (m.k !== 'modulo_leads' || 'modulo_leads' in marca)
+  && (m.k !== 'modulo_tabela_parceiros' || 'modulo_tabela_parceiros' in marca));
 
 /** Configuração do empreendimento (somente administrador): nome, marca e módulos. */
 export function Empreendimento() {
@@ -32,13 +34,16 @@ export function Empreendimento() {
   const { avisar } = useDialogos();
   const [f, setF] = useState<Campos | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const temLimite = 'limite_unidades_pasta' in marca;
+  const [limite, setLimite] = useState('');
+  useEffect(() => { setLimite(marca.limite_unidades_pasta ? String(marca.limite_unidades_pasta) : ''); }, [marca.limite_unidades_pasta]);
 
   useEffect(() => {
     if (marca.nome_empreendimento && !f) setF({
       nome_empreendimento: marca.nome_empreendimento, cidade: marca.cidade ?? '', cor_primaria: marca.cor_primaria,
       cor_destaque: marca.cor_destaque, cor_apoio: marca.cor_apoio, fonte: marca.fonte, logo_url: marca.logo_url, logo_escuro_url: marca.logo_escuro_url,
       imagem_login_url: marca.imagem_login_url,
-      ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, marca[m.k] ?? (m.k !== 'modulo_propostas' && m.k !== 'modulo_leads')])) as Pick<Marca, ChaveModulo>,
+      ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, marca[m.k] ?? (m.k !== 'modulo_propostas' && m.k !== 'modulo_leads' && m.k !== 'modulo_tabela_parceiros')])) as Pick<Marca, ChaveModulo>,
     });
   }, [marca, f]);
 
@@ -55,12 +60,15 @@ export function Empreendimento() {
     e.preventDefault();
     if (f.nome_empreendimento.trim().length < 2) { avisar('Informe o nome do empreendimento.', 'erro'); return; }
     if (!HEX.test(f.cor_primaria) || !HEX.test(f.cor_destaque) || !HEX.test(f.cor_apoio)) { avisar('As cores precisam estar no formato #RRGGBB.', 'erro'); return; }
+    const lim = limite.trim() ? Number(limite) : null;
+    if (lim != null && (!Number.isInteger(lim) || lim < 1 || lim > 50)) { avisar('O limite de unidades por pasta vai de 1 a 50 (ou vazio, sem limite).', 'erro'); return; }
     setSalvando(true);
     const { error } = await supabase.from('config').update({
       nome_empreendimento: f.nome_empreendimento.trim(), cidade: f.cidade?.trim() || null,
       cor_primaria: f.cor_primaria, cor_destaque: f.cor_destaque, cor_apoio: f.cor_apoio, fonte: f.fonte, logo_url: f.logo_url,
       logo_escuro_url: f.logo_escuro_url, imagem_login_url: f.imagem_login_url,
-      ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, f[m.k]])), atualizado_em: new Date().toISOString(),
+      ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, f[m.k] ?? marca[m.k]])), atualizado_em: new Date().toISOString(),
+      ...(temLimite ? { limite_unidades_pasta: lim } : {}),
     }).eq('empreendimento_id', marca.empreendimento_id ?? '');
     setSalvando(false);
     if (error) { avisar('Não foi possível salvar. Tente novamente.', 'erro'); return; }
@@ -80,6 +88,12 @@ export function Empreendimento() {
           <div className="grade-campos">
             <label>Nome do empreendimento<input value={f.nome_empreendimento} onChange={(e) => muda('nome_empreendimento', e.target.value)} maxLength={80} required /></label>
             <label>Cidade<input value={f.cidade ?? ''} onChange={(e) => muda('cidade', e.target.value)} maxLength={60} placeholder="Ex.: Rio Verde, GO" /></label>
+            {temLimite && (
+              <label>Limite de unidades por pasta
+                <input type="number" min={1} max={50} inputMode="numeric" value={limite} onChange={(e) => setLimite(e.target.value)} placeholder="Sem limite" />
+                <span className="dica">Vale para reserva, proposta e funil. Vazio = sem limite.</span>
+              </label>
+            )}
           </div>
         </div>
 
@@ -110,9 +124,9 @@ export function Empreendimento() {
               const bloqueado = m.depende && !f[m.depende];
               return (
                 <label key={m.k} className={`interruptor${bloqueado ? ' desativado' : ''}`}>
-                  <input type="checkbox" checked={f[m.k] && !bloqueado} disabled={!!bloqueado} onChange={(e) => muda(m.k, e.target.checked)} />
+                  <input type="checkbox" checked={!!(f[m.k] ?? marca[m.k]) && !bloqueado} disabled={!!bloqueado} onChange={(e) => muda(m.k, e.target.checked)} />
                   <span className="trilho" aria-hidden="true" />
-                  <span><strong>{m.titulo}</strong><br /><span className="sub">{bloqueado ? 'Ligue as Pastas de compradores para usar este módulo.' : m.texto}</span></span>
+                  <span><strong>{m.titulo}</strong><br /><span className="sub">{bloqueado ? `Ligue “${MODULOS.find((x) => x.k === m.depende)?.titulo ?? 'o módulo de origem'}” para usar este módulo.` : m.texto}</span></span>
                 </label>
               );
             })}

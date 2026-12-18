@@ -97,9 +97,9 @@ export function Funil({ somenteLeitura = false }: { somenteLeitura?: boolean }) 
       .map((n) => ({
         chave: `${n.pastas!.id}:${n.unidade_id}`, pasta: n.pastas!, unidade: { id: n.unidade_id, numero: n.unidades!.numero },
         etapa: ETAPA_DO_STATUS[n.unidades!.status], desde: n.atualizada_em ?? n.criada_em,
-      }))
-      .sort((a, b) => (a.desde ?? '').localeCompare(b.desde ?? ''));
-    setCards([...livres, ...emNegociacao]);
+      }));
+    // mais recentes em cima em cada coluna
+    setCards([...livres, ...emNegociacao].sort((a, b) => (b.desde ?? '').localeCompare(a.desde ?? '')));
   }, [avisar]);
 
   useEffect(() => {

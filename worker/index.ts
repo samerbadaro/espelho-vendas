@@ -14,7 +14,8 @@ const CRON_INDICES = '17 */6 * * *';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { entradaLeads, rotinaLeads } from './leads';
-import { apiD4Sign, webhookD4Sign } from './d4sign';
+import { apiD4Sign, webhookD4Sign, baixarPacotesPendentes } from './d4sign';
+import { apiCotacao } from './cotacao';
 interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   SUPABASE_URL: string;
@@ -25,6 +26,8 @@ interface Env {
   D4SIGN_CRYPTKEY?: string;
   D4SIGN_AMBIENTE?: string;
   D4SIGN_HMAC?: string;
+  /** chave gratuita da AwesomeAPI (cotação do dólar/euro em tempo real) */
+  AWESOMEAPI_KEY?: string;
   BREVO_API_KEY?: string;
   CLOUDCONVERT_API_KEY?: string;
 }
@@ -56,11 +59,11 @@ function cnpjValido(v: unknown) {
 interface Chamador { id: string; papel: Papel; imobiliaria_id: string | null }
 
 /** Identifica quem chamou. Só administradores e imobiliárias (gestoras) podem gerenciar logins. */
-async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador | null> {
+async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador | 'sessao' | null> {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!token) return null;
+  if (!token) return 'sessao';
   const { data, error } = await adm.auth.getUser(token);
-  if (error || !data.user) return null;
+  if (error || !data.user) return 'sessao';
   const { data: perfil } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', data.user.id).maybeSingle();
   if (!perfil || (perfil.papel !== 'admin' && perfil.papel !== 'imobiliaria')) return null;
   if (perfil.papel === 'imobiliaria') {
@@ -277,6 +280,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   }
 
   const quem = await identificar(req, adm);
+  if (quem === 'sessao') return erro('Sua sessão expirou. Saia e entre de novo para continuar.', 401);
   if (!quem) return erro('Você não tem permissão para gerenciar logins.', 403);
 
   // Criar login
@@ -333,6 +337,39 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     return json({ ok: true });
   }
 
+  // Trocar o perfil (e a imobiliária) de um login: só o administrador, nunca o próprio
+  if (caminho === '/api/usuarios/perfil') {
+    if (quem.papel !== 'admin') return erro('Só o administrador troca o perfil de um login.', 403);
+    const papel = String(corpo.papel || '') as Papel;
+    if (!PAPEIS.includes(papel)) return erro('Perfil inválido.');
+    const comImob = papel === 'imobiliaria' || papel === 'corretor';
+    const imobiliaria_id = comImob ? String(corpo.imobiliaria_id || '') : null;
+    if (comImob && !imobiliaria_id) return erro('Escolha a imobiliária.');
+    if (comImob) {
+      const { data: im } = await adm.from('imobiliarias').select('id').eq('id', imobiliaria_id!).maybeSingle();
+      if (!im) return erro('Imobiliária não encontrada.');
+    }
+    const nome = String(corpo.nome || '').trim() || null;
+    const cpf = digitos(corpo.cpf);
+    const creci = creciLimpo(corpo.creci);
+    if (comImob) {
+      if (!nome || !nomeCompleto(nome)) return erro('Informe o nome completo.');
+      if (!cpfValido(cpf)) return erro('O CPF não é válido. Confira os números.');
+      if (!creci) return erro('Informe o CRECI.');
+    }
+    const { data: antes } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', user_id).maybeSingle();
+    if (!antes) return erro('Login não encontrado.');
+    const { error } = await adm.from('perfis').update({
+      papel, imobiliaria_id, ...(comImob ? { nome, cpf, creci } : {}),
+    }).eq('user_id', user_id);
+    if (error) return erro(/cpf/i.test(error.message) ? 'Esse CPF já está em outro login ou não é válido.' : 'Não foi possível trocar o perfil.');
+    // gestor que deixa a imobiliária deixa de ser o responsável por ela
+    if (antes.papel === 'imobiliaria' && (papel !== 'imobiliaria' || antes.imobiliaria_id !== imobiliaria_id)) {
+      await adm.from('imobiliarias').update({ responsavel_id: null }).eq('responsavel_id', user_id);
+    }
+    return json({ ok: true });
+  }
+
   // Remover login (as pastas criadas continuam com a imobiliária)
   if (caminho === '/api/usuarios/remover') {
     const { error } = await adm.auth.admin.deleteUser(user_id);
@@ -386,6 +423,9 @@ export default {
     if (rota === '/api/leads/entrada') {
       try { return await entradaLeads(req, env); } catch { return erro('Erro inesperado ao registrar os leads.', 500); }
     }
+    if (rota === '/api/cotacao' || rota === '/api/cotacao/moedas') {
+      try { return await apiCotacao(req, env, rota); } catch { return erro('Não foi possível buscar a cotação agora.', 502); }
+    }
     if (rota === '/api/d4sign') {
       try { return await apiD4Sign(req, env); } catch { return erro('Erro inesperado ao falar com a D4Sign.', 500); }
     }
@@ -395,8 +435,8 @@ export default {
     }
     return env.ASSETS.fetch(req);
   },
-  // A cada minuto: prazos dos leads e e-mails pendentes
-  // Cron "17 */6 * * *" (v2): só os índices. Cron de minuto (produção/homologação): leads e, a cada 6 horas, os índices.
+  // Cron "17 */6 * * *" (v2): índices e cronograma. Cron de minuto (produção/homologação): leads, pacotes
+  // assinados que ficaram por baixar (de madrugada) e, a cada 6 horas, os índices.
   async scheduled(evento: { cron?: string }, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
     if (evento?.cron === CRON_INDICES) {
       ctx.waitUntil(atualizarIndices(env).catch(() => null));
@@ -404,6 +444,7 @@ export default {
       return;
     }
     ctx.waitUntil(rotinaLeads(env).catch(() => null));
+    ctx.waitUntil(baixarPacotesPendentes(env).catch(() => null));
     ctx.waitUntil(atualizarIndices(env, true).catch(() => null));
   },
 };

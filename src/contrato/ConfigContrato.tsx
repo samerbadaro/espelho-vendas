@@ -93,6 +93,33 @@ function baixarModelo() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+/** Baixa o quadro de áreas atual no mesmo formato do modelo (para completar e importar de novo).
+ *  Unidades do espelho que ainda não estão no quadro entram no fim, só com o número. */
+async function baixarDadosAtuais(): Promise<number> {
+  const [{ data: areas, error }, { data: uni }] = await Promise.all([
+    supabase.from('unidade_areas').select('*'),
+    supabase.from('unidades').select('numero'),
+  ]);
+  if (error) throw error;
+  const lista = (areas as Areas[]) ?? [];
+  const tem = new Set(lista.map((a) => String(a.numero)));
+  const faltam = ((uni as { numero: string }[]) ?? []).map((u) => u.numero).filter((n) => !tem.has(n));
+  const ord = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true });
+  const cel = (v: unknown) => {
+    if (v == null) return '';
+    const t = typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+    return /[;"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  const linhas = [...lista].sort((a, b) => ord(String(a.numero), String(b.numero))).map((a) => COLUNAS_AREAS.map(([k]) => cel(a[k])).join(';'));
+  const novas = faltam.sort(ord).map((n) => [n, ...COLUNAS_AREAS.slice(1).map(() => '')].join(';'));
+  const cab = COLUNAS_AREAS.map(([, r]) => r).join(';');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([`\ufeff${[cab, ...linhas, ...novas].join('\n')}\n`], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'quadro_de_areas_atual.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return faltam.length;
+}
+
 export function ConfigContrato() {
   const { avisar, confirmar } = useDialogos();
   const [dados, setDados] = useState<Record<string, string> | null>(null);
@@ -192,6 +219,12 @@ export function ConfigContrato() {
           </div>
         )}
         <div className="acoes">
+          {qtdAreas ? (
+            <button type="button" className="botao" title="Baixa o que já está cadastrado, no formato do modelo, para completar e importar de novo"
+              onClick={async () => { try { const f = await baixarDadosAtuais(); avisar(f ? `Planilha baixada. ${f} unidade(s) do espelho ainda sem áreas entraram no fim, só com o número.` : 'Planilha com os dados atuais baixada.'); } catch { avisar('Não foi possível baixar os dados atuais.', 'erro'); } }}>
+              <Download size={16} /> Baixar dados atuais
+            </button>
+          ) : null}
           <button type="button" className="botao" onClick={baixarModelo}><Download size={16} /> Baixar modelo da planilha</button>
           <button type="button" className="botao principal" onClick={() => arquivo.current?.click()}><FileSpreadsheet size={16} /> Importar planilha (.xlsx ou .csv)</button>
           <input ref={arquivo} type="file" hidden accept=".xlsx,.csv" onChange={(e) => e.target.files?.[0] && importar(e.target.files[0])} />
