@@ -16,7 +16,9 @@
   },
   "vars": {
     "SUPABASE_URL": "https://yntdnpuokozhhytdknnm.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HJobnkiShZyTZQhugEfRAg_wbf4MW9f"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HJobnkiShZyTZQhugEfRAg_wbf4MW9f",
+    // Console Gestor SV (projeto "console", organização Gestor SV): endereço e chave pública
+    "CONSOLE_SUPABASE_URL": "https://dffkzfkbmlhbsizpfaaj.supabase.co"
   }
   // SUPABASE_SECRET_KEY do projeto de testes: cadastrar como "Secret" no painel do Cloudflare
 }

@@ -9,6 +9,7 @@
  *   proposta aprovada. A chave da IA (ANTHROPIC_API_KEY) também é "secret" no Cloudflare.
  */
 import { incorporadoraDoEndereco, vinculoDoChamador } from './incorporadora';
+import { apiConsole } from './console';
 import { atualizarIndices } from './indices';
 import { avisarConclusao, rotinaCronograma } from './cronograma';
 const CRON_INDICES = '17 */6 * * *';
@@ -22,6 +23,9 @@ interface Env {
   SUPABASE_URL: string;
   SUPABASE_PUBLISHABLE_KEY: string;
   SUPABASE_SECRET_KEY?: string;
+  /** Console Gestor SV: endereço e chave pública do banco do Console (não são segredos) */
+  CONSOLE_SUPABASE_URL?: string;
+  CONSOLE_PUBLISHABLE_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   D4SIGN_TOKEN?: string;
   D4SIGN_CRYPTKEY?: string;
@@ -481,6 +485,9 @@ export default {
     }
     if (rota === '/api/cotacao' || rota === '/api/cotacao/moedas') {
       try { return await apiCotacao(req, env, rota); } catch { return erro('Não foi possível buscar a cotação agora.', 502); }
+    }
+    if (rota.startsWith('/api/console/')) {
+      try { return await apiConsole(req, env, rota); } catch { return erro('Erro inesperado no Console.', 500); }
     }
     if (rota === '/api/d4sign') {
       try { return await apiD4Sign(req, env); } catch { return erro('Erro inesperado ao falar com a D4Sign.', 500); }

@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { lazy, Suspense } from 'react';
 import { TV } from './TV';
 import { Painel } from './Painel';
 import { MeetingPublico } from './Meeting';
@@ -21,6 +22,12 @@ window.addEventListener('load', () => setTimeout(() => { try { sessionStorage.re
 // Rotas: "/tv" salão de vendas, "/cadastro" pedido de acesso, "/meeting/<endereço>" inscrição no meeting,
 // "/painel" equipe, imobiliárias e corretores; "/e/<empreendimento>/painel/...": painel já dentro de um empreendimento.
 // O antigo link público ("/") foi desativado: qualquer outro endereço leva ao painel.
+// Console Gestor SV (painel da empresa): console.<domínio> ou /console. Carregado à parte: os clientes não baixam este código.
+const ehConsole = window.location.hostname.split('.')[0] === 'console' || window.location.pathname.replace(/\/+$/, '').startsWith('/console');
+const ConsoleSV = lazy(() => import('./console/Console').then((m) => ({ default: m.Console })));
+if (ehConsole) {
+  createRoot(document.getElementById('root')!).render(<Suspense fallback={null}><ProvedorDialogos><ConsoleSV /></ProvedorDialogos></Suspense>);
+} else {
 if (baseAba && semBase(window.location.pathname).replace(/\/+$/, '') === '') window.location.replace(`${baseAba}/painel`);
 const rota = semBase(window.location.pathname).replace(/\/+$/, '') || '/';
 const painel = rota === '/painel' || rota.startsWith('/painel/');
@@ -45,3 +52,4 @@ createRoot(document.getElementById('root')!).render(
     </ProvedorDialogos>
   </ProvedorMarca>,
 );
+}
