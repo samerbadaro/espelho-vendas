@@ -10,3 +10,9 @@ export const comBase = (p: string) => (baseAba && p.startsWith('/painel') ? base
 /** Entra num empreendimento (recarrega: marca, dados e tempo real passam a ser dele). */
 export const entrarNoEmpreendimento = (slug: string, caminho = '/painel') => { window.location.href = `/e/${slug}${caminho}`; };
 export const irParaVitrine = () => { window.location.href = '/painel'; };
+
+// Incorporadora do endereço: <incorporadora>.gestorlm.com.br. Endereços de teste e locais ficam na padrão.
+const NAO_INCORPORADORA = new Set(['www', 'teste', 'homolog', 'localhost', 'console']);
+const primeiro = window.location.hostname.split('.')[0]?.toLowerCase() ?? '';
+export const slugIncorporadora: string | null =
+  window.location.hostname.split('.').length > 2 && /^[a-z0-9][a-z0-9-]{1,39}$/.test(primeiro) && !NAO_INCORPORADORA.has(primeiro) ? primeiro : null;

@@ -56,7 +56,20 @@ function cnpjValido(v: unknown) {
   return calc(12) === Number(d[12]) && calc(13) === Number(d[13]);
 }
 
-interface Chamador { id: string; papel: Papel; imobiliaria_id: string | null }
+interface Chamador { id: string; papel: Papel; imobiliaria_id: string | null; incorporadora_id: string }
+
+const NAO_INCORPORADORA = new Set(['www', 'teste', 'homolog', 'localhost', 'console']);
+/** Incorporadora do endereço (<incorporadora>.gestorlm.com.br); endereços de teste ficam na primeira cadastrada (134). */
+async function incorporadoraDoEndereco(req: Request, adm: SupabaseClient): Promise<string | null> {
+  const partes = new URL(req.url).hostname.split('.');
+  const slug = partes.length > 2 && !NAO_INCORPORADORA.has(partes[0]) ? partes[0].toLowerCase() : '';
+  if (slug) {
+    const { data } = await adm.from('incorporadoras').select('id').eq('slug', slug).eq('ativo', true).maybeSingle();
+    if (data) return (data as { id: string }).id;
+  }
+  const { data } = await adm.from('incorporadoras').select('id').order('criado_em').limit(1).maybeSingle();
+  return (data as { id: string } | null)?.id ?? null;
+}
 
 /** Identifica quem chamou. Só administradores e imobiliárias (gestoras) podem gerenciar logins. */
 async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador | 'sessao' | null> {
@@ -64,21 +77,22 @@ async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador 
   if (!token) return 'sessao';
   const { data, error } = await adm.auth.getUser(token);
   if (error || !data.user) return 'sessao';
-  const { data: perfil } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', data.user.id).maybeSingle();
+  const { data: perfil } = await adm.from('perfis').select('papel, imobiliaria_id, incorporadora_id').eq('user_id', data.user.id).maybeSingle();
   if (!perfil || (perfil.papel !== 'admin' && perfil.papel !== 'imobiliaria')) return null;
   if (perfil.papel === 'imobiliaria') {
     const { data: imob } = await adm.from('imobiliarias').select('ativa').eq('id', perfil.imobiliaria_id).maybeSingle();
     if (!imob?.ativa) return null;
   }
-  return { id: data.user.id, papel: perfil.papel as Papel, imobiliaria_id: perfil.imobiliaria_id };
+  return { id: data.user.id, papel: perfil.papel as Papel, imobiliaria_id: perfil.imobiliaria_id, incorporadora_id: perfil.incorporadora_id };
 }
 
-/** Imobiliária só mexe nos corretores dela; admin mexe em todos. */
+/** Imobiliária só mexe nos corretores dela; admin mexe em todos da mesma incorporadora. */
 async function podeGerenciar(quem: Chamador, alvo: string, adm: SupabaseClient) {
   if (alvo === quem.id) return false;
+  const { data } = await adm.from('perfis').select('papel, imobiliaria_id, incorporadora_id').eq('user_id', alvo).maybeSingle();
+  if (!data || data.incorporadora_id !== quem.incorporadora_id) return false;
   if (quem.papel === 'admin') return true;
-  const { data } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', alvo).maybeSingle();
-  return data?.papel === 'corretor' && data.imobiliaria_id === quem.imobiliaria_id;
+  return data.papel === 'corretor' && data.imobiliaria_id === quem.imobiliaria_id;
 }
 
 async function api(req: Request, env: Env, caminho: string): Promise<Response> {
@@ -240,8 +254,13 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     if (dados.telefone.length < 10) return erro('Informe um telefone com DDD.');
     if (senha.length < 8) return erro('A senha precisa ter pelo menos 8 caracteres.');
 
-    const { data: cfg } = await adm.from('config').select('*').eq('id', 1).maybeSingle();
-    if (cfg && (cfg as { modulo_cadastro?: boolean }).modulo_cadastro === false) return erro('O cadastro de novas imobiliárias está fechado no momento. Fale com a equipe de vendas.', 403);
+    const incorporadora_id = await incorporadoraDoEndereco(req, adm);
+    if (!incorporadora_id) return erro('Endereço não encontrado.', 404);
+    // cadastro aberto se algum empreendimento ativo da incorporadora deixa (134)
+    const { data: emps } = await adm.from('empreendimentos').select('id').eq('incorporadora_id', incorporadora_id).eq('ativo', true);
+    const idsEmp = ((emps ?? []) as { id: string }[]).map((e) => e.id);
+    const { data: cfgs } = idsEmp.length ? await adm.from('config').select('modulo_cadastro').in('empreendimento_id', idsEmp) : { data: [] };
+    if (!((cfgs ?? []) as { modulo_cadastro?: boolean }[]).some((c) => c.modulo_cadastro !== false)) return erro('O cadastro de novas imobiliárias está fechado no momento. Fale com a equipe de vendas.', 403);
 
     const ip = req.headers.get('cf-connecting-ip') || '';
     const desde = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -249,7 +268,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
       const { count } = await adm.from('solicitacoes_imobiliaria').select('id', { count: 'exact', head: true }).eq('ip', ip).gte('criada_em', desde);
       if ((count ?? 0) >= 5) return erro('Muitos cadastros enviados deste local hoje. Tente amanhã ou fale com a administração.', 429);
     }
-    const { count: pendentes } = await adm.from('solicitacoes_imobiliaria').select('id', { count: 'exact', head: true }).eq('status', 'pendente');
+    const { count: pendentes } = await adm.from('solicitacoes_imobiliaria').select('id', { count: 'exact', head: true }).eq('status', 'pendente').eq('incorporadora_id', incorporadora_id);
     if ((pendentes ?? 0) >= 300) return erro('O cadastro está temporariamente fechado. Fale com a administração.', 429);
 
     // e-mail que já se cadastrou antes
@@ -259,7 +278,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     if (anterior?.status === 'recusada') {
       const { error: eSenha } = await adm.auth.admin.updateUserById(anterior.user_id, { password: senha });
       if (eSenha) return erro(/pwned|leak|weak/i.test(eSenha.message) ? 'Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.' : 'Não foi possível enviar o cadastro.');
-      await adm.from('solicitacoes_imobiliaria').update({ ...dados, ip, status: 'pendente', motivo: null, analisada_em: null, analisada_por: null, criada_em: new Date().toISOString() }).eq('id', anterior.id);
+      await adm.from('solicitacoes_imobiliaria').update({ ...dados, ip, incorporadora_id, status: 'pendente', motivo: null, analisada_em: null, analisada_por: null, criada_em: new Date().toISOString() }).eq('id', anterior.id);
       return json({ ok: true });
     }
     const { data: jaTemPerfil } = await adm.from('perfis').select('user_id').eq('email', dados.email).maybeSingle();
@@ -271,7 +290,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
       if (/pwned|leak|weak/i.test(msg)) return erro('Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.');
       return erro(/already|registered|exists/i.test(msg) ? 'Este e-mail já tem um login. Entre pela tela de login ou fale com a administração.' : 'Não foi possível enviar o cadastro.');
     }
-    const { error: eSol } = await adm.from('solicitacoes_imobiliaria').insert({ ...dados, ip, user_id: criado.data.user.id });
+    const { error: eSol } = await adm.from('solicitacoes_imobiliaria').insert({ ...dados, ip, incorporadora_id, user_id: criado.data.user.id });
     if (eSol) {
       await adm.auth.admin.deleteUser(criado.data.user.id);
       return erro('Não foi possível enviar o cadastro.');
@@ -299,6 +318,10 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     if (!PAPEIS.includes(papel)) return erro('Perfil inválido.');
     const comImob = papel === 'imobiliaria' || papel === 'corretor';
     if (comImob && !imobiliaria_id) return erro('Escolha a imobiliária.');
+    if (comImob) {
+      const { data: im } = await adm.from('imobiliarias').select('id').eq('id', imobiliaria_id!).eq('incorporadora_id', quem.incorporadora_id).maybeSingle();
+      if (!im) return erro('Imobiliária não encontrada.');
+    }
     const cpf = digitos(corpo.cpf);
     const creci = creciLimpo(corpo.creci);
     if (comImob) {
@@ -313,7 +336,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
       return erro(/already|registered|exists/i.test(msg) ? 'Já existe um login com este e-mail.' : 'Não foi possível criar o login.');
     }
     const { error: ePerfil } = await adm.from('perfis').insert({
-      user_id: criado.data.user.id, email, nome, papel,
+      user_id: criado.data.user.id, email, nome, papel, incorporadora_id: quem.incorporadora_id,
       imobiliaria_id: comImob ? imobiliaria_id : null, trocar_senha: true,
       cpf: comImob ? cpf : null, creci: comImob ? creci : null,
     });
@@ -346,7 +369,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     const imobiliaria_id = comImob ? String(corpo.imobiliaria_id || '') : null;
     if (comImob && !imobiliaria_id) return erro('Escolha a imobiliária.');
     if (comImob) {
-      const { data: im } = await adm.from('imobiliarias').select('id').eq('id', imobiliaria_id!).maybeSingle();
+      const { data: im } = await adm.from('imobiliarias').select('id').eq('id', imobiliaria_id!).eq('incorporadora_id', quem.incorporadora_id).maybeSingle();
       if (!im) return erro('Imobiliária não encontrada.');
     }
     const nome = String(corpo.nome || '').trim() || null;

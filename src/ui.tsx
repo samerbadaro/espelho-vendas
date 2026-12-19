@@ -29,6 +29,8 @@ export interface Marca {
   modulo_espelho_parceiros: boolean;
   /** desde a 069 */
   modulo_tabela_parceiros?: boolean;
+  /** Módulos do contrato (134): o que não está aqui não aparece. Vazio/ausente = sem restrição. */
+  modulos_contratados?: string[] | null;
   publico_ativo: boolean;
   /** máximo de unidades por pasta (vazio = sem limite); existe depois da migração 063 */
   limite_unidades_pasta?: number | null;

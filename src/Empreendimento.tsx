@@ -25,7 +25,14 @@ const MODULOS: { k: ChaveModulo; titulo: string; texto: string; depende?: ChaveM
 ];
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 // Propostas só aparecem depois que o 035 foi rodado no banco (a coluna existe)
-const modulosDo = (marca: Marca) => MODULOS.filter((m) => (m.k !== 'modulo_propostas' || 'modulo_propostas' in marca) && (m.k !== 'modulo_leads' || 'modulo_leads' in marca)
+// Contrato (134): módulo fora do contrato nem aparece aqui
+const CODIGO: Record<ChaveModulo, string> = {
+  modulo_pastas: 'pastas', modulo_propostas: 'propostas', modulo_funil: 'funil', modulo_portal: 'portal', modulo_rodadas: 'rodadas',
+  modulo_leads: 'leads', modulo_treinamentos: 'treinamentos', modulo_meeting: 'meeting', modulo_tabela_parceiros: 'tabela_parceiros',
+  modulo_espelho_parceiros: 'espelho_parceiros', modulo_tv: 'tv', modulo_cadastro: 'cadastro',
+};
+const noContrato = (marca: Marca, k: ChaveModulo) => !marca.modulos_contratados?.length || marca.modulos_contratados.includes(CODIGO[k]);
+const modulosDo = (marca: Marca) => MODULOS.filter((m) => noContrato(marca, m.k) && (m.k !== 'modulo_propostas' || 'modulo_propostas' in marca) && (m.k !== 'modulo_leads' || 'modulo_leads' in marca)
   && (m.k !== 'modulo_tabela_parceiros' || 'modulo_tabela_parceiros' in marca));
 
 /** Configuração do empreendimento (somente administrador): nome, marca e módulos. */
@@ -118,7 +125,7 @@ export function Empreendimento() {
 
         <div className="cartao">
           <h3>Módulos</h3>
-          <p className="sub">Desligar um módulo só tira ele do menu. Nenhum dado é apagado, e ao religar tudo volta como estava.</p>
+          <p className="sub">Desligar um módulo só tira ele do menu. Nenhum dado é apagado, e ao religar tudo volta como estava. Aparecem aqui só os módulos do contrato; para incluir outro, fale com a Launch Machine.</p>
           <div className="lista-modulos">
             {modulosDo(marca).map((m) => {
               const bloqueado = m.depende && !f[m.depende];
