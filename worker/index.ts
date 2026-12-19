@@ -8,6 +8,7 @@
  * - /api/contrato/ler: leitura dos documentos da pasta com IA (Claude). Só a equipe, só com
  *   proposta aprovada. A chave da IA (ANTHROPIC_API_KEY) também é "secret" no Cloudflare.
  */
+import { incorporadoraDoEndereco, vinculoDoChamador } from './incorporadora';
 import { atualizarIndices } from './indices';
 import { avisarConclusao, rotinaCronograma } from './cronograma';
 const CRON_INDICES = '17 */6 * * *';
@@ -58,39 +59,28 @@ function cnpjValido(v: unknown) {
 
 interface Chamador { id: string; papel: Papel; imobiliaria_id: string | null; incorporadora_id: string }
 
-const NAO_INCORPORADORA = new Set(['www', 'teste', 'homolog', 'localhost', 'console']);
-/** Incorporadora do endereço (<incorporadora>.gestorlm.com.br); endereços de teste ficam na primeira cadastrada (134). */
-async function incorporadoraDoEndereco(req: Request, adm: SupabaseClient): Promise<string | null> {
-  const partes = new URL(req.url).hostname.split('.');
-  const slug = partes.length > 2 && !NAO_INCORPORADORA.has(partes[0]) ? partes[0].toLowerCase() : '';
-  if (slug) {
-    const { data } = await adm.from('incorporadoras').select('id').eq('slug', slug).eq('ativo', true).maybeSingle();
-    if (data) return (data as { id: string }).id;
-  }
-  const { data } = await adm.from('incorporadoras').select('id').order('criado_em').limit(1).maybeSingle();
-  return (data as { id: string } | null)?.id ?? null;
-}
 
-/** Identifica quem chamou. Só administradores e imobiliárias (gestoras) podem gerenciar logins. */
-async function identificar(req: Request, adm: SupabaseClient): Promise<Chamador | 'sessao' | null> {
+
+/** Identifica quem chamou, no vínculo da incorporadora da vez. Só administradores e imobiliárias (gestoras) gerenciam logins. */
+async function identificar(req: Request, adm: SupabaseClient, env: Env): Promise<Chamador | 'sessao' | null> {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token) return 'sessao';
   const { data, error } = await adm.auth.getUser(token);
   if (error || !data.user) return 'sessao';
-  const { data: perfil } = await adm.from('perfis').select('papel, imobiliaria_id, incorporadora_id').eq('user_id', data.user.id).maybeSingle();
-  if (!perfil || (perfil.papel !== 'admin' && perfil.papel !== 'imobiliaria')) return null;
-  if (perfil.papel === 'imobiliaria') {
-    const { data: imob } = await adm.from('imobiliarias').select('ativa').eq('id', perfil.imobiliaria_id).maybeSingle();
+  const v = await vinculoDoChamador(req, adm, env, token);
+  if (!v || (v.papel !== 'admin' && v.papel !== 'imobiliaria')) return null;
+  if (v.papel === 'imobiliaria') {
+    const { data: imob } = await adm.from('imobiliarias').select('ativa').eq('id', v.imobiliaria_id).maybeSingle();
     if (!imob?.ativa) return null;
   }
-  return { id: data.user.id, papel: perfil.papel as Papel, imobiliaria_id: perfil.imobiliaria_id, incorporadora_id: perfil.incorporadora_id };
+  return { id: data.user.id, papel: v.papel as Papel, imobiliaria_id: v.imobiliaria_id, incorporadora_id: v.incorporadora_id };
 }
 
 /** Imobiliária só mexe nos corretores dela; admin mexe em todos da mesma incorporadora. */
 async function podeGerenciar(quem: Chamador, alvo: string, adm: SupabaseClient) {
   if (alvo === quem.id) return false;
-  const { data } = await adm.from('perfis').select('papel, imobiliaria_id, incorporadora_id').eq('user_id', alvo).maybeSingle();
-  if (!data || data.incorporadora_id !== quem.incorporadora_id) return false;
+  const { data } = await adm.from('vinculos').select('papel, imobiliaria_id').eq('user_id', alvo).eq('incorporadora_id', quem.incorporadora_id).maybeSingle();
+  if (!data) return false;
   if (quem.papel === 'admin') return true;
   return data.papel === 'corretor' && data.imobiliaria_id === quem.imobiliaria_id;
 }
@@ -271,34 +261,54 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     const { count: pendentes } = await adm.from('solicitacoes_imobiliaria').select('id', { count: 'exact', head: true }).eq('status', 'pendente').eq('incorporadora_id', incorporadora_id);
     if ((pendentes ?? 0) >= 300) return erro('O cadastro está temporariamente fechado. Fale com a administração.', 429);
 
-    // e-mail que já se cadastrou antes
-    const { data: anterior } = await adm.from('solicitacoes_imobiliaria').select('id, user_id, status').eq('email', dados.email).maybeSingle();
+    // e-mail que já pediu cadastro nesta incorporadora
+    const { data: anterior } = await adm.from('solicitacoes_imobiliaria').select('id, user_id, status')
+      .eq('email', dados.email).eq('incorporadora_id', incorporadora_id).maybeSingle();
     if (anterior?.status === 'pendente') return erro('Já existe um cadastro em análise com este e-mail. Aguarde a aprovação.');
     if (anterior?.status === 'aprovada') return erro('Este e-mail já tem acesso. Entre pela tela de login.');
-    if (anterior?.status === 'recusada') {
-      const { error: eSenha } = await adm.auth.admin.updateUserById(anterior.user_id, { password: senha });
-      if (eSenha) return erro(/pwned|leak|weak/i.test(eSenha.message) ? 'Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.' : 'Não foi possível enviar o cadastro.');
-      await adm.from('solicitacoes_imobiliaria').update({ ...dados, ip, incorporadora_id, status: 'pendente', motivo: null, analisada_em: null, analisada_por: null, criada_em: new Date().toISOString() }).eq('id', anterior.id);
+    const { data: jaTemAqui } = await adm.from('vinculos').select('user_id').ilike('email', dados.email).eq('incorporadora_id', incorporadora_id).maybeSingle();
+    if (jaTemAqui) return erro('Este e-mail já tem acesso. Entre pela tela de login.');
+
+    // login que já existe (em outra incorporadora): confere a senha, sem trocá-la (135)
+    const { data: emOutra } = await adm.from('vinculos').select('user_id').ilike('email', dados.email).limit(1).maybeSingle();
+    let userId: string | null = null, criouAgora = false;
+    if (emOutra || anterior) {
+      const publico = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      const entrou = await publico.auth.signInWithPassword({ email: dados.email, password: senha });
+      if (entrou.error || !entrou.data.user) {
+        if (!emOutra && anterior) {
+          // pedido recusado e login sem nenhum acesso: a senha nova passa a valer
+          const { error: eSenha } = await adm.auth.admin.updateUserById(anterior.user_id, { password: senha });
+          if (eSenha) return erro(/pwned|leak|weak/i.test(eSenha.message) ? 'Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.' : 'Não foi possível enviar o cadastro.');
+          userId = anterior.user_id;
+        } else {
+          return erro('Este e-mail já tem login no Gestor LM. Use a mesma senha que você usa para entrar.');
+        }
+      } else {
+        userId = entrou.data.user.id;
+      }
+    } else {
+      const criado = await adm.auth.admin.createUser({ email: dados.email, password: senha, email_confirm: true });
+      if (criado.error || !criado.data.user) {
+        const msg = criado.error?.message || '';
+        if (/pwned|leak|weak/i.test(msg)) return erro('Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.');
+        return erro(/already|registered|exists/i.test(msg) ? 'Este e-mail já tem login no Gestor LM. Use a mesma senha que você usa para entrar.' : 'Não foi possível enviar o cadastro.');
+      }
+      userId = criado.data.user.id; criouAgora = true;
+    }
+    if (anterior) {
+      await adm.from('solicitacoes_imobiliaria').update({ ...dados, ip, user_id: userId, status: 'pendente', motivo: null, analisada_em: null, analisada_por: null, criada_em: new Date().toISOString() }).eq('id', anterior.id);
       return json({ ok: true });
     }
-    const { data: jaTemPerfil } = await adm.from('perfis').select('user_id').eq('email', dados.email).maybeSingle();
-    if (jaTemPerfil) return erro('Este e-mail já tem acesso. Entre pela tela de login.');
-
-    const criado = await adm.auth.admin.createUser({ email: dados.email, password: senha, email_confirm: true });
-    if (criado.error || !criado.data.user) {
-      const msg = criado.error?.message || '';
-      if (/pwned|leak|weak/i.test(msg)) return erro('Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.');
-      return erro(/already|registered|exists/i.test(msg) ? 'Este e-mail já tem um login. Entre pela tela de login ou fale com a administração.' : 'Não foi possível enviar o cadastro.');
-    }
-    const { error: eSol } = await adm.from('solicitacoes_imobiliaria').insert({ ...dados, ip, incorporadora_id, user_id: criado.data.user.id });
+    const { error: eSol } = await adm.from('solicitacoes_imobiliaria').insert({ ...dados, ip, incorporadora_id, user_id: userId });
     if (eSol) {
-      await adm.auth.admin.deleteUser(criado.data.user.id);
+      if (criouAgora) await adm.auth.admin.deleteUser(userId!);
       return erro('Não foi possível enviar o cadastro.');
     }
     return json({ ok: true });
   }
 
-  const quem = await identificar(req, adm);
+  const quem = await identificar(req, adm, env);
   if (quem === 'sessao') return erro('Sua sessão expirou. Saia e entre de novo para continuar.', 401);
   if (!quem) return erro('Você não tem permissão para gerenciar logins.', 403);
 
@@ -330,12 +340,25 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
       if (!creci) return erro('Informe o CRECI.');
     }
 
+    // login que já existe em outra incorporadora: ganha um vínculo aqui e continua com a senha dele (135)
+    const { data: existente } = await adm.from('vinculos').select('user_id').ilike('email', email).limit(1).maybeSingle();
+    if (existente) {
+      const { data: aqui } = await adm.from('vinculos').select('user_id').eq('user_id', existente.user_id).eq('incorporadora_id', quem.incorporadora_id).maybeSingle();
+      if (aqui) return erro('Já existe um login com este e-mail.');
+      const { error: eV } = await adm.from('vinculos').insert({
+        user_id: existente.user_id, email, nome, papel, incorporadora_id: quem.incorporadora_id,
+        imobiliaria_id: comImob ? imobiliaria_id : null, trocar_senha: false,
+        cpf: comImob ? cpf : null, creci: comImob ? creci : null,
+      });
+      if (eV) return erro('Não foi possível dar acesso a este login.');
+      return json({ ok: true, user_id: existente.user_id, existente: true });
+    }
     const criado = await adm.auth.admin.createUser({ email, password: senha, email_confirm: true });
     if (criado.error || !criado.data.user) {
       const msg = criado.error?.message || '';
       return erro(/already|registered|exists/i.test(msg) ? 'Já existe um login com este e-mail.' : 'Não foi possível criar o login.');
     }
-    const { error: ePerfil } = await adm.from('perfis').insert({
+    const { error: ePerfil } = await adm.from('vinculos').insert({
       user_id: criado.data.user.id, email, nome, papel, incorporadora_id: quem.incorporadora_id,
       imobiliaria_id: comImob ? imobiliaria_id : null, trocar_senha: true,
       cpf: comImob ? cpf : null, creci: comImob ? creci : null,
@@ -354,9 +377,12 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   if (caminho === '/api/usuarios/senha') {
     const senha = String(corpo.senha || '');
     if (senha.length < 8) return erro('A senha provisória precisa ter pelo menos 8 caracteres.');
+    // login usado também em outra incorporadora: a pessoa troca pelo "Esqueci minha senha" (135)
+    const { count: outras } = await adm.from('vinculos').select('user_id', { count: 'exact', head: true }).eq('user_id', user_id).neq('incorporadora_id', quem.incorporadora_id);
+    if ((outras ?? 0) > 0) return erro('Este login também é usado em outra incorporadora. Peça à pessoa para usar “Esqueci minha senha” na tela de login.');
     const { error } = await adm.auth.admin.updateUserById(user_id, { password: senha });
     if (error) return erro('Não foi possível trocar a senha.');
-    await adm.from('perfis').update({ trocar_senha: true }).eq('user_id', user_id);
+    await adm.from('vinculos').update({ trocar_senha: true }).eq('user_id', user_id);
     return json({ ok: true });
   }
 
@@ -380,11 +406,11 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
       if (!cpfValido(cpf)) return erro('O CPF não é válido. Confira os números.');
       if (!creci) return erro('Informe o CRECI.');
     }
-    const { data: antes } = await adm.from('perfis').select('papel, imobiliaria_id').eq('user_id', user_id).maybeSingle();
+    const { data: antes } = await adm.from('vinculos').select('papel, imobiliaria_id').eq('user_id', user_id).eq('incorporadora_id', quem.incorporadora_id).maybeSingle();
     if (!antes) return erro('Login não encontrado.');
-    const { error } = await adm.from('perfis').update({
+    const { error } = await adm.from('vinculos').update({
       papel, imobiliaria_id, ...(comImob ? { nome, cpf, creci } : {}),
-    }).eq('user_id', user_id);
+    }).eq('user_id', user_id).eq('incorporadora_id', quem.incorporadora_id);
     if (error) return erro(/cpf/i.test(error.message) ? 'Esse CPF já está em outro login ou não é válido.' : 'Não foi possível trocar o perfil.');
     // gestor que deixa a imobiliária deixa de ser o responsável por ela
     if (antes.papel === 'imobiliaria' && (papel !== 'imobiliaria' || antes.imobiliaria_id !== imobiliaria_id)) {
@@ -394,9 +420,16 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   }
 
   // Remover login (as pastas criadas continuam com a imobiliária)
+  // Remover: tira o acesso a esta incorporadora; o login só some se não tiver acesso a nenhuma outra (135)
   if (caminho === '/api/usuarios/remover') {
-    const { error } = await adm.auth.admin.deleteUser(user_id);
-    if (error) return erro('Não foi possível remover o login.');
+    const { error: eV } = await adm.from('vinculos').delete().eq('user_id', user_id).eq('incorporadora_id', quem.incorporadora_id);
+    if (eV) return erro('Não foi possível remover o login.');
+    await adm.from('imobiliarias').update({ responsavel_id: null }).eq('responsavel_id', user_id).eq('incorporadora_id', quem.incorporadora_id);
+    const { count } = await adm.from('vinculos').select('user_id', { count: 'exact', head: true }).eq('user_id', user_id);
+    if ((count ?? 0) === 0) {
+      const { error } = await adm.auth.admin.deleteUser(user_id);
+      if (error) return erro('Não foi possível remover o login.');
+    }
     return json({ ok: true });
   }
 

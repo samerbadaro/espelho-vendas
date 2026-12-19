@@ -141,7 +141,7 @@ export const ERROS_CADASTRO: Record<string, string> = {
 };
 
 /** Chama o servidor (/api) com o login atual. */
-export async function chamarApi(caminho: string, corpo: unknown): Promise<{ ok?: boolean; erro?: string; url?: string; nome_zip?: string; arquivos?: { nome: string; url: string }[] }> {
+export async function chamarApi(caminho: string, corpo: unknown): Promise<{ ok?: boolean; erro?: string; existente?: boolean; url?: string; nome_zip?: string; arquivos?: { nome: string; url: string }[] }> {
   const enviar = (token: string) => fetch(caminho, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },

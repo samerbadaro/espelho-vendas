@@ -49,6 +49,20 @@ export const REVISAO_MANUAL = '19/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
   {
+    data: '19/12/2026', titulo: 'Um login para várias incorporadoras',
+    itens: [
+      'O mesmo e-mail pode ter acesso a várias incorporadoras que usam o Gestor LM. Quem já tem login pede o acesso à nova incorporadora na página de cadastro, com o mesmo e-mail e a mesma senha.',
+      'Quem tem acesso a mais de uma escolhe a incorporadora no campo “Incorporadora”, no topo do menu. Cada incorporadora vê só os próprios dados.',
+    ],
+  },
+  {
+    data: '19/12/2026', titulo: 'Logins compartilhados com outras incorporadoras', papeis: ['admin'],
+    itens: [
+      'Em Imobiliárias e logins, ao criar um login com um e-mail que já existe em outra incorporadora, o sistema só libera o acesso aqui: a pessoa continua com a senha que já usa.',
+      '“Remover” tira o acesso só desta incorporadora. Para login usado também em outra incorporadora, a nova senha é feita pela própria pessoa, em “Esqueci minha senha”.',
+    ],
+  },
+  {
     data: '19/12/2026', titulo: 'Módulos conforme o contrato', papeis: ['admin'],
     itens: [
       'O sistema agora mostra só os módulos contratados pela sua incorporadora. Um módulo fora do contrato some do menu e de Empreendimento › Módulos.',

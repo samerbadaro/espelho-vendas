@@ -115,7 +115,7 @@ export function Imobiliarias({ perfil }: { perfil: Perfil }) {
           )}
         </div>
 
-        <NovoLogin imobs={imobs.filter((i) => i.ativa)} aoCriar={(email, senha) => { setSenhaMostrada({ email, senha }); carregar(); }} />
+        <NovoLogin imobs={imobs.filter((i) => i.ativa)} aoCriar={(email, senha) => { if (senha) setSenhaMostrada({ email, senha }); else avisar('Este e-mail já tinha login no Gestor LM (em outra incorporadora). O acesso foi liberado aqui e a pessoa entra com a senha que já usa.'); carregar(); }} />
       </div>
 
       <div className="cartao">
@@ -299,7 +299,7 @@ function EditarDadosLogin({ login, imobs, aoFechar, aoSalvar }: { login: Perfil;
   );
 }
 
-function NovoLogin({ imobs, aoCriar }: { imobs: Imob[]; aoCriar: (email: string, senha: string) => void }) {
+function NovoLogin({ imobs, aoCriar }: { imobs: Imob[]; aoCriar: (email: string, senha: string | null) => void }) {
   const [email, setEmail] = useState('');
   const [nome, setNome] = useState('');
   const [cpf, setCpf] = useState('');
@@ -321,7 +321,7 @@ function NovoLogin({ imobs, aoCriar }: { imobs: Imob[]; aoCriar: (email: string,
     const r = await chamarApi('/api/usuarios', { email, nome, papel, imobiliaria_id: comImob ? imob : null, senha, cpf, creci });
     setSalvando(false);
     if (r.erro) { setErro(r.erro); return; }
-    aoCriar(email.trim().toLowerCase(), senha);
+    aoCriar(email.trim().toLowerCase(), r.existente ? null : senha);
     setEmail(''); setNome(''); setImob(''); setCpf(''); setCreci('');
   };
 
@@ -392,7 +392,9 @@ export function Corretores({ perfil }: { perfil: Perfil }) {
     const r = await chamarApi('/api/usuarios', { email, nome, papel: 'corretor', imobiliaria_id: perfil.imobiliaria_id, senha, cpf, creci });
     setSalvando(false);
     if (r.erro) { setErro(r.erro); return; }
-    setSenhaMostrada({ email: email.trim().toLowerCase(), senha }); setEmail(''); setNome(''); setCpf(''); setCreci(''); carregar();
+    if (r.existente) avisar('Este e-mail já tinha login no Gestor LM (em outra incorporadora). O acesso foi liberado e o corretor entra com a senha que já usa.');
+    else setSenhaMostrada({ email: email.trim().toLowerCase(), senha });
+    setEmail(''); setNome(''); setCpf(''); setCreci(''); carregar();
   };
   const novaSenha = async (u: Perfil) => {
     if (!(await confirmar({ titulo: 'Gerar nova senha provisória?', texto: `A senha atual de ${u.nome || u.email} deixa de funcionar.`, confirmar: 'Gerar senha' }))) return;

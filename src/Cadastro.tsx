@@ -81,7 +81,7 @@ export function CadastroImobiliaria() {
           <label>Crie uma senha<input type="password" {...campo('senha')} required autoComplete="new-password" /></label>
           <label>Repita a senha<input type="password" {...campo('confirma')} required autoComplete="new-password" /></label>
         </div>
-        <p className="dica">Pelo menos 8 caracteres. Esta será a senha do login master da imobiliária.</p>
+        <p className="dica">Pelo menos 8 caracteres. Esta será a senha do login master da imobiliária. Já tem login no Gestor LM com outra incorporadora? Use o mesmo e-mail e a mesma senha.</p>
         {/* campo invisível contra robôs */}
         <input className="campo-oculto" tabIndex={-1} autoComplete="off" aria-hidden="true" {...campo('site')} />
 

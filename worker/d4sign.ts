@@ -5,6 +5,7 @@
  * as ações por /api/d4sign. O webhook (/api/d4sign/webhook) só usa o UUID para consultar a
  * própria D4Sign (e confere o HMAC quando D4SIGN_HMAC existe).
  */
+import { vinculoDoChamador } from './incorporadora';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { quemAssinaLinha } from '../src/contrato/pinos';
 import { PDFDocument } from 'pdf-lib';
@@ -12,6 +13,7 @@ import { PDFDocument } from 'pdf-lib';
 export interface EnvD4 {
   SUPABASE_URL: string;
   SUPABASE_SECRET_KEY?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
   D4SIGN_TOKEN?: string;
   D4SIGN_CRYPTKEY?: string;
   D4SIGN_AMBIENTE?: string;   // 'producao' usa secure.d4sign.com.br; qualquer outro valor usa a sandbox
@@ -166,7 +168,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const { data: u } = await adm.auth.getUser(token);
   if (!u?.user) return erro('Faça login novamente.', 401);
-  const { data: perfil } = await adm.from('perfis').select('papel, email').eq('user_id', u.user.id).maybeSingle();
+  const perfil = await vinculoDoChamador(req, adm, env, token);
   if (!perfil || !['admin', 'vendas'].includes(perfil.papel)) return erro('Somente a equipe de vendas pode enviar para assinatura.', 403);
   const email = perfil.email ?? u.user.email ?? null;
   let corpo: Record<string, unknown>;

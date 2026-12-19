@@ -30,7 +30,7 @@ insert into ctx select 'unidA', (select id from unidades where empreendimento_id
 insert into ctx select 'imobA', (select id from imobiliarias where incorporadora_id = public.incorporadora_padrao() limit 1)::text;
 insert into ctx select 'incB', public.console_salvar_incorporadora('beta', 'Incorporadora Beta')::text;
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000b1', 'admin@beta.teste') on conflict do nothing;
-insert into perfis (user_id, email, nome, papel, incorporadora_id)
+insert into vinculos (user_id, email, nome, papel, incorporadora_id)
 values ('00000000-0000-0000-0000-0000000000b1', 'admin@beta.teste', 'Admin Beta', 'admin', (select v::uuid from ctx where k = 'incB'));
 
 insert into r(teste, ok) select 'Funções do Console fechadas para usuários',
@@ -40,7 +40,7 @@ insert into r(teste, ok) select 'Funções do Console fechadas para usuários',
 insert into r(teste, ok) select 'Dados existentes ficaram na incorporadora principal',
   (select count(*) = 0 from empreendimentos where incorporadora_id is null) and (select count(*) = 0 from perfis where incorporadora_id is null);
 insert into r(teste, ok) select 'Perfil com imobiliária de outra incorporadora é recusado',
-  pg_temp.tenta(format($$update perfis set imobiliaria_id = %L, papel = 'corretor' where user_id = '00000000-0000-0000-0000-0000000000b1'$$,
+  pg_temp.tenta(format($$update vinculos set imobiliaria_id = %L, papel = 'corretor' where user_id = '00000000-0000-0000-0000-0000000000b1'$$,
                        (select v from ctx where k = 'imobA')), 'IMOBILIARIA_DE_OUTRA_INCORPORADORA');
 
 create temp table visto (tabela text, n bigint);

@@ -28,7 +28,7 @@ import { Assistente } from './Assistente';
 import { TabelaVendas } from './TabelaVendas';
 import { useEmpreendimentos } from './Empreendimentos';
 import { Vitrine } from './Vitrine';
-import { entrarNoEmpreendimento, irParaVitrine, semBase, slugAba } from './rotaEmp';
+import { entrarNoEmpreendimento, irParaVitrine, semBase, slugAba, slugIncorporadora } from './rotaEmp';
 import { EscolhaUnidades, useSituacaoFila } from './Fila';
 import { Empreendimento } from './Empreendimento';
 import { Funil } from './Funil';
@@ -315,7 +315,14 @@ function TrocarSenha({ aoTrocar, recuperacao }: { aoTrocar: () => void; recupera
 
 const PAPEL: Record<Perfil['papel'], string> = { admin: 'Administrador', vendas: 'Sec. Vendas', imobiliaria: 'Imobiliária', corretor: 'Corretor', recepcao: 'Recepcionista' };
 
-interface MinhaIncorporadora { id: string; slug: string; nome: string; modulos: string[]; outro_endereco: boolean }
+interface IncorporadoraResumo { id: string; slug: string; nome: string }
+interface MinhaIncorporadora extends IncorporadoraResumo { modulos: string[]; outro_endereco: boolean; vinculos: IncorporadoraResumo[]; endereco: { slug: string; nome: string } | null }
+/** Troca de incorporadora (135): no endereço próprio vai para o endereço da outra; fora dele, grava a escolha. */
+async function trocarIncorporadora(i: IncorporadoraResumo) {
+  if (slugIncorporadora) { window.location.href = `https://${i.slug}.${window.location.hostname.split('.').slice(1).join('.')}/painel`; return; }
+  await supabase.rpc('escolher_incorporadora', { p_inc: i.id });
+  window.location.href = '/painel';
+}
 /** Incorporadora de quem entrou (134): módulos da plataforma e se o endereço é de outra incorporadora. */
 function useMinhaIncorporadora() {
   const [inc, setInc] = useState<MinhaIncorporadora | null>(null);
@@ -481,7 +488,14 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const idLead = atual.match(/^\/painel\/leads\/([^/]+)$/)?.[1];
   const idContrato = atual.match(/^\/painel\/contratos\/([^/]+)$/)?.[1];
   const catPortal = atual.match(/^\/painel\/portal(?:\/([a-z_]+))?$/);
-  if (inc?.outro_endereco) pagina = <Aviso texto={`Este login é da ${inc.nome}. Entre pelo endereço ${inc.slug}.gestorlm.com.br.`} />;
+  if (inc?.outro_endereco) pagina = (
+    <div className="cartao aviso-incorporadora">
+      <h2>Sem acesso à {inc.endereco?.nome ?? 'esta incorporadora'}</h2>
+      <p>Seu login tem acesso a: {inc.vinculos.map((v) => v.nome).join(', ')}. Para trabalhar também com a {inc.endereco?.nome ?? 'esta incorporadora'}, peça o acesso com o mesmo e-mail e a mesma senha.</p>
+      <p><a className="botao principal" href="/cadastro">Pedir acesso</a>{' '}
+        {inc.vinculos.map((v) => <button key={v.id} type="button" className="botao" onClick={() => void trocarIncorporadora(v)}>Ir para a {v.nome}</button>)}</p>
+    </div>
+  );
   else if (atual === '/painel/manual') pagina = <Manual papel={perfil.papel as PapelManual} modulosDe={modulosDe} />;
   else if (atual === '/painel/sugestoes' && !recepcao) pagina = <PaginaSugestoes key={versaoSug} perfil={perfil} responsavel={responsavelSug} aoSugerir={() => setSugerindo(true)} />;
   else if (recepcao) pagina = meetingAtivo ? <MeetingPainel perfil={perfil} /> : <Aviso texto="O Meeting não está liberado no momento. Fale com a equipe de vendas." />;
@@ -543,6 +557,14 @@ function Casca({ perfil }: { perfil: Perfil }) {
           <a href={inicial} onClick={navegar(inicial)} className="lateral-logo"><Logo escuro /></a>
           <button className="so-celular icone-botao" onClick={() => setMenuAberto(false)} aria-label="Fechar menu"><X size={20} /></button>
         </div>
+        {inc && inc.vinculos.length > 1 && (
+          <label className="inc-atual">
+            <span>Incorporadora</span>
+            <select value={inc.id} onChange={(e) => { const i = inc.vinculos.find((v) => v.id === e.target.value); if (i) void trocarIncorporadora(i); }}>
+              {inc.vinculos.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+            </select>
+          </label>
+        )}
         {empAba && emps.lista && emps.lista.length > 1 && (
           <div className="emp-atual">
             <a href="/painel" onClick={(e) => { e.preventDefault(); irParaVitrine(); }}><ArrowLeft size={14} /> Todos os empreendimentos</a>
