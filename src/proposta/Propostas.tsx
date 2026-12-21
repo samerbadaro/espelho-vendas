@@ -372,6 +372,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   /** a proposta só é aprovada com a documentação da pasta aprovada (das duas, com 2º proponente) */
   const pastaPendente = !pastaId || (!!pasta && pasta.status !== 'aprovada') || (!!pasta2 && pasta2.status !== 'aprovada');
   const temErro = estado?.resultado.avisos.some((a) => a.nivel === 'erro') ?? true;
+  /** o motivo, no próprio aviso: no celular a grade é larga e a mensagem da linha pode ficar fora da tela */
+  const motivoErro = estado ? [...new Set(estado.resultado.avisos.filter((a) => a.nivel === 'erro').map((a) => a.texto))].join(' ') : 'A grade ainda está sendo calculada.';
   const temPermuta = estado?.series.some((s) => s.periodicidade === 'Permuta') ?? false;
   const pvPct = estado ? Math.round((estado.resultado.proposta.vpl / estado.resultado.tabela.vpl) * 10000) / 100 : 0;
   const alcada = alcadaPrevista(ctx.comercial, pvPct, (estado?.resultado.comissao.naoCoberta ?? 1) <= 0.005);
@@ -459,7 +461,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
 
   const enviar = async () => {
     if (faltaPermuta) { avisar('Descreva a permuta nas observações antes de enviar.', 'erro'); return; }
-    if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de enviar.', 'erro'); return; }
+    if (temErro) { avisar(`Corrija a grade antes de enviar: ${motivoErro}`, 'erro'); return; }
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de enviar.', 'erro'); return; }
     if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
     const avisoPasta = [pasta, pasta2].filter((x) => x && x.status !== 'aprovada').map((x) => ` Atenção: a documentação da pasta ${codigoPasta(x!)} está ${ROTULO_PASTA[x!.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.`).join('');
@@ -514,7 +516,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       setModoContra(false);
       return;
     }
-    if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de devolver.', 'erro'); return; }
+    if (temErro) { avisar(`Corrija a grade antes de devolver: ${motivoErro}`, 'erro'); return; }
     if (!(await confirmar({ titulo: 'Devolver com contraproposta?', texto: `A proposta volta para o corretor com a sua contraproposta (PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%). Ele verá a original e a sua. Se o cliente aceitar sem alterar, a proposta é aprovada na hora.`, confirmar: 'Devolver com contraproposta' }))) return;
     const dados = (series: Serie[], r: Resultado) => ({
       series: paraBanco(series), resumo: resumoDe(r), comissao_pct: estado.comissaoPct, parte_sinal: estado.parteSinal,
