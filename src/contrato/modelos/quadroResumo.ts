@@ -49,7 +49,15 @@ export const QUADRO_RESUMO = `= COMPROMISSO DE VENDA E COMPRA DE UNIDADE AUTÔNO
 
 4.3.4 – A data-base para efeito de correção das parcelas é {{contrato.data_base}}, independentemente da data de assinatura deste instrumento.
 
-4.3.5 – O COMPRADOR terá livre escolha para obtenção do financiamento bancário na instituição financeira de sua preferência, porém está ciente de que algumas instituições financeiras vinculam a liberação de recursos para a quitação da unidade autônoma somente após a averbação da construção do empreendimento junto ao Cartório de Registro de Imóveis competente, que poderá ocorrer em até 180 (cento e oitenta) dias após a expedição do habite-se do empreendimento. Nesta hipótese, incidirão sobre o saldo devedor do contrato a correção monetária e juros de 1% (um por cento) ao mês, calculados pela Tabela Price, até a data da efetiva liberação dos recursos necessários para a quitação do saldo devedor junto à VENDEDORA.
+4.3.5 – O COMPRADOR poderá escolher livremente a instituição financeira para obter o financiamento bancário e poderá iniciar o processo a partir da expedição do habite-se do empreendimento. O COMPRADOR declara estar ciente de que algumas instituições financeiras só liberam os recursos para quitação da unidade autônoma após a averbação da construção na matrícula do imóvel, no Cartório de Registro de Imóveis competente. Essa averbação poderá ocorrer em até 180 (cento e oitenta) dias após a expedição do habite-se.
+
+4.3.5.1 – Até a efetiva liberação dos recursos à VENDEDORA, o saldo devedor será atualizado da seguinte forma:
+
+a) Se o COMPRADOR comprovar o início do processo de financiamento em até 30 (trinta) dias da expedição do habite-se, o saldo devedor continuará corrigido pelo INCC até a data da averbação da construção, conforme previsto neste contrato. A partir da averbação, incidirão correção monetária pelo IGP-M/FGV e juros de 1% (um por cento) ao mês.
+
+b) Se o COMPRADOR não fizer essa comprovação no prazo, incidirão correção monetária pelo IGP-M/FGV e juros de 1% (um por cento) ao mês desde a expedição do habite-se.
+
+4.3.5.2 – Para os fins desta cláusula, o início do processo de financiamento será comprovado por protocolo de proposta, aprovação de crédito ou documento equivalente emitido pela instituição financeira.
 
 4.3.6 – Em caso de extinção, indisponibilidade, substituição oficial ou alteração metodológica substancial dos índices INCC ou IGP-M, inclusive em decorrência de mudanças estruturais introduzidas pela Reforma Tributária (EC 132/2023 e legislação complementar) que comprometam sua capacidade de refletir adequadamente, respectivamente, os custos da construção civil e a variação geral de preços, tais índices serão automaticamente substituídos por outro índice oficial que melhor represente a evolução dos custos de construção, no caso do INCC, e a variação de preços ao consumidor, no caso do IGP-M, preservando-se a equivalência econômico-financeira originalmente pactuada entre as partes.
 
