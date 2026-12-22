@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, FileDown, Plus, Send, Share2, X } from 'lucide-react';
 import { supabase } from '../dados';
-import { ir, resumirLista, type Perfil } from '../util';
+import { fmtVgv, ir, resumirLista, type Perfil } from '../util';
 import { useDialogos } from '../ui';
 import { EditorProposta, type EstadoEditor } from './Proposta';
 import {
@@ -68,15 +68,20 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
 
   // resumo por status no topo: quantidade de unidades em cada status
   const [contagem, setContagem] = useState<Record<string, number> | null>(null);
+  /** VGV de cada status: soma do valor das propostas (uma por unidade) */
+  const [vgvStatus, setVgvStatus] = useState<Record<string, number>>({});
   useEffect(() => {
-    supabase.from('propostas').select('status, grupo_id, pastas(status)').limit(5000).then(({ data }) => {
+    supabase.from('propostas').select('status, grupo_id, resumo, pastas(status)').limit(5000).then(({ data }) => {
       // conta unidades: a proposta conjunta com 3 unidades conta 3 (igual à lista de Contratos)
       const c: Record<string, number> = { '': 0 };
-      for (const x of (data ?? []) as unknown as { status: string; grupo_id: string | null; pastas: { status?: string } | null }[]) {
+      const v: Record<string, number> = { '': 0 };
+      for (const x of (data ?? []) as unknown as { status: string; grupo_id: string | null; resumo: { total?: number } | null; pastas: { status?: string } | null }[]) {
+        const valor = Number(x.resumo?.total) || 0;
         c[x.status] = (c[x.status] ?? 0) + 1;
-        if (!(x.status === 'cancelada' || x.pastas?.status === 'cancelada' || x.pastas?.status === 'devolucao_pix')) c[''] += 1;
+        v[x.status] = (v[x.status] ?? 0) + valor;
+        if (!(x.status === 'cancelada' || x.pastas?.status === 'cancelada' || x.pastas?.status === 'devolucao_pix')) { c[''] += 1; v[''] += valor; }
       }
-      setContagem(c);
+      setContagem(c); setVgvStatus(v);
     });
   }, []);
 
@@ -170,6 +175,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
             <strong>{contagem ? contagem[st.valor] ?? 0 : '…'}</strong>
             <span>{st.rotulo}</span>
             <small>{(contagem?.[st.valor] ?? 0) === 1 ? 'unidade' : 'unidades'}</small>
+            {contagem && <em className="rs-vgv" title={fmtReal(vgvStatus[st.valor] ?? 0)}>VGV {fmtVgv(vgvStatus[st.valor] ?? 0)}</em>}
           </button>
         ))}
       </div>

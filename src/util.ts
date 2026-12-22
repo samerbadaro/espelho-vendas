@@ -177,3 +177,10 @@ export function resumirLista(itens: string[]): string {
   if (seguidos) return `${itens[0]} a ${itens[itens.length - 1]}`;
   return `${itens[0]}, ${itens[1]} e mais ${itens.length - 2}`;
 }
+
+/** VGV compacto para cards e colunas: "R$ 12,35 mi", "R$ 414 mil". */
+export function fmtVgv(v: number): string {
+  if (Math.abs(v) >= 1e6) return `R$ ${(v / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} mi`;
+  if (Math.abs(v) >= 1e3) return `R$ ${Math.round(v / 1e3).toLocaleString('pt-BR')} mil`;
+  return `R$ ${Math.round(v).toLocaleString('pt-BR')}`;
+}
