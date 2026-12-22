@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '17/12/2026';
+export const REVISAO_MANUAL = '22/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '22/12/2026', titulo: 'VGV no funil e nas propostas', itens: ['No Funil de vendas, as colunas de Proposta aprovada a Assinado / Vendido mostram o VGV da etapa: a soma do valor das propostas aprovadas das unidades na coluna.', 'Em Propostas, cada quadro de status mostra também o VGV: a soma do valor das propostas daquele status.', 'O VGV acompanha os filtros do funil (imobiliária e busca). Passe o mouse para ver o valor exato.'] },
   { data: '17/12/2026', titulo: 'Contrato com dois compradores (2º proponente)', itens: ['Na proposta, abaixo de “Pasta do comprador”, o campo “2º proponente (opcional)” liga a pasta de um segundo comprador pessoa física, da mesma imobiliária. O contrato sai com os dois, 50% para cada, cada um com o seu cônjuge quando houver.', 'A proposta só é aprovada com a documentação das duas pastas aprovada; na tela do contrato, cada proponente tem os seus documentos e as suas partes para conferir.'] },
   { data: '14/12/2026', titulo: 'Lista de propostas: conjunta com muitas unidades', itens: ['A proposta conjunta com mais de 3 unidades aparece resumida na lista (ex.: “PR-0080 a PR-0109” ou “PR-0074, PR-0075 e mais 4”), com a quantidade de unidades embaixo. Passe o mouse para ver todos os códigos e unidades.'] },
   { data: '12/12/2026', titulo: 'Trocar o perfil de um login', papeis: ['admin'], itens: ['Em Imobiliárias e logins › “Dados”, o administrador troca o perfil do login (ex.: Sec. Vendas → Administrador) e a imobiliária do corretor.'] },
@@ -616,6 +617,7 @@ export const CAPITULOS: Capitulo[] = [
           'Confecção de contrato: contrato sendo preparado (espelho: Confecção de contrato).',
           'Contrato em assinatura (espelho: Contrato em assinatura).',
           'Assinado / Vendido (espelho: Vendida).',
+          'De “Proposta aprovada” em diante, o topo da coluna mostra o VGV da etapa: a soma do valor das propostas aprovadas das unidades na coluna. Ele acompanha o filtro de imobiliária e a busca; passe o mouse para ver o valor exato.',
         ],
       },
       {
@@ -713,6 +715,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Resumo por status e ordenação da lista',
         passos: [
           'No topo de Propostas, cada quadro mostra quantas unidades há em cada status: Todas, Rascunho, Em análise, Devolvida para ajuste, Aprovada, Recusada e Cancelada. A proposta conjunta conta uma vez por unidade (3 unidades = 3), igual à lista de Contratos.',
+          'Cada quadro mostra também o VGV do status: a soma do valor das propostas (o mesmo da coluna Valor), uma por unidade. Passe o mouse para ver o valor exato.',
           'Clique num quadro para ver só as propostas daquele status. Clique de novo (ou em “Todas”) para tirar o filtro. “Todas” deixa de fora as canceladas.',
           'Para ordenar a lista, clique no título da coluna: Código, Unidade, Comprador, Imobiliária, Corretor e Status em ordem alfabética; Valor e PV do maior para o menor; Atualizada da mais recente. Clique de novo para inverter.',
         ],

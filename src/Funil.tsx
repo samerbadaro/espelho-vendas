@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Clock, GripVertical, Search, X } from 'lucide-react';
 import { supabase } from './dados';
-import { ir } from './util';
+import { fmtReal } from './proposta/motor';
+import { fmtVgv, ir } from './util';
 import { useDialogos } from './ui';
 
 type Etapa = 'aprovada' | 'reserva' | 'proposta_enviada' | 'proposta_aprovada' | 'contrato_confeccao' | 'enviado_assinatura' | 'assinado';
@@ -34,6 +35,9 @@ interface Card {
   etapa: Etapa;
   desde: string | null;
 }
+
+/** etapas que mostram o VGV: da proposta aprovada em diante (valor da proposta aprovada da unidade) */
+const COM_VGV: Etapa[] = ['proposta_aprovada', 'contrato_confeccao', 'enviado_assinatura', 'assinado'];
 
 const ETAPA_DO_STATUS: Record<string, Etapa> = {
   reservada: 'reserva', proposta_enviada: 'proposta_enviada', proposta: 'proposta_aprovada', confeccao: 'contrato_confeccao',
@@ -80,14 +84,19 @@ export function Funil({ somenteLeitura = false }: { somenteLeitura?: boolean }) 
   const [busca, setBusca] = useState('');
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<Etapa | null>(null);
+  /** valor da proposta aprovada de cada unidade */
+  const [vgv, setVgv] = useState<Record<string, number>>({});
 
   const carregar = useCallback(async () => {
     const campos = 'id, codigo, codigo_aprovacao, comprador_nome, etapa_atualizada_em, submetida_em, criado_por, criado_por_id, imobiliaria_id, imobiliarias(nome), unidades_numeros';
-    const [pa, ng] = await Promise.all([
+    const [pa, ng, pr] = await Promise.all([
       supabase.from('pastas').select(campos).eq('status', 'aprovada').is('unidades_numeros', null).order('submetida_em', { ascending: true }),
       supabase.from('negociacoes').select(`unidade_id, atualizada_em, criada_em, unidades(numero, status), pastas(${campos})`)
         .eq('ativa', true).not('pasta_id', 'is', null),
+      supabase.from('propostas').select('unidade_id, resumo').eq('status', 'aprovada'),
     ]);
+    setVgv(Object.fromEntries(((pr.data ?? []) as { unidade_id: string; resumo: { total?: number } | null }[])
+      .map((x) => [x.unidade_id, Number(x.resumo?.total) || 0])));
     if (pa.error || ng.error) { avisar('Não foi possível carregar o funil.', 'erro'); return; }
     const livres: Card[] = ((pa.data as unknown as PastaFunil[]) ?? []).map((p) => ({
       chave: p.id, pasta: p, unidade: null, etapa: 'aprovada', desde: p.etapa_atualizada_em ?? p.submetida_em,
@@ -210,12 +219,14 @@ export function Funil({ somenteLeitura = false }: { somenteLeitura?: boolean }) 
         <div className={`kanban${quadro.altura ? ' fixo' : ''}`} ref={quadro.ref} style={quadro.altura ? { height: quadro.altura } : undefined}>
           {ETAPAS.map((et) => {
             const lista = visiveis.filter((c) => c.etapa === et.valor);
+            const comVgv = COM_VGV.includes(et.valor);
+            const totalVgv = comVgv ? lista.reduce((t, c) => t + (c.unidade ? vgv[c.unidade.id] ?? 0 : 0), 0) : 0;
             return (
               <div key={et.valor} className={`coluna k-${et.valor}${sobre === et.valor ? ' sobre' : ''}`}
                 onDragOver={somenteLeitura ? undefined : (e) => { e.preventDefault(); setSobre(et.valor); }}
                 onDragLeave={somenteLeitura ? undefined : () => setSobre((s) => (s === et.valor ? null : s))}
                 onDrop={somenteLeitura ? undefined : soltar(et.valor)}>
-                <div className="coluna-topo"><div><h3>{et.rotulo}</h3>{!somenteLeitura && <span className="coluna-espelho">Espelho: {ESPELHO[et.valor]}</span>}</div><span className="contagem">{lista.length}</span></div>
+                <div className="coluna-topo"><div><h3>{et.rotulo}</h3>{!somenteLeitura && <span className="coluna-espelho">Espelho: {ESPELHO[et.valor]}</span>}{comVgv && <span className="coluna-vgv" title={`VGV: soma do valor das propostas aprovadas desta etapa (${fmtReal(totalVgv)})`}>VGV {fmtVgv(totalVgv)}</span>}</div><span className="contagem">{lista.length}</span></div>
                 <div className="coluna-cards">
                   {lista.length === 0 && <p className="coluna-vazia">Nenhum card nesta etapa.</p>}
                   {lista.map((c) => {
