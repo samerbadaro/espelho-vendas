@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const NAO_INCORPORADORA = new Set(['www', 'teste', 'homolog', 'localhost', 'console']);
 
-/** <incorporadora>.gestorlm.com.br → "incorporadora"; endereços de teste e locais → nada. */
+/** <incorporadora>.gestorsv.com.br (ou .gestorlm.com.br) → "incorporadora"; endereços de teste e locais → nada. */
 export function slugDoEndereco(req: Request): string | null {
   const partes = new URL(req.url).hostname.split('.');
   return partes.length > 2 && !NAO_INCORPORADORA.has(partes[0]) ? partes[0].toLowerCase() : null;
