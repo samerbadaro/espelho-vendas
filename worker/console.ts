@@ -18,6 +18,7 @@ const MENSAGENS: Record<string, string> = {
   ENDERECO_OU_SIGLA_EM_USO: 'Esse endereço ou sigla já está em uso.',
   DADOS_INVALIDOS: 'Confira nome, endereço (letras minúsculas, números e hífen) e sigla (até 6 letras ou números).',
   DIMENSOES_INVALIDAS: 'Confira os andares e as unidades por andar.',
+  ESTRUTURA_INVALIDA: 'Confira a estrutura do prédio (subsolos, mezaninos, garagens e lazer).',
   INCORPORADORA_NAO_ENCONTRADA: 'A incorporadora não foi encontrada no sistema.',
   EMPREENDIMENTO_DE_OUTRA_INCORPORADORA: 'Este empreendimento é de outra incorporadora.',
   PLANO_INVALIDO: 'Plano inválido.',

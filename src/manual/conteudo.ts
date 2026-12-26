@@ -45,9 +45,16 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '19/12/2026';
+export const REVISAO_MANUAL = '26/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '26/12/2026', titulo: 'Estrutura do prédio no espelho', papeis: ['admin'],
+    itens: [
+      'Em Cadastros › Empreendimentos, o cartão “Estrutura do prédio” define os pavimentos sem unidades: subsolos, térreo, mezaninos, pavimentos de garagem e pavimentos de lazer (na cobertura ou abaixo das unidades).',
+      'Andares com lazer parcial (unidades e lazer no mesmo pavimento) mostram “Lazer” nas posições sem unidade. O espelho, a TV e a página pública passam a seguir essa estrutura.',
+    ],
+  },
   {
     data: '19/12/2026', titulo: 'Um login para várias incorporadoras',
     itens: [
@@ -513,6 +520,17 @@ export const CAPITULOS: Capitulo[] = [
           '6. Revisão e ativação: confira lotes ou unidades, VGV de tabela e pendências, e clique em “Ativar empreendimento”. Só ativa com unidades e tabela vigente.',
         ],
         dica: 'Enviar a planilha de lotes de novo atualiza área, medidas e classificação; o status de quem já existe segue pelo espelho.',
+      },
+      {
+        titulo: 'Estrutura do prédio (pavimentos e lazer)', papeis: ['admin'],
+        passos: [
+          'Entre no empreendimento e abra Cadastros › Empreendimentos. No cartão “Estrutura do prédio”, clique em “Definir a estrutura do prédio”.',
+          'Informe quantos “Subsolos”, se há “Térreo”, quantos “Mezaninos” e quantos “Pavimentos de garagem”.',
+          'Em “Pavimentos inteiros de lazer”, clique em “Pavimento de lazer”, escreva o nome (ex.: Rooftop) e escolha “Acima das unidades (cobertura)” ou “Abaixo das unidades”.',
+          'Em “Andares com lazer parcial”, clique em “Andar com lazer parcial” e informe o andar e quantas unidades ele tem. As posições sem unidade aparecem como “Lazer”.',
+          'Confira a ordem no fim do cartão (“No espelho, de cima para baixo”) e clique em “Salvar alterações”. “Voltar ao desenho padrão” desfaz a estrutura.',
+        ],
+        dica: 'A estrutura muda só o desenho do espelho. Para incluir ou tirar unidades, use a etapa Unidades do assistente ou a gestão de estoque.',
       },
     ],
   },

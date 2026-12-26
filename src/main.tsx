@@ -37,8 +37,10 @@ const Pagina = rota === '/tv' ? TV : rota === '/cadastro' ? CadastroImobiliaria 
 document.body.dataset.pagina = rota === '/tv' ? 'tv' : slugMeeting ? 'meeting' : 'painel';
 
 // Faixa de aviso quando não é a produção (ex.: v2 em testes)
+// Só nos endereços de teste (teste., homolog., local); no endereço de uma incorporadora não aparece.
 const ambiente = import.meta.env.VITE_AMBIENTE as string | undefined;
-if (ambiente) {
+const enderecoDeTeste = /^(teste|homolog|localhost|127\.)/.test(window.location.hostname) || window.location.hostname.endsWith('.workers.dev');
+if (ambiente && enderecoDeTeste) {
   const faixa = document.createElement('div');
   faixa.className = 'faixa-ambiente';
   faixa.textContent = ambiente;

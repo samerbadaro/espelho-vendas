@@ -46,6 +46,7 @@ export interface DadosBriefing {
   slug?: string; sigla?: string; tipo?: 'vertical' | 'horizontal'; plano?: string; cidade?: string; endereco?: string;
   lancamento?: string; entrega?: string;
   predio?: { primeiro?: number; ultimo?: number; por_andar?: number; finais?: { area?: string; tipologia?: string }[] };
+  estrutura?: import('../estrutura').Estrutura;
   quadras?: string; tabelas?: string; captacoes?: string; pix_obrigatorio?: boolean; aprovacao?: string;
   imobiliarias?: string; cores?: string; minuta?: string; d4sign?: string; observacoes?: string;
 }

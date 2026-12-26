@@ -6,6 +6,7 @@ import {
   type Papel, type Cliente, type Contrato, type Briefing, type DadosBriefing, type Membro, type Resumo, type EmpSistema,
 } from './dados';
 import './console.css';
+import { CamposEstrutura, ESTRUTURA_NOVA, faixasDoPredio } from '../estrutura';
 
 type Tela = 'clientes' | 'empreendimentos' | 'modulos' | 'briefings' | 'contratos' | 'equipe';
 
@@ -493,6 +494,11 @@ function resumoParaClaude(nome: string, cliente: string, d: DadosBriefing, deman
   if (d.tipo !== 'horizontal' && d.predio) {
     l.push(`Prédio: andares ${d.predio.primeiro ?? '?'} a ${d.predio.ultimo ?? '?'}, ${d.predio.por_andar ?? '?'} por andar`);
     (d.predio.finais ?? []).forEach((f, i) => l.push(`  Final ${String(i + 1).padStart(2, '0')}: ${f.area || '?'} m² · ${f.tipologia || '—'}`));
+    if (d.estrutura) {
+      const fx = faixasDoPredio(d.estrutura);
+      l.push(`Pavimentos (de cima para baixo): ${[...fx.topo, 'andares com unidades', ...fx.base].join(' · ')}`);
+      (d.estrutura.lazer_parcial ?? []).forEach((p) => l.push(`  Lazer parcial no ${p.andar}º: ${p.unidades} unidades`));
+    }
   }
   if (d.tipo === 'horizontal' && d.quadras) l.push(`Quadras e lotes: ${d.quadras}`);
   if (d.tabelas) l.push(`Tabelas de venda previstas: ${d.tabelas}`);
@@ -524,7 +530,9 @@ function EditorBriefing({ papel, briefing, clienteId, resumo, aoSair }: { papel:
   const finais = useMemo(() => Array.from({ length: porAndar }, (_, i) => d.predio?.finais?.[i] ?? { area: '', tipologia: '' }), [porAndar, d.predio?.finais]);
   const setPredio = (p: Partial<NonNullable<DadosBriefing['predio']>>) => setD({ ...d, predio: { ...d.predio, ...p } });
   const setFinal = (i: number, k: 'area' | 'tipologia', v: string) => { const f = [...finais]; f[i] = { ...f[i], [k]: v }; setPredio({ finais: f }); };
-  const total = (d.predio?.ultimo ?? 0) >= (d.predio?.primeiro ?? 1) ? ((d.predio?.ultimo ?? 0) - (d.predio?.primeiro ?? 0) + 1) * porAndar : 0;
+  const andaresPredio = (d.predio?.ultimo ?? 0) >= (d.predio?.primeiro ?? 1) ? ((d.predio?.ultimo ?? 0) - (d.predio?.primeiro ?? 0) + 1) : 0;
+  const parciais = (d.estrutura?.lazer_parcial ?? []).filter((l, i, a) => l.andar >= (d.predio?.primeiro ?? 0) && l.andar <= (d.predio?.ultimo ?? -1) && a.findIndex((x) => x.andar === l.andar) === i);
+  const total = andaresPredio * porAndar - parciais.reduce((s, l) => s + Math.max(0, porAndar - Math.min(porAndar, l.unidades)), 0);
 
   const gravar = async (status: 'rascunho' | 'criado', sistemaId?: string) => {
     const linha = { cliente_id: cid, nome: nome.trim(), dados: d, status, demanda: demanda.trim() || null,
@@ -541,7 +549,7 @@ function EditorBriefing({ papel, briefing, clienteId, resumo, aoSair }: { papel:
     if (!nome.trim() || !d.slug || !d.sigla) { setErro('Preencha nome, endereço e sigla.'); return; }
     setEnviando(true);
     const dados = { nome: nome.trim(), slug: d.slug, sigla: d.sigla, tipo: d.tipo ?? 'vertical', plano: d.plano,
-      predio: d.tipo === 'horizontal' ? undefined : { primeiro: d.predio?.primeiro, ultimo: d.predio?.ultimo, por_andar: porAndar, finais } };
+      predio: d.tipo === 'horizontal' ? undefined : { primeiro: d.predio?.primeiro, ultimo: d.predio?.ultimo, por_andar: porAndar, finais }, estrutura: d.tipo === 'horizontal' ? undefined : (d.estrutura ?? ESTRUTURA_NOVA) };
     const r = await apiConsole<{ id: string }>('empreendimento', { incorporadora_id: cliente.sistema_incorporadora_id, dados });
     if (r.erro) { setErro(r.erro); setEnviando(false); return; }
     const { error } = await gravar('criado', r.id);
@@ -582,6 +590,8 @@ function EditorBriefing({ papel, briefing, clienteId, resumo, aoSair }: { papel:
               <td><input value={f.area ?? ''} disabled={!edita} onChange={(e) => setFinal(i, 'area', e.target.value.replace(',', '.'))} /></td>
               <td><input value={f.tipologia ?? ''} disabled={!edita} placeholder="Studio, 2 quartos…" onChange={(e) => setFinal(i, 'tipologia', e.target.value)} /></td></tr>)}</tbody></table>}
           <p className="dica">As unidades são criadas como 101, 102… (andar + final). Andares diferentes, coberturas e lojas são ajustados depois, no sistema.</p>
+          <h3>Estrutura do prédio</h3>
+          <CamposEstrutura valor={d.estrutura ?? ESTRUTURA_NOVA} aoMudar={(e) => setD({ ...d, estrutura: e })} desativado={!edita} porAndar={porAndar} />
         </div>
       ) : (
         <div className="cartao cs-form">

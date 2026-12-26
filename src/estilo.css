@@ -1887,3 +1887,11 @@ p.prop-atribuicao { display: flex; align-items: center; gap: 10px; flex-wrap: wr
 .inc-atual option { color: #111; }
 .aviso-incorporadora { max-width: 640px; }
 .aviso-incorporadora .botao { margin: 4px 8px 4px 0; }
+
+/* ===== Estrutura do prédio (137) ===== */
+.campos-estrutura h4 { margin: 16px 0 6px; font-size: 0.875rem; }
+.grade-estrutura { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px 14px; }
+.grade-estrutura label, .linha-estrutura label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8125rem; }
+.linha-estrutura { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 8px; }
+.linha-estrutura > input { flex: 1 1 220px; }
+.linha-estrutura label { flex: 0 1 160px; }

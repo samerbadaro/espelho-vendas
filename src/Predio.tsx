@@ -1,5 +1,7 @@
 import { type Unidade, type Status, STATUS, rotuloStatus, formatarArea, contar } from './dados';
 import { ehLoteamento, ListaLotes } from './Loteamento';
+import { useMarca } from './ui';
+import { faixasDoPredio, andaresComLazer } from './estrutura';
 
 interface Props {
   unidades: Unidade[];
@@ -11,7 +13,7 @@ interface Props {
 
 const TEMPO_DESTAQUE = 6000;
 
-/** Fachada do prédio: rooftop no topo, andares, e garagem/térreo/subsolo na base. */
+/** Fachada do prédio: faixas de cima (lazer na cobertura), andares e faixas de baixo, conforme a estrutura do empreendimento. */
 function Faixa({ texto }: { texto: string }) {
   return <div className="andar" aria-hidden="true"><span /><div className="faixa">{texto}</div></div>;
 }
@@ -34,6 +36,9 @@ function Fachada({ unidades, recentes, aoSelecionar, detalhes }: Props) {
   // área por coluna (final), usada no cabeçalho
   const areaColuna = (p: number) => unidades.find((u) => u.posicao === p && u.area_privativa != null)?.area_privativa ?? null;
   const agora = Date.now();
+  const { marca } = useMarca();
+  const faixas = faixasDoPredio(marca.estrutura);
+  const comLazer = andaresComLazer(marca.estrutura, menorAndar);
 
   return (
     <div className="predio" style={{ ['--colunas' as string]: colunas }} role="grid" aria-label="Espelho de unidades">
@@ -45,7 +50,7 @@ function Fachada({ unidades, recentes, aoSelecionar, detalhes }: Props) {
           </span>
         ))}
       </div>
-      <Faixa texto="Rooftop" />
+      {faixas.topo.map((f, i) => <Faixa key={"t" + i} texto={f} />)}
 
       {andares.map((andar) => {
         const linha = porAndar.get(andar)!;
@@ -75,7 +80,7 @@ function Fachada({ unidades, recentes, aoSelecionar, detalhes }: Props) {
             while (fim + 1 <= colunas && !linha.get(fim + 1)) fim++;
             celulas.push(
               <div key={'vazio' + p} className="bloco-vazio" style={{ gridColumn: `span ${fim - p + 1}` }}>
-                {andar === menorAndar ? 'Lazer' : ''}
+                {comLazer.has(andar) ? 'Lazer' : ''}
               </div>,
             );
             p = fim;
@@ -89,9 +94,7 @@ function Fachada({ unidades, recentes, aoSelecionar, detalhes }: Props) {
         );
       })}
 
-      <Faixa texto="Garagem" />
-      <Faixa texto="Térreo" />
-      <Faixa texto="Subsolo" />
+      {faixas.base.map((f, i) => <Faixa key={"b" + i} texto={f} />)}
     </div>
   );
 }

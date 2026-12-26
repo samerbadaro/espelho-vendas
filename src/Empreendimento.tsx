@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CamposEstrutura, ESTRUTURA_NOVA, type Estrutura } from './estrutura';
 import { DadosComerciais, GestaoEmpreendimentos } from './Empreendimentos';
 import { ImageUp, Trash2 } from 'lucide-react';
 import { supabase } from './dados';
@@ -43,6 +44,8 @@ export function Empreendimento() {
   const [salvando, setSalvando] = useState(false);
   const temLimite = 'limite_unidades_pasta' in marca;
   const [limite, setLimite] = useState('');
+  const [estrutura, setEstrutura] = useState<Estrutura | null>(null);
+  useEffect(() => { setEstrutura(marca.estrutura ?? null); }, [marca.estrutura]);
   useEffect(() => { setLimite(marca.limite_unidades_pasta ? String(marca.limite_unidades_pasta) : ''); }, [marca.limite_unidades_pasta]);
 
   useEffect(() => {
@@ -76,6 +79,7 @@ export function Empreendimento() {
       logo_escuro_url: f.logo_escuro_url, imagem_login_url: f.imagem_login_url,
       ...Object.fromEntries(modulosDo(marca).map((m) => [m.k, f[m.k] ?? marca[m.k]])), atualizado_em: new Date().toISOString(),
       ...(temLimite ? { limite_unidades_pasta: lim } : {}),
+      ...('estrutura' in marca ? { estrutura } : {}),
     }).eq('empreendimento_id', marca.empreendimento_id ?? '');
     setSalvando(false);
     if (error) { avisar('Não foi possível salvar. Tente novamente.', 'erro'); return; }
@@ -103,6 +107,18 @@ export function Empreendimento() {
             )}
           </div>
         </div>
+
+        {'estrutura' in marca && (
+          <div className="cartao">
+            <h3>Estrutura do prédio</h3>
+            <p className="sub">Pavimentos sem unidades e lazer, como aparecem no espelho. Para loteamentos, deixe como está.</p>
+            {estrutura
+              ? <><CamposEstrutura valor={estrutura} aoMudar={setEstrutura} />
+                  <button type="button" className="botao" onClick={() => setEstrutura(null)}>Voltar ao desenho padrão</button></>
+              : <><p className="dica">Desenho padrão: Rooftop no topo; Garagem, Térreo e Subsolo na base.</p>
+                  <button type="button" className="botao" onClick={() => setEstrutura({ ...ESTRUTURA_NOVA })}>Definir a estrutura do prédio</button></>}
+          </div>
+        )}
 
         <div className="cartao">
           <h3>Identidade visual</h3>
