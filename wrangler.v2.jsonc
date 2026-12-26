@@ -8,7 +8,8 @@
   "routes": [
     { "pattern": "teste.gestorlm.com.br", "custom_domain": true },    // endereço antigo (desligar depois da troca de nome)
     { "pattern": "teste.gestorsv.com.br", "custom_domain": true },    // sistema de teste no domínio novo
-    { "pattern": "console.gestorsv.com.br", "custom_domain": true }   // Console Gestor SV
+    { "pattern": "console.gestorsv.com.br", "custom_domain": true },  // Console Gestor SV
+    { "pattern": "sim.gestorsv.com.br", "custom_domain": true }       // SIM em implantação (no teste até a produção existir)
   ],
   "build": { "command": "npm run build:v2" },
   "triggers": { "crons": ["17 */6 * * *"] },  // índices de mercado (só eles; leads e avisos não rodam na v2)
