@@ -11,17 +11,26 @@ type Tela = 'clientes' | 'empreendimentos' | 'modulos' | 'briefings' | 'contrato
 
 export function Console() {
   const [sessao, setSessao] = useState<{ email: string } | null | undefined>(undefined);
-  const [papel, setPapel] = useState<Papel | null | undefined>(undefined);
+  // Perfil guardado junto com o e-mail a que pertence: enquanto não chega o perfil do login atual, mostra "Carregando…"
+  // (antes, logo depois de entrar, aparecia "Sem acesso" por um instante).
+  const [perfil, setPerfil] = useState<{ email: string; papel: Papel | null } | null>(null);
   useEffect(() => {
     document.title = 'Console Gestor SV';
     cs.auth.getSession().then(({ data }) => setSessao(data.session ? { email: data.session.user.email ?? '' } : null));
-    const { data } = cs.auth.onAuthStateChange((_e, s) => setSessao(s ? { email: s.user.email ?? '' } : null));
+    const { data } = cs.auth.onAuthStateChange((_e, s) => setSessao((atual) => {
+      const email = s?.user.email ?? null;
+      if (email === null) return null;
+      return atual?.email === email ? atual : { email };  // renovação do token não recarrega o perfil
+    }));
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    if (!sessao) { setPapel(sessao === null ? null : undefined); return; }
-    cs.rpc('papel_console').then(({ data }) => setPapel((data as Papel | null) ?? null));
+    if (!sessao) return;
+    let vivo = true;
+    cs.rpc('papel_console').then(({ data }) => { if (vivo) setPerfil({ email: sessao.email, papel: (data as Papel | null) ?? null }); });
+    return () => { vivo = false; };
   }, [sessao]);
+  const papel = sessao && perfil?.email === sessao.email ? perfil.papel : undefined;
 
   if (!consoleConfigurado) return <Centro><h1>Console não configurado</h1><p>Faltam o endereço e a chave pública do banco do Console neste ambiente.</p></Centro>;
   if (sessao === undefined || (sessao && papel === undefined)) return <Centro><p>Carregando…</p></Centro>;
