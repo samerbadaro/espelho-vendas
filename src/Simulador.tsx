@@ -11,16 +11,14 @@ import {
 // Regras (valores nominais, sem valor presente).
 // Os cenários (tipologias, metragens, posições...) com preços, captação
 // mínima e fluxo padrão vêm de config.simulador.cenarios (editáveis pelo
-// administrador); o cenário abaixo é só a reserva.
+// administrador). Sem cenários, o simulador fica vazio e avisa: nunca
+// mostra preço de outro empreendimento.
 // ---------------------------------------------------------------------
 export interface PrecoRef { rotulo: string; valor: number }
 export interface Cenario { id: string; nome: string; descricao: string; precos: PrecoRef[]; captacao: number; pct: Record<K, number> }
 export type ConfSimulador = Cenario[];
 
 const PCT_PADRAO: Record<K, number> = { ato: 4, sinal: 4, mensais: 6, periodicas: 12, unica: 4 };
-const RESERVA: ConfSimulador = [
-  { id: 'padrao', nome: 'Unidade padrão', descricao: '', precos: [{ rotulo: 'A partir de', valor: 405576.26 }, { rotulo: 'Preço médio', valor: 427575.76 }], captacao: 30, pct: { ...PCT_PADRAO } },
-];
 const QTD_RESERVA: Record<K, number> = { ato: 1, sinal: 3, mensais: 43, periodicas: 7, unica: 1 };
 
 const novoId = () => Math.random().toString(36).slice(2, 10);
@@ -58,7 +56,7 @@ export function lerConf(m: Marca): ConfSimulador {
       captacao: Number(c![k].captacao ?? 30), pct: { ...PCT_PADRAO, ...(c![k].pct ?? {}) },
     }));
   }
-  return RESERVA;
+  return [];
 }
 
 export function Simulador({ perfil }: { perfil: Perfil }) {
@@ -157,7 +155,9 @@ export function Simulador({ perfil }: { perfil: Perfil }) {
               </div>
             </div>
           ))}
-          {!lista.length && <p className="vazio">Nenhum cenário encontrado.</p>}
+          {!lista.length && <p className="vazio">{conf.length ? 'Nenhum cenário encontrado.'
+            : admin ? 'O simulador deste empreendimento ainda não tem preços. Use “Configurar cenários” para cadastrar.'
+            : 'O simulador deste empreendimento ainda não está disponível.'}</p>}
         </div>
         {dialogo}
       </div>

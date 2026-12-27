@@ -45,9 +45,13 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '26/12/2026';
+export const REVISAO_MANUAL = '27/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  {
+    data: '27/12/2026', titulo: 'Simulador sem preços de exemplo', papeis: ['admin'],
+    itens: ['Empreendimento novo começa com o simulador vazio. Ele só mostra preços depois que o administrador cadastra os cenários em Portal › Simulador › “Configurar cenários”.'],
+  },
   {
     data: '26/12/2026', titulo: 'Estrutura do prédio no espelho', papeis: ['admin'],
     itens: [
@@ -1503,7 +1507,7 @@ export const CAPITULOS: Capitulo[] = [
           'Edite título e descrição, ou remova o item (os parceiros deixam de ver).',
           'Em “Registros de downloads”, veja quem baixou o quê e quando, e exporte em PDF.',
         ],
-        dica: 'No simulador, o administrador usa “Configurar simulador” para definir preços, captação mínima e o fluxo padrão de cada posição.',
+        dica: 'No simulador, o administrador usa “Configurar cenários” para definir preços, captação mínima e o fluxo padrão de cada cenário. Sem cenários cadastrados, o simulador fica vazio.',
       },
     ],
   },
