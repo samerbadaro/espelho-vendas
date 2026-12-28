@@ -28,7 +28,7 @@ create or replace function pg_temp.como(u text) returns void language sql as $$ 
 
 -- ===== Corretor A =====
 set role authenticated; select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
-insert into r(teste, ok) select 'Corretor lê a tabela de vendas', (select count(*) from tabelas_series) = 12 and (select count(*) from precos_tipo) = 2;
+insert into r(teste, ok) select 'Corretor lê os preços da tabela vigente', (select count(*) from tabelas_preco_itens where tabela_id = tabela_vigente()) > 0;
 
 do $$ begin
   insert into propostas (unidade_id, series) values ((select id from unidades where numero = '1704'),

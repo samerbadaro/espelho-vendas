@@ -10,4 +10,6 @@ select
   not has_function_privilege('authenticated', 'public.console_resumo()', 'execute')
     and has_function_privilege('service_role', 'public.console_resumo()', 'execute') as console_fechado_ok,
   (select column_default not like '%405576%' from information_schema.columns
-    where table_schema = 'public' and table_name = 'config' and column_name = 'simulador') as simulador_vazio_ok;
+    where table_schema = 'public' and table_name = 'config' and column_name = 'simulador') as simulador_vazio_ok,
+  (select count(*) from pg_policies where schemaname = 'storage' and coalesce(qual, '') || coalesce(with_check, '') ~ '(pode_ler_arquivo|pode_enviar_arquivo)') = 7
+    and not has_table_privilege('authenticated', 'public.tabelas_series', 'select') as travas_incorporadora_ok;

@@ -8,7 +8,7 @@
  * - /api/contrato/ler: leitura dos documentos da pasta com IA (Claude). Só a equipe, só com
  *   proposta aprovada. A chave da IA (ANTHROPIC_API_KEY) também é "secret" no Cloudflare.
  */
-import { incorporadoraDoEndereco, vinculoDoChamador } from './incorporadora';
+import { clienteDoUsuario, incorporadoraDoEndereco, vinculoDoChamador } from './incorporadora';
 import { apiConsole } from './console';
 import { atualizarIndices } from './indices';
 import { avisarConclusao, rotinaCronograma } from './cronograma';
@@ -103,10 +103,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   if (caminho === '/api/indices/atualizar') {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!token) return erro('Faça login novamente.', 401);
-    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
+    const comoUsuario = clienteDoUsuario(req, env, token);
     const { data: admin } = await comoUsuario.rpc('eh_admin');
     if (admin !== true) return erro('Somente o administrador atualiza os índices.', 403);
     return json(await atualizarIndices(env));
@@ -116,16 +113,15 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   if (caminho === '/api/cronograma/avisar') {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!token || !env.SUPABASE_SECRET_KEY) return erro('Faça login novamente.', 401);
-    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
+    const comoUsuario = clienteDoUsuario(req, env, token);
     const { data: admin } = await comoUsuario.rpc('eh_admin');
     if (admin !== true) return erro('Somente o administrador.', 403);
     const projeto = String(corpo.projeto_id ?? '');
     const concluida = Number(corpo.concluida);
     const liberadas = Array.isArray(corpo.liberadas) ? (corpo.liberadas as unknown[]).map(Number).filter(Number.isFinite).slice(0, 50) : [];
     if (!/^[0-9a-f-]{36}$/.test(projeto) || !Number.isFinite(concluida)) return erro('Dados inválidos.', 400);
+    const { data: meu } = await comoUsuario.rpc('crono_projeto_da_minha', { p_projeto: projeto });
+    if (meu !== true) return erro('Projeto não encontrado.', 404);
     const adm = createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
     return json(await avisarConclusao(env, adm, projeto, concluida, liberadas));
   }
@@ -135,10 +131,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   if (caminho === '/api/documentos/link') {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!token) return erro('Faça login novamente.', 401);
-    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
+    const comoUsuario = clienteDoUsuario(req, env, token);
     const { data: arquivo, error } = await comoUsuario.rpc('registrar_visualizacao', { p_documento: String(corpo.documento_id || '') });
     if (error || !arquivo) return erro('Você não tem acesso a este documento.', 403);
     const { data: link, error: eLink } = await adm.storage.from('documentos').createSignedUrl(String(arquivo), 60);
@@ -151,14 +144,13 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     if (!env.CLOUDCONVERT_API_KEY) return erro('Conversão para PDF não configurada.', 501);
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!token) return erro('Faça login novamente.', 401);
-    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
+    const comoUsuario = clienteDoUsuario(req, env, token);
     const { data: equipe } = await comoUsuario.rpc('eh_equipe');
     if (equipe !== true) return erro('Somente a equipe de vendas converte documentos.', 403);
     const docx = String(corpo.caminho_docx || '');
     if (!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.docx$/i.test(docx)) return erro('Arquivo inválido.');
+    const { data: minha } = await comoUsuario.rpc('pasta_da_minha', { p_pasta: docx.split('/')[0] });
+    if (minha !== true) return erro('Arquivo não encontrado.', 404);
     const { data: link, error: eLink } = await adm.storage.from('contratos').createSignedUrl(docx, 300);
     if (eLink || !link) return erro('Arquivo não encontrado.', 404);
     let pdf: ArrayBuffer;
@@ -199,10 +191,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
   if (caminho === '/api/documentos/pacote') {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     if (!token) return erro('Faça login novamente.', 401);
-    const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
+    const comoUsuario = clienteDoUsuario(req, env, token);
     const { data: docs, error } = await comoUsuario.rpc('registrar_download', { p_pasta: String(corpo.pasta_id || '') });
     if (error) return erro('Somente a equipe de vendas pode baixar todos os documentos.', 403);
     const lista = (docs ?? []) as { caminho: string; nome_arquivo: string; sigla: string; nome_pessoa: string; codigo: string; cliente: string }[];
@@ -418,7 +407,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
     if (error) return erro(/cpf/i.test(error.message) ? 'Esse CPF já está em outro login ou não é válido.' : 'Não foi possível trocar o perfil.');
     // gestor que deixa a imobiliária deixa de ser o responsável por ela
     if (antes.papel === 'imobiliaria' && (papel !== 'imobiliaria' || antes.imobiliaria_id !== imobiliaria_id)) {
-      await adm.from('imobiliarias').update({ responsavel_id: null }).eq('responsavel_id', user_id);
+      await adm.from('imobiliarias').update({ responsavel_id: null }).eq('responsavel_id', user_id).eq('incorporadora_id', quem.incorporadora_id);
     }
     return json({ ok: true });
   }
@@ -454,10 +443,7 @@ async function lerDocumentos(req: Request, env: Env, url: URL): Promise<Response
   if (!token) return erro('Faça login novamente.', 401);
   const tamanho = Number(req.headers.get('content-length') || 0);
   if (!tamanho || tamanho > LIMITE_LEITURA) return erro('Os documentos passam do limite de 30 MB por leitura.', 413);
-  const comoUsuario = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
+  const comoUsuario = clienteDoUsuario(req, env, token);
   // o banco confere: login da equipe + proposta aprovada nesta pasta
   const { error } = await comoUsuario.rpc('documentos_para_leitura', { p_pasta: url.searchParams.get('pasta') || '' });
   if (error) return erro(error.message === 'PROPOSTA_NAO_APROVADA' ? 'A leitura só fica disponível depois da proposta aprovada.' : 'Somente a equipe de vendas pode usar a leitura com IA.', 403);

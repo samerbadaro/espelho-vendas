@@ -1,4 +1,7 @@
 -- Testes de 105 (alçadas), 106 (fila de escolha) e 107 (painéis).
+-- a 139 fechou tabelas_series para usuários; aqui ela só serve de base para montar o fluxo da proposta de teste
+grant select on public.tabelas_series to authenticated;
+create policy so_no_teste on public.tabelas_series for select to authenticated using (true);
 -- Banco de teste local, depois de todas as migrações.
 \set ON_ERROR_STOP 0
 \pset tuples_only on

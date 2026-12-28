@@ -5,7 +5,7 @@
  * as ações por /api/d4sign. O webhook (/api/d4sign/webhook) só usa o UUID para consultar a
  * própria D4Sign (e confere o HMAC quando D4SIGN_HMAC existe).
  */
-import { vinculoDoChamador } from './incorporadora';
+import { pastaDaIncorporadora, vinculoDoChamador } from './incorporadora';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { quemAssinaLinha } from '../src/contrato/pinos';
 import { PDFDocument } from 'pdf-lib';
@@ -196,6 +196,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       const idsF = (Array.isArray(corpo.fixos) ? corpo.fixos : []).map(String);
       if (!idsC.length) return erro('Escolha os documentos do envelope.');
       if (!proposta) return erro('Atualize a página e tente de novo (falta a proposta do envelope).');
+      if (!(await pastaDaIncorporadora(adm, pasta, perfil.incorporadora_id))) return erro('Pasta não encontrada.', 404);
       // um envelope em andamento por unidade (proposta): o mesmo cliente pode ter outra unidade em assinatura
       const { data: ativo } = await adm.from('envelopes').select('id').eq('proposta_id', proposta).in('status', ['preparado', 'enviado']).maybeSingle();
       if (ativo) return erro('Esta unidade já tem um envelope em andamento.');
@@ -204,7 +205,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       if (contratos.length !== idsC.length || contratos.some((c) => c.pasta_id !== pasta || c.proposta_id !== proposta || c.cancelado_em)) return erro('Documento inválido para este envelope.');
       if (contratos.some((c) => c.validacao !== 'validado')) return erro('Valide todos os documentos antes de montar o envelope.');
       if (contratos.some((c) => c.assinatura === 'assinado')) return erro('Há documento já assinado na seleção.');
-      const { data: fs } = idsF.length ? await adm.from('contrato_anexos_fixos').select('*').in('id', idsF).eq('ativo', true) : { data: [] };
+      const { data: fs } = idsF.length ? await adm.from('contrato_anexos_fixos').select('*, empreendimentos!inner(incorporadora_id)').in('id', idsF).eq('ativo', true).eq('empreendimentos.incorporadora_id', perfil.incorporadora_id) : { data: [] };
       const fixos = (fs ?? []) as { id: string; nome: string; caminho: string; arquivo: string | null; ordem: number }[];
 
       // ordem do envelope: Carta Proposta, Contrato de Intermediação (quando houver), Quadro Resumo,
@@ -292,7 +293,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
     }
 
     const { data: e } = await adm.from('envelopes').select('*').eq('id', String(corpo.envelope || '')).maybeSingle<Envelope>();
-    if (!e) return erro('Envelope não encontrado.', 404);
+    if (!e || !(await pastaDaIncorporadora(adm, e.pasta_id, perfil.incorporadora_id))) return erro('Envelope não encontrado.', 404);
 
     if (acao === 'previa') {
       const tipo = corpo.zip ? 'ZIP' : 'PDF';
