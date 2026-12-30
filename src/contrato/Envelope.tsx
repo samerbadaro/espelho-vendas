@@ -328,7 +328,9 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
         <div className="acoes">
           <button type="button" className="botao" disabled={!!ocupado} onClick={async () => {
             const r = await executar('Atualizando…', { acao: 'sincronizar', envelope: ativo.id });
-            if (r) avisar(`${r.assinados ?? 0} de ${r.total ?? 0} assinaturas concluídas.`);
+            if (!r) return;
+            const fora = ((r as { naoIdentificados?: { contato: string; assinou: boolean }[] }).naoIdentificados ?? []);
+            avisar(`${r.assinados ?? 0} de ${r.total ?? 0} assinaturas concluídas na D4Sign.${fora.length ? ` Não corresponde a ninguém da lista abaixo: ${fora.map((x) => `${x.contato}${x.assinou ? ' (já assinou)' : ''}`).join(', ')}.` : ''}`, fora.length ? 'erro' : undefined);
           }}><RefreshCw size={16} /> Atualizar status</button>
           <button type="button" className="botao" disabled={!!ocupado} onClick={async () => {
             if (await confirmar({ titulo: 'Cancelar o envelope?', texto: 'Os links deixam de valer e os documentos voltam para edição. Para seguir, monte um novo envelope.', confirmar: 'Cancelar envelope', perigo: true }))

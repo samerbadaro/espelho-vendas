@@ -10,7 +10,7 @@ import { ir } from '../util';
 import { FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 import { nomesDasPastas } from '../proposta/dadosProposta';
 
-interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null }
+interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null; atualizado_em?: string | null }
 interface Envelope {
   id: string; pasta_id: string; proposta_id: string | null; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado';
   criado_em: string; enviado_em: string | null; assinado_em: string | null; cancelado_em: string | null;
@@ -54,22 +54,30 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
 
   /** Consulta a D4Sign para cada envelope em assinatura (uma chamada por envelope). */
   async function atualizarTodos() {
-    const alvo = (envs ?? []).filter((x) => x.status === 'enviado');
+    // primeiro os que estão há mais tempo sem atualizar: a D4Sign aceita 10 chamadas por hora, e assim todos têm a sua vez
+    const ultima = (id: string) => ass.filter((a) => a.envelope_id === id).map((a) => a.atualizado_em ?? '').sort().pop() ?? '';
+    const alvo = (envs ?? []).filter((x) => x.status === 'enviado').sort((a, b) => ultima(a.id).localeCompare(ultima(b.id)));
     if (!alvo.length) { setAviso('Nenhum envelope em assinatura para atualizar.'); return; }
     setAviso('');
     const { data } = await supabase.auth.getSession();
     let ok = 0;
+    const falhas: string[] = [];
+    let parou = '';
     for (const [i, x] of alvo.entries()) {
       setAtualizando(`Atualizando ${i + 1} de ${alvo.length}…`);
       const r = await fetch('/api/d4sign', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
         body: JSON.stringify({ acao: 'sincronizar', envelope: x.id }),
-      }).then((y) => y.json().catch(() => ({ erro: 'Resposta inválida do servidor.' })), () => ({ erro: 'Sem conexão com o servidor.' })) as { erro?: string };
-      if (r.erro) { setAviso(`${ok} de ${alvo.length} atualizado(s). Parou em um envelope: ${r.erro}`); break; }
+      }).then((y) => y.json().catch(() => ({ erro: 'Resposta inválida do servidor.' })), () => ({ erro: 'Sem conexão com o servidor.' })) as { erro?: string; naoIdentificados?: { contato: string; assinou: boolean }[] };
+      const un = `Unidade ${x.propostas?.unidades?.numero ?? '—'}`;
+      // só o limite da D4Sign ou a falta de conexão param a fila; erro num envelope não impede os outros
+      if (r.erro && /limitou|Sem conexão/.test(r.erro)) { parou = `Faltaram: ${alvo.slice(i).map((y) => y.propostas?.unidades?.numero ?? '—').join(', ')}. ${r.erro}`; break; }
+      if (r.erro) { falhas.push(`${un}: ${r.erro}`); continue; }
       ok++;
+      if (r.naoIdentificados?.length) falhas.push(`${un}: na D4Sign há assinante que não está na nossa lista (${r.naoIdentificados.map((y) => `${y.contato}${y.assinou ? ', já assinou' : ''}`).join('; ')}).`);
     }
-    if (ok === alvo.length) setAviso(`${ok} envelope(s) atualizado(s) com a D4Sign.`);
+    setAviso([`${ok} de ${alvo.length} envelope(s) atualizado(s) com a D4Sign.`, ...falhas, parou].filter(Boolean).join(' '));
     setAtualizando('');
     setVersao((v) => v + 1);
   }
@@ -79,7 +87,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
       const [{ data: e, error }, { data: a }] = await Promise.all([
         supabase.from('envelopes').select('id, pasta_id, proposta_id, status, criado_em, enviado_em, assinado_em, cancelado_em, pastas(comprador_nome, tipo_pessoa, empresa_razao_social, imobiliarias(nome)), propostas(codigo, pasta2_id, unidades(numero))')
           .order('criado_em', { ascending: false }).limit(1000),
-        supabase.from('envelope_assinantes').select('envelope_id, ordem, papel, nome, email, assinado, assinado_em').order('ordem').limit(10000),
+        supabase.from('envelope_assinantes').select('envelope_id, ordem, papel, nome, email, assinado, assinado_em, atualizado_em').order('ordem').limit(10000),
       ]);
       if (error) { setErro(error.message); return; }
       // um envelope por pasta: o mais recente (os cancelados antigos ficam só no filtro)
