@@ -1,12 +1,16 @@
 // Publicação da PRODUÇÃO do Gestor SV no Cloudflare (branch "gestorsv"). Build: npm run build:gestorsv
 // Endereços: um por incorporadora, como custom_domain. NÃO usar a rota curinga *.gestorsv.com.br/*:
 // no Cloudflare a rota passa na frente dos custom domains e tomaria o teste.gestorsv.com.br.
-// Para trazer sim. e console. do teste: tirar de wrangler.v2.jsonc, publicar, e só então incluir aqui.
+// Um endereço só pode estar em um site: não repetir em wrangler.v2.jsonc (a última publicação leva o endereço).
 {
   "name": "gestorsv",
   "main": "worker/index.ts",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,  // endereço provisório para a conferência; desligar quando os endereços próprios entrarem
+  "routes": [
+    { "pattern": "console.gestorsv.com.br", "custom_domain": true },  // Console Gestor SV
+    { "pattern": "sim.gestorsv.com.br", "custom_domain": true }       // SIM
+  ],
   "build": { "command": "npm run build:gestorsv" },
   "triggers": { "crons": ["* * * * *"] },  // a cada minuto: fila da D4Sign, leads e pacotes assinados; de 6 em 6 horas, índices e cronograma
   "assets": {

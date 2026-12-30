@@ -55,7 +55,7 @@ Gestor SV (várias incorporadoras, um sistema só; separado do Duo Haus):
 | | Teste | Produção |
 | --- | --- | --- |
 | Branch | `v2-proposta` | `gestorsv` |
-| Site | teste.gestorsv.com.br (sim. e console. ainda aqui) | endereço provisório workers.dev até a troca |
+| Site | teste.gestorsv.com.br (Console de teste em /console) | console.gestorsv.com.br e um endereço por incorporadora (sim.gestorsv.com.br) |
 | Worker Cloudflare | `espelho-vendas-v2` (`wrangler.v2.jsonc`) | `gestorsv` (`wrangler.gestorsv.jsonc`) |
 | Supabase | `yntdnpuokozhhytdknnm` | `estpokpnmmacnifoumsg` (`producao`; mudança só com o ok do Samer) |
 
