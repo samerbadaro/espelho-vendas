@@ -486,9 +486,14 @@ function blocoPagamentoQuadro(e: Escritor) {
 /** Item 9.3: comissão paga diretamente pelo comprador (imobiliária e coordenação de vendas). */
 function blocoComissaoQuadro(e: Escritor) {
   const total = e.ctx.comissao.filter((c) => c.nome || c.valor).reduce((t, c) => t + Number(c.valor || 0), 0);
+  // sem intermediação: a cláusula 9 fica só com esta declaração e o quadro com traços (o 9.1 e o 9.2 do modelo não saem)
+  if (e.ctx.semIntermediacao) {
+    e.para('9.1 – Não houve intermediação imobiliária no presente negócio, não sendo devida comissão de corretagem.');
+    blocoComissao(e);
+    return;
+  }
   e.para('9.3 – Em atendimento ao art. 35-A, inciso III, da Lei nº 4.591/64:');
-  if (e.ctx.semIntermediacao) e.para('Não houve intermediação imobiliária no presente negócio, não sendo devida comissão de corretagem.', { recuo: 8 });
-  else e.para(`(X) a) A comissão devida, no valor de ${valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
+  e.para(`(X) a) A comissão devida, no valor de ${valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
   blocoComissao(e);
 }
 
@@ -570,6 +575,7 @@ async function montar(tipo: TipoDocumento, ctx: ContextoContrato) {
   for (const bruto of modelo.split(/\n\s*\n/)) {
     const p = bruto.trim();
     if (!p) continue;
+    if (ctx.semIntermediacao && tipo === 'quadro_resumo' && /^9\.[12] –/.test(p)) continue;
     if (p.startsWith('@')) { BLOCOS[p.slice(1)]?.(e); continue; }
     if (p.startsWith('== ')) { e.para(p.slice(3), { negrito: true, antes: 2.5, depois: 1.6, secao: true }); continue; }
     if (p.startsWith('= ')) { e.para(p.slice(2), { negrito: true, centro: true, tam: 11, depois: 3 }); continue; }
