@@ -23,6 +23,8 @@ const json = (dados: unknown, status = 200) =>
   new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 const erro = (mensagem: string, status = 400) => json({ erro: mensagem }, status);
 class ErroD4 extends Error {}
+/** A cota de chamadas por hora acabou: a chamada não foi feita, dá para repetir depois. */
+class ErroLimite extends ErroD4 {}
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const base = (env: EnvD4) => (env.D4SIGN_AMBIENTE === 'producao' ? 'https://secure.d4sign.com.br/api/v1' : 'https://sandbox.d4sign.com.br/api/v1');
@@ -30,6 +32,11 @@ const base = (env: EnvD4) => (env.D4SIGN_AMBIENTE === 'producao' ? 'https://secu
 async function d4(env: EnvD4, caminho: string, init: RequestInit = {}) {
   const sep = caminho.includes('?') ? '&' : '?';
   const url = `${base(env)}${caminho}${sep}tokenAPI=${encodeURIComponent(env.D4SIGN_TOKEN!)}&cryptKey=${encodeURIComponent(env.D4SIGN_CRYPTKEY ?? '')}`;
+  // registra a chamada (sem dados do documento) para a fila de envio saber quanto resta da cota da hora
+  if (env.SUPABASE_SECRET_KEY) {
+    await createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+      .from('d4sign_chamadas').insert({ etapa: caminho.split('?')[0].split('/').pop() }).then(() => null, () => null);
+  }
   const r = await fetch(url, { ...init, headers: { accept: 'application/json', ...(init.body && !(init.body instanceof FormData) ? { 'content-type': 'application/json' } : {}), ...(init.headers ?? {}) } });
   const txt = await r.text();
   let j: unknown;
@@ -38,7 +45,7 @@ async function d4(env: EnvD4, caminho: string, init: RequestInit = {}) {
     const m = (j as { mensagem_pt?: string; message?: string; error?: string })?.mensagem_pt || (j as { error?: string })?.error || (j as { message?: string })?.message || `erro ${r.status}`;
     if (r.status === 429 || /tempo limite|time limit|rate limit|too many/i.test(m)) {
       console.log('D4Sign limite', r.status, caminho.split('?')[0]);
-      throw new ErroD4('A D4Sign limitou as chamadas desta chave de API por um tempo. Aguarde cerca de uma hora e tente de novo; o envelope continua montado.');
+      throw new ErroLimite('A D4Sign limitou as chamadas desta chave de API por um tempo. Aguarde cerca de uma hora e tente de novo; o envelope continua montado.');
     }
     const etapa = caminho.split('?')[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, '…');
     console.log('D4Sign erro', r.status, etapa, txt.slice(0, 500));
@@ -52,7 +59,7 @@ async function d4(env: EnvD4, caminho: string, init: RequestInit = {}) {
 interface DocEnv { tipo: 'contrato' | 'fixo'; id: string; nome: string; versao?: number; arquivo: string; d4sign_uuid?: string | null; /** página onde o documento começa no PDF único */ pagina_inicial?: number }
 interface Envelope {
   id: string; pasta_id: string; proposta_id: string | null; d4sign_uuid: string | null; status: string; documentos: DocEnv[];
-  manual?: boolean; caminho_envio?: string | null;
+  manual?: boolean; caminho_envio?: string | null; nome_envio?: string | null;
 }
 
 /** Leva o envelope ao espelho: enviado → Contrato em assinatura; assinado → Vendida; cancelado → Proposta recebida. */
@@ -254,41 +261,19 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       const bytes = await unico.save();
       const limposDe = (ds: DocEnv[]) => ds.map(({ tipo, id, nome, versao, arquivo, d4sign_uuid, pagina_inicial }) => ({ tipo, id, nome, versao, arquivo, d4sign_uuid, pagina_inicial }));
 
-      // envio manual: o PDF fica no sistema para baixar e subir no painel da D4Sign (nenhuma chamada à API aqui)
-      if (corpo.manual === true) {
-        const caminhoEnvio = `${pasta}/envelope-manual-${Date.now()}.pdf`;
-        const up = await adm.storage.from('contratos').upload(caminhoEnvio, bytes, { contentType: 'application/pdf', upsert: true });
-        if (up.error) return erro('Não foi possível guardar o PDF do envelope. Tente de novo.', 500);
-        const { data: env_, error: errEnv } = await adm.from('envelopes').insert({
-          pasta_id: pasta, proposta_id: proposta, documentos: limposDe(docs), criado_por: email, manual: true, caminho_envio: caminhoEnvio, nome_envio: nomeEnvelope,
-        }).select('id').single();
-        if (errEnv || !env_) return erro(`Não foi possível registrar o envelope (${errEnv?.message ?? 'sem retorno'}).`, 500);
-        await adm.from('contratos').update({ assinatura: 'preparado' }).in('id', idsC);
-        await historico(adm, pasta, 'Envelope preparado para envio manual pela D4Sign', { documentos: docs.map((d) => d.nome) }, email);
-        return json({ ok: true, envelope: env_.id });
-      }
-
-      const uuidCofre = await cofre(env, adm);
-      const fd = new FormData();
-      fd.append('file', new File([bytes], nomeEnvelope, { type: 'application/pdf' }));
-      const principal = (await d4(env, `/documents/${uuidCofre}/upload`, { method: 'POST', body: fd })) as { uuid?: string };
-      if (!principal.uuid) throw new ErroD4('A D4Sign não devolveu o identificador do documento.');
-      for (const d of docs) d.d4sign_uuid = principal.uuid;
-      const origem = new URL(req.url).origin;
-      const falhaAviso = await d4(env, `/documents/${principal.uuid}/webhooks`, { method: 'POST', body: JSON.stringify({ url: `${origem}/api/d4sign/webhook` }) })
-        .then(() => null, (x: unknown) => (x instanceof Error ? x.message : String(x)));
-      const limpos = limposDe(docs);
+      // o PDF fica no sistema: conferir e descartar não gastam chamadas da D4Sign. Ele sobe para lá na hora do envio
+      // (ou pela mão da equipe, no envio manual)
+      const manual = corpo.manual === true;
+      const caminhoEnvio = `${pasta}/envelope-${manual ? 'manual-' : ''}${Date.now()}.pdf`;
+      const up = await adm.storage.from('contratos').upload(caminhoEnvio, bytes, { contentType: 'application/pdf', upsert: true });
+      if (up.error) return erro('Não foi possível guardar o PDF do envelope. Tente de novo.', 500);
       const { data: env_, error: errEnv } = await adm.from('envelopes').insert({
-        pasta_id: pasta, proposta_id: proposta, d4sign_uuid: principal.uuid, documentos: limpos, criado_por: email,
+        pasta_id: pasta, proposta_id: proposta, documentos: limposDe(docs), criado_por: email, manual, caminho_envio: caminhoEnvio, nome_envio: nomeEnvelope,
       }).select('id').single();
-      if (errEnv || !env_) {
-        await historico(adm, pasta, 'Envelope não registrado no sistema', { erro: errEnv?.message ?? 'sem retorno', d4sign: principal.uuid }, email).catch(() => null);
-        return erro(`O arquivo subiu para a D4Sign, mas o sistema não conseguiu registrar o envelope (${errEnv?.message ?? 'sem retorno'}). Cancele o documento "${principal.uuid}" no cofre da D4Sign e avise o suporte.`, 500);
-      }
+      if (errEnv || !env_) return erro(`Não foi possível registrar o envelope (${errEnv?.message ?? 'sem retorno'}).`, 500);
       await adm.from('contratos').update({ assinatura: 'preparado' }).in('id', idsC);
-      await historico(adm, pasta, 'Envelope montado na D4Sign', { documentos: limpos.map((d) => d.nome) }, email);
-      if (falhaAviso) await historico(adm, pasta, 'Aviso automático de assinaturas não registrado na D4Sign', { erro: falhaAviso }, email);
-      return json({ ok: true, envelope: env_?.id });
+      await historico(adm, pasta, manual ? 'Envelope preparado para envio manual pela D4Sign' : 'Envelope montado', { documentos: docs.map((d) => d.nome) }, email);
+      return json({ ok: true, envelope: env_.id });
     }
 
     const { data: e } = await adm.from('envelopes').select('*').eq('id', String(corpo.envelope || '')).maybeSingle<Envelope>();
@@ -303,6 +288,12 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
 
     if (acao === 'descartar') {
       if (e.status !== 'preparado') return erro('Só dá para descartar antes de enviar aos assinantes.');
+      // na fila: sai dela antes; se o envio já começou, não dá mais para descartar
+      const { data: saiu, error: errFila } = await adm.from('envelope_fila').update({ situacao: 'retirado' }).eq('envelope_id', e.id).neq('situacao', 'enviando').select('envelope_id');
+      if (!errFila && !saiu?.length) {
+        const { data: indo } = await adm.from('envelope_fila').select('envelope_id').eq('envelope_id', e.id).maybeSingle();
+        if (indo) return erro('O envio deste envelope está em andamento. Aguarde um minuto e atualize a página.');
+      }
       if (e.d4sign_uuid) await d4(env, `/documents/${e.d4sign_uuid}/cancel`, { method: 'POST', body: JSON.stringify({ comment: 'Descartado antes do envio (ajuste).' }) }).catch(() => null);
       await adm.from('envelopes').update({ status: 'cancelado', cancelado_em: new Date().toISOString(), cancelado_por: email }).eq('id', e.id);
       const ids = idsContratos(e);
@@ -352,43 +343,24 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       if (!lista.length) return erro('Informe os assinantes.');
       if (lista.some((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((a.email || '').trim()))) return erro('Todo assinante precisa de um e-mail válido.');
       if (lista.some((a) => a.canal === 'whatsapp' && telefone(a.whatsapp || '').length < 13)) return erro('Informe o WhatsApp com DDD de quem vai receber por WhatsApp.');
-      const ordenada = [...lista].sort((a, b) => Number(a.ordem) - Number(b.ordem));
-      const signers = ordenada.map((a) => ({
-        email: a.email.trim().toLowerCase(), act: a.testemunha ? '5' : '1', foreign: '0', certificadoicpbr: '0', assinatura_presencial: '0',
-        ...(a.canal === 'whatsapp' ? { whatsapp_number: telefone(a.whatsapp || '') } : {}),
-      }));
-      const r = (await d4(env, `/documents/${e.d4sign_uuid}/createlist`, { method: 'POST', body: JSON.stringify({ signers }) })) as unknown;
-      const devolvidos = (Array.isArray(r) ? r : Array.isArray((r as { message?: unknown })?.message) ? (r as { message: unknown[] }).message : []) as { key_signer?: string; email?: string }[];
-      // uma chave por assinante, mesmo quando dois usam o mesmo e-mail (casal)
-      const sobra = [...devolvidos];
-      const chaves = ordenada.map((a) => {
-        const k = sobra.findIndex((d) => mesmoContato({ email: a.email, whatsapp: a.canal === 'whatsapp' ? a.whatsapp ?? null : null }, d.email));
-        return k < 0 ? null : sobra.splice(k, 1)[0].key_signer ?? null;
+      const { data: antes, error: errFila } = await adm.from('envelope_fila').select('situacao, etapa').eq('envelope_id', e.id).maybeSingle();
+      if (errFila) return erro('A fila de envio ainda não foi instalada no banco. Avise o administrador (migração 082).', 500);
+      if (antes?.situacao === 'enviando' || antes?.situacao === 'aguardando') return erro('Este envelope já está na fila de envio.');
+      // envelope montado antes da fila: já está na D4Sign, com o aviso automático cadastrado
+      const etapa = (antes?.etapa ?? (e.d4sign_uuid ? 'aviso' : null)) as EtapaEnvio | null;
+      const jaCadastrou = etapa === 'assinantes' || etapa === 'posicoes';
+      const { error: errPor } = await adm.from('envelope_fila').upsert({
+        envelope_id: e.id, ordem: Date.now() * 1000, situacao: 'aguardando', etapa, erro: null, origem: new URL(req.url).origin,
+        entrou_em: new Date().toISOString(), entrou_por: email, iniciado_em: null, em_ordem: corpo.emOrdem !== false, mensagem: String(corpo.mensagem || '').slice(0, 500),
+        // assinantes já cadastrados na D4Sign não mudam ao tentar de novo (para trocar, descarte e monte outro)
+        ...(jaCadastrou ? {} : { assinantes: [...lista].sort((a, b) => Number(a.ordem) - Number(b.ordem)) }),
       });
-      // resposta sem e-mail reconhecível: vale a ordem do cadastro (quem ficou sem chave recebe as que sobraram)
-      if (chaves.filter((k) => !k).length === sobra.length) chaves.forEach((k, i) => { if (!k) chaves[i] = sobra.shift()?.key_signer ?? null; });
-      await adm.from('envelope_assinantes').delete().eq('envelope_id', e.id);
-      await adm.from('envelope_assinantes').insert(ordenada.map((a, i) => ({
-        envelope_id: e.id, ordem: Number(a.ordem) || i + 1, papel: a.papel, nome: a.nome, email: a.email.trim().toLowerCase(),
-        whatsapp: a.canal === 'whatsapp' ? telefone(a.whatsapp || '') : null, canal: a.canal === 'whatsapp' ? 'whatsapp' : 'email',
-        key_signer: chaves[i],
-      })));
-      // posiciona cada assinatura na linha certa dos documentos gerados pelo sistema (o nome da linha = o nome do assinante)
-      const pinos = await pinosDoEnvelope(adm, e, ordenada);
-      if (pinos.length) {
-        await d4(env, `/documents/${e.d4sign_uuid}/addpins`, { method: 'POST', body: JSON.stringify({ pins: pinos }) })
-          .catch((x) => historico(adm, e.pasta_id, 'Posição das assinaturas não aplicada', { erro: (x as Error).message }, email));
-      }
-      await d4(env, `/documents/${e.d4sign_uuid}/sendtosigner`, {
-        method: 'POST', body: JSON.stringify({ skip_email: '0', workflow: corpo.emOrdem === false ? '0' : '1', message: String(corpo.mensagem || '').slice(0, 500) }),
-      });
-      const agora = new Date().toISOString();
-      await adm.from('envelopes').update({ status: 'enviado', enviado_em: agora }).eq('id', e.id);
-      await espelho(adm, e, 'enviado', email);
-      const ids = idsContratos(e);
-      if (ids.length) await adm.from('contratos').update({ assinatura: 'enviado', enviado_assinatura_em: agora }).in('id', ids);
-      await historico(adm, e.pasta_id, 'Envelope enviado para assinatura', { assinantes: ordenada.length, documentos: e.documentos.length }, email);
-      return json({ ok: true });
+      if (errPor) return erro('Não foi possível colocar o envelope na fila de envio.', 500);
+      const r = await processarFila(env, adm, e.id);
+      if (r === 'enviado') return json({ ok: true, enviado: true });
+      if (r && typeof r === 'object') return erro(r.erro, 502);
+      await historico(adm, e.pasta_id, 'Envelope na fila de envio para a D4Sign', {}, email);
+      return json({ ok: true, naFila: true });
     }
 
     if (acao === 'sincronizar') return json({ ok: true, ...(await sincronizar(env, adm, e, email)) });
@@ -419,6 +391,128 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
   } catch (x) {
     return erro(x instanceof ErroD4 ? x.message : 'Não foi possível falar com a D4Sign agora.', 502);
   }
+}
+
+type AssinanteFila = { papel: string; nome: string; email: string; whatsapp?: string; canal?: string; ordem: number; testemunha?: boolean };
+type EtapaEnvio = 'subiu' | 'aviso' | 'assinantes' | 'posicoes';
+interface Fila { envelope_id: string; etapa: EtapaEnvio | null; assinantes: AssinanteFila[]; em_ordem: boolean; mensagem: string | null; origem: string; entrou_por: string | null }
+
+/** Rotina de 1 em 1 minuto: envia o próximo da fila, se houver cota. */
+export async function rotinaFilaD4Sign(env: EnvD4) {
+  if (!env.D4SIGN_TOKEN || !env.SUPABASE_SECRET_KEY) return;
+  await processarFila(env, createClient(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } }), null);
+}
+
+/** Reserva o próximo da fila no banco (um por vez, com cota para o envio inteiro) e envia. Nulo: nada saiu agora. */
+async function processarFila(env: EnvD4, adm: SupabaseClient, envelope: string | null): Promise<'enviado' | { erro: string } | null> {
+  const { data } = await adm.rpc('fila_d4sign_proximo', { p_envelope: envelope });
+  const f = ((data ?? []) as Fila[])[0];
+  if (!f) return null;
+  const gravar = (campos: Record<string, unknown>) => adm.from('envelope_fila').update(campos).eq('envelope_id', f.envelope_id);
+  const { data: e } = await adm.from('envelopes').select('*').eq('id', f.envelope_id).maybeSingle<Envelope>();
+  if (!e || e.status !== 'preparado') { await gravar({ situacao: 'retirado' }); return null; }
+  try {
+    await enviarEnvelope(env, adm, e, f);
+    await gravar({ situacao: 'enviado', enviado_em: new Date().toISOString(), erro: null });
+    return 'enviado';
+  } catch (x) {
+    if (x instanceof ErroLimite) {
+      // a cota acabou antes do previsto: volta para o mesmo lugar da fila e continua de onde parou
+      await gravar({ situacao: 'aguardando' });
+      await adm.from('fila_d4sign_config').update({ pausa_ate: new Date(Date.now() + 30 * 60_000).toISOString() }).eq('id', 1);
+      return null;
+    }
+    const m = x instanceof ErroD4 ? x.message : 'Não foi possível falar com a D4Sign.';
+    await gravar({ situacao: 'erro', erro: m });
+    await historico(adm, e.pasta_id, 'Envio para a D4Sign não concluído', { erro: m }, f.entrou_por).catch(() => null);
+    return { erro: m };
+  }
+}
+
+/** Envio completo (5 chamadas). Cada etapa concluída fica gravada: ao continuar, nada se repete na D4Sign. */
+async function enviarEnvelope(env: EnvD4, adm: SupabaseClient, e: Envelope, f: Fila) {
+  const email = f.entrou_por;
+  const ETAPAS: EtapaEnvio[] = ['subiu', 'aviso', 'assinantes', 'posicoes'];
+  let feita = f.etapa ? ETAPAS.indexOf(f.etapa) : -1;
+  const falta = (x: EtapaEnvio) => ETAPAS.indexOf(x) > feita;
+  const concluida = async (x: EtapaEnvio) => {
+    feita = ETAPAS.indexOf(x);
+    const { error } = await adm.from('envelope_fila').update({ etapa: x }).eq('envelope_id', e.id);
+    if (error) throw new ErroD4('Não foi possível gravar o andamento do envio. Confira no painel da D4Sign antes de tentar de novo.');
+  };
+  // problema que não impede o envio: registra e segue; limite de chamadas: para e continua depois
+  const tolerar = (acao: string) => (x: unknown) => {
+    if (x instanceof ErroLimite) throw x;
+    return historico(adm, e.pasta_id, acao, { erro: x instanceof Error ? x.message : String(x) }, email);
+  };
+
+  if (falta('subiu')) {
+    if (!e.caminho_envio) throw new ErroD4('O PDF do envelope não foi encontrado. Descarte e monte de novo.');
+    const { data: arq } = await adm.storage.from('contratos').download(e.caminho_envio);
+    if (!arq) throw new ErroD4('Não foi possível ler o PDF do envelope. Tente de novo.');
+    const fd = new FormData();
+    fd.append('file', new File([await arq.arrayBuffer()], e.nome_envio || 'Contrato.pdf', { type: 'application/pdf' }));
+    const doc = (await d4(env, `/documents/${await cofre(env, adm)}/upload`, { method: 'POST', body: fd })) as { uuid?: string };
+    if (!doc.uuid) throw new ErroD4('A D4Sign não devolveu o identificador do documento.');
+    e.d4sign_uuid = doc.uuid;
+    e.documentos = e.documentos.map((d) => ({ ...d, d4sign_uuid: doc.uuid }));
+    const { error } = await adm.from('envelopes').update({ d4sign_uuid: doc.uuid, documentos: e.documentos }).eq('id', e.id);
+    if (error) throw new ErroD4(`O arquivo subiu para a D4Sign, mas o sistema não conseguiu registrar. Cancele o documento "${doc.uuid}" no cofre da D4Sign e tente de novo.`);
+    await concluida('subiu');
+  }
+  if (falta('aviso')) {
+    await d4(env, `/documents/${e.d4sign_uuid}/webhooks`, { method: 'POST', body: JSON.stringify({ url: `${f.origem}/api/d4sign/webhook` }) })
+      .catch(tolerar('Aviso automático de assinaturas não registrado na D4Sign'));
+    await concluida('aviso');
+  }
+  const ordenada = f.assinantes;
+  if (falta('assinantes')) {
+    const signers = ordenada.map((a) => ({
+      email: a.email.trim().toLowerCase(), act: a.testemunha ? '5' : '1', foreign: '0', certificadoicpbr: '0', assinatura_presencial: '0',
+      ...(a.canal === 'whatsapp' ? { whatsapp_number: telefone(a.whatsapp || '') } : {}),
+    }));
+    const r = (await d4(env, `/documents/${e.d4sign_uuid}/createlist`, { method: 'POST', body: JSON.stringify({ signers }) })) as unknown;
+    await concluida('assinantes');
+    const devolvidos = (Array.isArray(r) ? r : Array.isArray((r as { message?: unknown })?.message) ? (r as { message: unknown[] }).message : []) as { key_signer?: string; email?: string }[];
+    // uma chave por assinante, mesmo quando dois usam o mesmo e-mail (casal)
+    const sobra = [...devolvidos];
+    const chaves = ordenada.map((a) => {
+      const k = sobra.findIndex((d) => mesmoContato({ email: a.email, whatsapp: a.canal === 'whatsapp' ? a.whatsapp ?? null : null }, d.email));
+      return k < 0 ? null : sobra.splice(k, 1)[0].key_signer ?? null;
+    });
+    // resposta sem e-mail reconhecível: vale a ordem do cadastro (quem ficou sem chave recebe as que sobraram)
+    if (chaves.filter((k) => !k).length === sobra.length) chaves.forEach((k, i) => { if (!k) chaves[i] = sobra.shift()?.key_signer ?? null; });
+    await adm.from('envelope_assinantes').delete().eq('envelope_id', e.id);
+    const { error } = await adm.from('envelope_assinantes').insert(ordenada.map((a, i) => ({
+      envelope_id: e.id, ordem: Number(a.ordem) || i + 1, papel: a.papel, nome: a.nome, email: a.email.trim().toLowerCase(),
+      whatsapp: a.canal === 'whatsapp' ? telefone(a.whatsapp || '') : null, canal: a.canal === 'whatsapp' ? 'whatsapp' : 'email',
+      key_signer: chaves[i],
+    })));
+    if (error) throw new ErroD4('Os assinantes foram cadastrados na D4Sign, mas não no sistema. Descarte o envelope e monte de novo.');
+  }
+  if (falta('posicoes')) {
+    // posiciona cada assinatura na linha certa dos documentos gerados pelo sistema (o nome da linha = o nome do assinante)
+    const pinos = await pinosDoEnvelope(adm, e, ordenada);
+    if (pinos.length) {
+      await d4(env, `/documents/${e.d4sign_uuid}/addpins`, { method: 'POST', body: JSON.stringify({ pins: pinos }) }).catch(tolerar('Posição das assinaturas não aplicada'));
+    }
+    await concluida('posicoes');
+  }
+  await d4(env, `/documents/${e.d4sign_uuid}/sendtosigner`, {
+    method: 'POST', body: JSON.stringify({ skip_email: '0', workflow: f.em_ordem ? '1' : '0', message: f.mensagem ?? '' }),
+  }).catch(async (x) => {
+    if (x instanceof ErroLimite) throw x;
+    // sem resposta clara: pergunta à D4Sign se o documento já saiu (3 = aguardando assinaturas, 4 = finalizado)
+    const l = (await d4(env, `/documents/${e.d4sign_uuid}/list`).catch(() => null)) as { statusId?: string } | { statusId?: string }[] | null;
+    const st = String((Array.isArray(l) ? l[0] : l)?.statusId ?? '');
+    if (st !== '3' && st !== '4') throw x;
+  });
+  const agora = new Date().toISOString();
+  await adm.from('envelopes').update({ status: 'enviado', enviado_em: agora }).eq('id', e.id);
+  await espelho(adm, e, 'enviado', email);
+  const ids = idsContratos(e);
+  if (ids.length) await adm.from('contratos').update({ assinatura: 'enviado', enviado_assinatura_em: agora }).in('id', ids);
+  await historico(adm, e.pasta_id, 'Envelope enviado para assinatura', { assinantes: ordenada.length, documentos: e.documentos.length }, email);
 }
 
 async function hmacHex(chave: string, texto: string) {

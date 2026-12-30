@@ -9,6 +9,7 @@ import { useDialogos } from '../ui';
 import { formatarTelefone } from '../util';
 import type { DadosContrato as Dados } from './leitura';
 import { quemAssinaLinha, type LinhaAssinatura } from './pinos';
+import { preverFila, textoPrevisao, type SituacaoFila } from './filaD4';
 
 export interface DocEmitido { id: string; numero: number; documento: string; nome: string; versao: number; validacao: string; assinatura: string; cancelado_em: string | null; dados?: { assinaturas?: LinhaAssinatura[] } | null }
 interface Fixo { id: string; nome: string; arquivo: string | null; ordem: number }
@@ -16,11 +17,13 @@ interface EnvelopeRow {
   id: string; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado'; documentos: { tipo: string; id: string; nome: string; versao?: number; arquivo: string; pagina_inicial?: number }[];
   criado_em: string; criado_por: string | null; enviado_em: string | null; assinado_em: string | null; caminho_assinado: string | null; cancelado_em: string | null;
   /** envio manual pelo painel da D4Sign (075) */
-  manual?: boolean; caminho_envio?: string | null; nome_envio?: string | null;
+  manual?: boolean; caminho_envio?: string | null; nome_envio?: string | null; d4sign_uuid?: string | null;
 }
+/** fila de envio automático (082) */
+interface FilaRow { situacao: 'aguardando' | 'enviando' | 'erro' | 'enviado' | 'retirado'; etapa: string | null; erro: string | null; assinantes: Assinante[]; em_ordem: boolean; mensagem: string | null }
 interface Assinante { id?: number; ordem: number; papel: string; nome: string; email: string; whatsapp: string; canal: 'email' | 'whatsapp'; testemunha?: boolean; assinado?: boolean; assinado_em?: string | null; key_signer?: string | null }
 
-export async function d4(corpo: Record<string, unknown>): Promise<{ erro?: string; url?: string; configurado?: boolean; ambiente?: string; assinados?: number; total?: number }> {
+export async function d4(corpo: Record<string, unknown>): Promise<{ erro?: string; url?: string; configurado?: boolean; ambiente?: string; assinados?: number; total?: number; enviado?: boolean; naFila?: boolean }> {
   const { data } = await supabase.auth.getSession();
   try {
     const r = await fetch('/api/d4sign', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` }, body: JSON.stringify(corpo) });
@@ -29,7 +32,7 @@ export async function d4(corpo: Record<string, unknown>): Promise<{ erro?: strin
 }
 
 const SITUACAO: Record<string, [string, string]> = {
-  preparado: ['Montado na D4Sign — conferir prévia', 'sp-em_analise'], enviado: ['Aguardando assinaturas', 'sp-aguardando_analise'],
+  preparado: ['Montado — conferir e enviar', 'sp-em_analise'], enviado: ['Aguardando assinaturas', 'sp-aguardando_analise'],
   assinado: ['Assinado por todos', 'sp-aprovada'], cancelado: ['Cancelado', 'sp-pendente_correcao'],
 };
 const ORDEM_DOC: Record<string, number> = { carta_proposta: 0, intermediacao: 1, quadro_resumo: 2, normas: 3 };
@@ -53,6 +56,8 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
   const [mensagem, setMensagem] = useState('');
   const [ocupado, setOcupado] = useState('');
   const [linkD4, setLinkD4] = useState('');
+  const [fila, setFila] = useState<FilaRow | null>(null);
+  const [previsao, setPrevisao] = useState('');
 
   useEffect(() => { d4({ acao: 'situacao' }).then((r) => setSit({ configurado: !!r.configurado, ambiente: r.ambiente })); }, []);
 
@@ -62,12 +67,35 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
     return acc;
   }, {})).sort((a, b) => (ORDEM_DOC[a.documento] ?? 9) - (ORDEM_DOC[b.documento] ?? 9));
 
+  // sugere uma vez por envelope montado; depois, o que a pessoa digitar não é sobrescrito
+  const sugeridoPara = useRef<string | null>(null);
+  const filaVista = useRef('');
+  const aoMudarRef = useRef(aoMudar); aoMudarRef.current = aoMudar;
+
   const carregar = useCallback(async () => {
     const [{ data: e }, { data: f }] = await Promise.all([
       supabase.from('envelopes').select('*').eq('proposta_id', propostaId).order('criado_em', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('contrato_anexos_fixos').select('id, nome, arquivo, ordem').eq('ativo', true).order('ordem'),
     ]);
     const envelope = (e as EnvelopeRow) ?? null;
+    let fl: FilaRow | null = null;
+    if (envelope?.status === 'preparado' && !envelope.manual) {
+      const { data } = await supabase.from('envelope_fila').select('situacao, etapa, erro, assinantes, em_ordem, mensagem').eq('envelope_id', envelope.id).maybeSingle();
+      fl = (data as FilaRow | null) ?? null;
+      if (fl && fl.assinantes.length) {
+        // o que foi conferido ao enviar vale mais que a sugestão
+        sugeridoPara.current = envelope.id;
+        if (filaVista.current !== `${envelope.id}:${fl.situacao}`) { setLista(fl.assinantes.map((a) => ({ ...a, whatsapp: a.whatsapp ?? '' }))); setEmOrdem(fl.em_ordem); setMensagem(fl.mensagem ?? ''); }
+        filaVista.current = `${envelope.id}:${fl.situacao}`;
+      }
+      if (fl?.situacao === 'aguardando') {
+        const { data: s } = await supabase.rpc('fila_d4sign_situacao');
+        const st = s as SituacaoFila | null;
+        const pos = (st?.itens ?? []).filter((i) => i.situacao !== 'erro').findIndex((i) => i.envelope === envelope.id) + 1;
+        setPrevisao(st && pos ? `${pos}º da fila · previsão: ${textoPrevisao(preverFila(st).get(envelope.id))}` : '');
+      }
+    }
+    setFila(fl);
     setEnv(envelope);
     setFixos((f as Fixo[]) ?? []);
     setUsarFixo((u) => Object.fromEntries(((f as Fixo[]) ?? []).map((x) => [x.id, u[x.id] ?? true])));
@@ -77,6 +105,13 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
     }
   }, [propostaId]);
   useEffect(() => { carregar(); }, [carregar]);
+  // na fila: acompanha sozinho até sair
+  const naFila = fila?.situacao === 'aguardando' || fila?.situacao === 'enviando';
+  useEffect(() => {
+    if (!naFila) return;
+    const t = setInterval(() => { carregar(); }, 30_000);
+    return () => { clearInterval(t); aoMudarRef.current(); };
+  }, [naFila, carregar]);
 
   // sugestão de assinantes ao montar o envelope
   const sugerir = useCallback(async () => {
@@ -105,8 +140,6 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
       { ordem: 6, papel: 'Testemunha', nome: emp['testemunha2.nome'] ?? '', email: emp['testemunha2.email'] ?? '', whatsapp: '', canal: 'email', testemunha: true },
     ] as Assinante[]).map((a, i) => ({ ...a, ordem: i + 1 })));
   }, [dados, temConjuge, pj, emp, imobiliariaId, propostaId, segundo, semIntermediacao]);
-  // sugere uma vez por envelope montado; depois, o que a pessoa digitar não é sobrescrito
-  const sugeridoPara = useRef<string | null>(null);
   useEffect(() => {
     if (env?.status !== 'preparado' || sugeridoPara.current === env.id) return;
     sugeridoPara.current = env.id;
@@ -133,8 +166,8 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
 
   const montar = async () => {
     const fx = fixos.filter((f) => usarFixo[f.id]);
-    if (!(await confirmar({ titulo: 'Montar o envelope na D4Sign?', texto: `${incluidos.length + fx.length} documento(s) sobem num único envelope, nesta ordem: ${[...incluidos.map((d) => d.nome), ...fx.map((f) => f.nome)].join(' · ')}. Enquanto o envelope estiver ativo, os documentos ficam travados.`, confirmar: 'Montar envelope' }))) return;
-    await executar('Subindo os documentos…', { acao: 'criar', pasta: pastaId, proposta: propostaId, contratos: incluidos.map((d) => d.id), fixos: fx.map((f) => f.id) }, 'Envelope montado. Confira a prévia.');
+    if (!(await confirmar({ titulo: 'Montar o envelope?', texto: `${incluidos.length + fx.length} documento(s) viram um PDF só, nesta ordem: ${[...incluidos.map((d) => d.nome), ...fx.map((f) => f.nome)].join(' · ')}. Enquanto o envelope estiver ativo, os documentos ficam travados. Ele só vai para a D4Sign quando você enviar para assinatura.`, confirmar: 'Montar envelope' }))) return;
+    await executar('Montando o envelope…', { acao: 'criar', pasta: pastaId, proposta: propostaId, contratos: incluidos.map((d) => d.id), fixos: fx.map((f) => f.id) }, 'Envelope montado. Confira a prévia e os assinantes.');
   };
 
   const montarManual = async () => {
@@ -164,10 +197,24 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
   const enviar = async () => {
     const faltando = lista.filter((a) => !a.email.trim() || (a.canal === 'whatsapp' && a.whatsapp.replace(/\D/g, '').length < 10));
     if (faltando.length) { avisar(`Complete e-mail${faltando.some((a) => a.canal === 'whatsapp') ? ' e WhatsApp' : ''} de: ${faltando.map((a) => a.papel).join(', ')}.`, 'erro'); return; }
-    if (!(await confirmar({ titulo: `Enviar o envelope para ${lista.length} assinantes?`, texto: emOrdem ? 'Cada assinante recebe o link na sua vez, seguindo a ordem da lista.' : 'Todos recebem o link ao mesmo tempo.', confirmar: 'Enviar para assinatura' }))) return;
-    await executar('Enviando…', { acao: 'enviar', envelope: env!.id, assinantes: lista.map((a, i) => ({ ...a, ordem: i + 1 })), emOrdem, mensagem }, 'Envelope enviado para assinatura.');
+    if (!(await confirmar({ titulo: `Enviar o envelope para ${lista.length} assinantes?`, texto: `${emOrdem ? 'Cada assinante recebe o link na sua vez, seguindo a ordem da lista.' : 'Todos recebem o link ao mesmo tempo.'} Se a cota da D4Sign desta hora já tiver acabado, o envelope entra na fila e o sistema envia sozinho.`, confirmar: 'Enviar para assinatura' }))) return;
+    const r = await executar('Enviando…', { acao: 'enviar', envelope: env!.id, assinantes: lista.map((a, i) => ({ ...a, ordem: i + 1 })), emOrdem, mensagem });
+    if (r) avisar(r.naFila ? 'Envelope na fila. O sistema envia sozinho quando a cota da D4Sign abrir.' : 'Envelope enviado para assinatura.');
+    else carregar();
   };
 
+  const tirarDaFila = async () => {
+    setOcupado('Tirando da fila…');
+    const { error } = await supabase.rpc('fila_d4sign_mudar', { p_envelope: env!.id, p_acao: 'tirar' });
+    setOcupado('');
+    avisar(error ? 'Não deu para tirar da fila: o envio já começou ou terminou.' : 'Envelope fora da fila. Ajuste e envie quando quiser.', error ? 'erro' : undefined);
+    await carregar();
+  };
+  const previaLocal = async () => {
+    const { data } = await supabase.storage.from('contratos').createSignedUrl(env!.caminho_envio!, 300);
+    if (data?.signedUrl) window.open(data.signedUrl, '_blank');
+    else avisar('Não foi possível abrir a prévia.', 'erro');
+  };
   const abrir = async (zip: boolean) => {
     const r = await executar(zip ? 'Buscando o pacote…' : 'Buscando a prévia…', { acao: 'previa', envelope: env!.id, zip });
     if (r?.url) window.open(r.url, '_blank');
@@ -179,7 +226,11 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
   };
   const mudar = (i: number, campo: keyof Assinante, v: string | boolean) => setLista(lista.map((a, k) => (k === i ? { ...a, [campo]: v } : a)));
   const mover = (i: number, d: -1 | 1) => { const n = [...lista]; const [a] = n.splice(i, 1); n.splice(i + d, 0, a); setLista(n); };
-  const editavel = ativo?.status === 'preparado';
+  const naFilaAgora = ativo?.status === 'preparado' && naFila;
+  const editavel = ativo?.status === 'preparado' && !naFila;
+  // cadastrados na D4Sign antes de um erro: não mudam ao tentar de novo
+  const assinantesFixos = editavel && (fila?.etapa === 'assinantes' || fila?.etapa === 'posicoes');
+  const mudavel = editavel && !assinantesFixos;
   const manual = !!ativo?.manual;
 
   return (
@@ -190,7 +241,7 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
           <p className="sub">Um único envelope por venda na D4Sign{sit?.ambiente ? ` (${sit.ambiente})` : ''}: os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Contrato de Intermediação (quando houver), Quadro Resumo, Normas e os demais.
             {ativo?.enviado_em && <> Enviado em {formatarDataHora(ativo.enviado_em)}.</>}{ativo?.assinado_em && <> Concluído em {formatarDataHora(ativo.assinado_em)}.</>}</p>
         </div>
-        {ativo ? <span className={`selo ${SITUACAO[ativo.status][1]}`}>{manual && ativo.status === 'preparado' ? 'Envio manual — aguardando vínculo' : SITUACAO[ativo.status][0]}{manual && ativo.status !== 'preparado' ? ' (envio manual)' : ''}</span> : <span className="selo sp-incompleta">Não montado</span>}
+        {ativo ? <span className={`selo ${SITUACAO[ativo.status][1]}`}>{manual && ativo.status === 'preparado' ? 'Envio manual — aguardando vínculo' : naFilaAgora ? (fila?.situacao === 'enviando' ? 'Enviando à D4Sign' : 'Na fila de envio') : SITUACAO[ativo.status][0]}{manual && ativo.status !== 'preparado' ? ' (envio manual)' : ''}</span> : <span className="selo sp-incompleta">Não montado</span>}
       </div>
 
       <p className="dica"><button type="button" className="mini" onClick={async () => { const r = await d4({ acao: 'diagnostico' }) as Record<string, unknown>; alert(JSON.stringify(r, null, 2)); }}>Testar conexão com a D4Sign</button></p>
@@ -226,10 +277,10 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
           {!!pendentes.length && <p className="sub">Valide {pendentes.map((d) => d.nome).join(', ')} para montar o envelope.</p>}
           {!fixos.length && <p className="sub">Nenhum documento fixo cadastrado (memorial, plantas, convenção…). O administrador cadastra em Empreendimento → Documentos fixos do contrato.</p>}
           <div className="acoes">
-            <button type="button" className="botao principal" disabled={!podeMontar} onClick={montar}><Package size={16} /> {ocupado || 'Montar envelope na D4Sign'}</button>
+            <button type="button" className="botao principal" disabled={!podeMontar} onClick={montar}><Package size={16} /> {ocupado || 'Montar envelope'}</button>
             <button type="button" className="botao" disabled={!podeMontar} onClick={montarManual} title="Gera o PDF e a lista de assinantes para você enviar pelo painel da D4Sign (não gasta chamadas da API)"><Upload size={16} /> Enviar manualmente pela D4Sign</button>
           </div>
-          <p className="dica">A API da D4Sign permite 10 chamadas por hora: montar e enviar aqui gasta 5 por contrato. No envio manual, você baixa o PDF, envia pelo painel da D4Sign e vincula aqui (1 chamada).</p>
+          <p className="dica">Pode montar e enviar vários contratos seguidos: quando a cota de chamadas da D4Sign por hora acaba, os próximos entram na fila e o sistema envia sozinho. No envio manual, você baixa o PDF, envia pelo painel da D4Sign e vincula aqui.</p>
         </>
       ) : (
         <ul className="env-docs">
@@ -237,10 +288,24 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
         </ul>
       )}
 
+      {naFilaAgora && (
+        <div className="env-fila">
+          <strong><Clock size={16} /> {fila?.situacao === 'enviando' ? 'Enviando à D4Sign agora…' : previsao || 'Na fila de envio'}</strong>
+          <p className="sub">O sistema envia sozinho assim que a D4Sign liberar mais chamadas. Pode fechar esta página.</p>
+          {fila?.situacao === 'aguardando' && <div className="acoes">
+            {ativo?.caminho_envio && <button type="button" className="botao" onClick={previaLocal}><Eye size={16} /> Prévia do envelope (PDF)</button>}
+            <button type="button" className="botao" disabled={!!ocupado} onClick={tirarDaFila}>Tirar da fila</button>
+          </div>}
+        </div>
+      )}
+      {editavel && fila?.situacao === 'erro' && <p className="erro">O envio não foi concluído: {(fila.erro ?? '').replace(/\.$/, '')}. Corrija e clique em “Enviar para assinatura” para tentar de novo{assinantesFixos ? '. Os assinantes já estão cadastrados na D4Sign: para trocar alguém, use “Descartar e ajustar”' : ''}.</p>}
+
       {editavel && (
         <div className="acoes env-topo">
           {manual ? (
             <button type="button" className="botao principal" disabled={!!ocupado} onClick={baixarPdfManual}><Download size={16} /> Baixar PDF do envelope</button>
+          ) : ativo?.caminho_envio ? (
+            <button type="button" className="botao" disabled={!!ocupado} onClick={previaLocal}><Eye size={16} /> Prévia do envelope (PDF)</button>
           ) : (<>
             <button type="button" className="botao" disabled={!!ocupado} onClick={() => abrir(false)}><Eye size={16} /> Prévia do envelope (PDF)</button>
             <button type="button" className="botao" disabled={!!ocupado} onClick={() => abrir(true)}><FileArchive size={16} /> Pacote completo (ZIP)</button>
@@ -255,15 +320,15 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
       {ativo && lista.length > 0 && (
         <div className="tabela-rolagem">
           <table className="tabela ass-tabela">
-            <thead><tr><th>Ordem</th><th>Papel</th><th>Nome</th><th>E-mail</th><th>Receber por</th>{editavel && manual && <th>Copiar</th>}{editavel ? <th /> : <th>Situação</th>}</tr></thead>
+            <thead><tr><th>Ordem</th><th>Papel</th><th>Nome</th><th>E-mail</th><th>Receber por</th>{editavel && manual && <th>Copiar</th>}{mudavel ? <th /> : <th>Situação</th>}</tr></thead>
             <tbody>
               {lista.map((a, i) => (
                 <tr key={a.id ?? i}>
-                  <td>{editavel ? i + 1 : a.ordem}</td>
-                  <td>{editavel ? <input value={a.papel} onChange={(e) => mudar(i, 'papel', e.target.value)} /> : a.papel}</td>
-                  <td>{editavel ? <input value={a.nome} onChange={(e) => mudar(i, 'nome', e.target.value)} /> : a.nome}</td>
-                  <td>{editavel ? <input type="email" value={a.email} onChange={(e) => mudar(i, 'email', e.target.value)} /> : a.email}</td>
-                  <td>{editavel ? (
+                  <td>{mudavel ? i + 1 : a.ordem}</td>
+                  <td>{mudavel ? <input value={a.papel} onChange={(e) => mudar(i, 'papel', e.target.value)} /> : a.papel}</td>
+                  <td>{mudavel ? <input value={a.nome} onChange={(e) => mudar(i, 'nome', e.target.value)} /> : a.nome}</td>
+                  <td>{mudavel ? <input type="email" value={a.email} onChange={(e) => mudar(i, 'email', e.target.value)} /> : a.email}</td>
+                  <td>{mudavel ? (
                     <div className="ass-canal">
                       <select value={a.canal} onChange={(e) => mudar(i, 'canal', e.target.value)}><option value="email">E-mail</option><option value="whatsapp">WhatsApp</option></select>
                       {a.canal === 'whatsapp' && <input placeholder="(64) 99999-0000" value={a.whatsapp} onChange={(e) => mudar(i, 'whatsapp', formatarTelefone(e.target.value))} />}
@@ -275,13 +340,13 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
                       <button type="button" className="botao pequeno" title="Copiar o nome" onClick={() => copiar(a.nome.trim(), 'Nome')} disabled={!a.nome.trim()}><Copy size={12} /> Nome</button>
                     </td>
                   )}
-                  {editavel ? (
+                  {mudavel ? (
                     <td className="ass-mover">
                       <button type="button" className="botao pequeno" disabled={i === 0} onClick={() => mover(i, -1)}><ArrowUp size={12} /></button>
                       <button type="button" className="botao pequeno" disabled={i === lista.length - 1} onClick={() => mover(i, 1)}><ArrowDown size={12} /></button>
                       <button type="button" className="botao pequeno" onClick={() => setLista(lista.filter((_, k) => k !== i))}><Trash2 size={12} /></button>
                     </td>
-                  ) : (
+                  ) : naFilaAgora || assinantesFixos ? <td><span className="sub">Aguardando envio</span></td> : (
                     <td>{a.assinado
                       ? <span className="selo sp-aprovada"><CheckCircle2 size={12} /> Assinou{a.assinado_em ? ` ${formatarDataHora(a.assinado_em)}` : ''}</span>
                       : <span className="selo sp-aguardando_analise"><Clock size={12} /> Pendente</span>}
@@ -299,7 +364,7 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
       {editavel && (
         <>
           <div className="acoes ass-opcoes">
-            <button type="button" className="botao pequeno" onClick={() => setLista([...lista, { ordem: lista.length + 1, papel: 'Outro', nome: '', email: '', whatsapp: '', canal: 'email' }])}><Plus size={14} /> Assinante</button>
+            <button type="button" className="botao pequeno" disabled={assinantesFixos} onClick={() => setLista([...lista, { ordem: lista.length + 1, papel: 'Outro', nome: '', email: '', whatsapp: '', canal: 'email' }])}><Plus size={14} /> Assinante</button>
             <label className="ass-check"><input type="checkbox" checked={emOrdem} onChange={(e) => setEmOrdem(e.target.checked)} /> Seguir a ordem da lista (um de cada vez)</label>
           </div>
           {manual ? (

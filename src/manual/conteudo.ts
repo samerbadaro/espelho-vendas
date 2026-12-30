@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'Fila de envio automático para a D4Sign', papeis: ['vendas', 'admin'], itens: ['Monte e envie quantos contratos quiser em sequência: quando a cota de chamadas da D4Sign por hora acaba, os próximos entram na fila e o sistema envia sozinho, na ordem.', 'Em Assinaturas, o quadro “Fila de envio” mostra a posição e a previsão de cada contrato, com “Passar para a frente” e “Tirar da fila”. O administrador define o limite por hora, o horário e pode pausar.', 'Montar, conferir a prévia e descartar o envelope não gastam mais chamadas da D4Sign.'] },
   { data: '30/12/2026', titulo: 'Status das assinaturas da D4Sign', papeis: ['vendas', 'admin'], itens: ['O “Atualizar status” reconhece cada assinante mesmo quando o casal usa o mesmo e-mail ou quando o assinante foi trocado direto na D4Sign.', 'Se alguém da D4Sign não corresponder a ninguém da lista do contrato, a tela avisa quem é e se já assinou.', 'No painel de Assinaturas, erro em um envelope não interrompe os outros, e o aviso diz quais unidades faltaram.'] },
   { data: '30/12/2026', titulo: 'Contrato sem intermediação', papeis: ['vendas', 'admin'], itens: ['Em Contratos, no quadro “Emissão”, a opção “Contrato sem intermediação” serve para vendas sem coordenação e sem comissão: a comissão sai com traço no Quadro Resumo e na Carta Proposta, a cláusula 9 diz só que não houve intermediação, e a Intermediação Imobiliária não é emitida.'] },
   { data: '22/12/2026', titulo: 'Quadro Resumo: nova cláusula 4.3.5 (financiamento bancário)', papeis: ['vendas', 'admin'], itens: ['A cláusula 4.3.5 do Quadro Resumo foi reescrita: o comprador pode iniciar o financiamento a partir do habite-se; se comprovar o início em até 30 dias, o saldo segue no INCC até a averbação e depois IGP-M + 1% ao mês; sem a comprovação, IGP-M + 1% ao mês desde o habite-se (4.3.5.1 e 4.3.5.2). Vale para os documentos emitidos a partir de agora.'] },
@@ -978,24 +979,25 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: '5. Envelope de assinatura (D4Sign)',
         passos: [
-          'Com todos os documentos validados, clique em “Montar envelope na D4Sign”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
-          'Confira a prévia (PDF do envelope ou o pacote completo em ZIP). Se algo estiver errado, use “Descartar e ajustar”.',
+          'Com todos os documentos validados, clique em “Montar envelope”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
+          'Clique em “Prévia do envelope (PDF)” e confira. Se algo estiver errado, use “Descartar e ajustar”. Até aqui nada foi para a D4Sign.',
           'Revise os assinantes e a ordem: cliente e cônjuge, imobiliária (o gestor), coordenação de vendas, incorporadora e testemunhas. Cada um pode receber por e-mail ou WhatsApp.',
           'Abaixo da lista, o quadro “Onde cada um assina” mostra as páginas do envelope em que cada assinante vai assinar (as mesmas posições enviadas à D4Sign). Se aparecer “nenhuma linha com este nome” ou “linhas sem assinante”, corrija o nome do assinante para ficar igual ao impresso no documento antes de enviar.',
           'As assinaturas não usam “p.p.”: na pessoa jurídica cada representante assina na sua linha, com a razão social em cima; a imobiliária assina pelo gestor e a vendedora sai com a razão social da SPE.',
           'A assinatura de cada pessoa vai para a linha com o nome dela nos documentos gerados pelo sistema. Por isso, o nome do assinante tem que ser o mesmo que aparece embaixo da linha. Quem não tiver linha com o nome assina na folha de assinaturas da D4Sign.',
-          'Clique em “Enviar para assinatura”. A unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
+          'Clique em “Enviar para assinatura”. Se houver cota na D4Sign, sai na hora. Se a cota da hora já acabou, o envelope entra na fila, a tela mostra a posição e a previsão, e o sistema envia sozinho (pode fechar a página). Para mudar algo antes, clique em “Tirar da fila”.',
+          'Quando o envelope sai, a unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
           'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',
           'Se cancelar o envelope (aqui ou na D4Sign), a unidade volta para “Confecção de contrato”. Uma unidade já vendida não muda sozinha.',
         ],
-        dica: 'Para acompanhar todos os envelopes de uma vez, use o menu “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar. A D4Sign limita as chamadas por hora da chave de API; se aparecer o aviso de limite, aguarde e tente de novo.',
+        dica: 'Para acompanhar todos os envelopes de uma vez, use o menu “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar.',
         atencao: 'Enquanto o envelope estiver montado ou em assinatura, os documentos ficam travados. Para mudar algo, descarte (antes do envio) ou cancele o envelope.',
       },
       {
         titulo: '6. Envio manual pela D4Sign (cota de chamadas)',
         passos: [
-          'A API da D4Sign permite 10 chamadas por hora. Montar e enviar pelo sistema gasta 5 por contrato (2 contratos por hora). Com vários contratos no mesmo dia, use o envio manual: o sistema só gasta 1 chamada, no vínculo.',
-          'Com os documentos validados, clique em “Enviar manualmente pela D4Sign” (ao lado de “Montar envelope na D4Sign”). O sistema junta os documentos num PDF só, sem chamar a D4Sign.',
+          'A API da D4Sign permite 10 chamadas por hora. Enviar pelo sistema gasta 5 por contrato (2 contratos por hora), e a fila de envio cuida da espera. Use o envio manual quando não der para esperar: o sistema só gasta 1 chamada, no vínculo.',
+          'Com os documentos validados, clique em “Enviar manualmente pela D4Sign” (ao lado de “Montar envelope”). O sistema junta os documentos num PDF só, sem chamar a D4Sign.',
           'Clique em “Baixar PDF do envelope” e suba o arquivo no cofre da Casa 7, no painel da D4Sign.',
           'Confira a lista de assinantes no sistema e cadastre-os na D4Sign na mesma ordem e com os mesmos e-mails. Use os botões “Copiar” de cada linha ou “Copiar lista de assinantes”. Marque as testemunhas como “Testemunha”.',
           'Posicione as assinaturas nas páginas indicadas em “Onde cada um assina” e envie pela D4Sign.',
@@ -1003,6 +1005,17 @@ export const CAPITULOS: Capitulo[] = [
           'Quando todos assinarem, o sistema busca o pacote assinado. Se a cota da hora estiver no limite, ele busca sozinho de madrugada; ou use “Buscar pacote assinado na D4Sign”.',
         ],
         atencao: 'Os e-mails dos assinantes no sistema precisam ser os mesmos usados na D4Sign: é por eles que o sistema sabe quem já assinou.',
+      },
+      {
+        titulo: 'Fila de envio', papeis: EQUIPE,
+        passos: [
+          'No topo de “Assinaturas”, o quadro “Fila de envio” lista os contratos que esperam a cota da D4Sign, com posição, unidade, cliente e previsão, e mostra quantas chamadas foram usadas na última hora.',
+          'O sistema envia o primeiro da fila assim que houver cota para o envio inteiro, das 7h às 22h (horário padrão).',
+          '“Passar para a frente” coloca o contrato em primeiro. “Tirar da fila” cancela a espera; o envelope continua montado na tela do contrato.',
+          'Se aparecer “Não enviado”, leia o motivo, abra o contrato, corrija e clique em “Enviar para assinatura” de novo. Os outros contratos da fila seguem normalmente.',
+          'Administrador: em “Limite e horário”, ajuste as chamadas por hora (se a D4Sign aumentar a cota) e o horário de envio. “Pausar a fila” segura todos os envios até “Retomar a fila”.',
+        ],
+        dica: '“Atualizar status” também gasta chamadas da mesma cota: com contratos na fila, use só quando precisar.',
       },
       {
         titulo: 'Painel de assinaturas', papeis: EQUIPE,

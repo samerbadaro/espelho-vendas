@@ -9,6 +9,7 @@ import { supabase, formatarDataHora } from '../dados';
 import { ir } from '../util';
 import { FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 import { nomesDasPastas } from '../proposta/dadosProposta';
+import { FilaEnvio } from './FilaEnvio';
 
 interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null; atualizado_em?: string | null }
 interface Envelope {
@@ -20,7 +21,7 @@ interface Envelope {
 
 type Etapa = 'montado' | 'comprador' | 'imobiliaria' | 'incorporadora' | 'testemunhas' | 'concluido' | 'cancelado';
 const COLUNAS: { id: Etapa; rotulo: string; dica: string }[] = [
-  { id: 'montado', rotulo: 'Montado, não enviado', dica: 'Envelope pronto na D4Sign, aguardando o envio' },
+  { id: 'montado', rotulo: 'Montado, não enviado', dica: 'Envelope pronto, aguardando o envio (ou na fila)' },
   { id: 'comprador', rotulo: 'Comprador', dica: 'Comprador, cônjuge ou representantes' },
   { id: 'imobiliaria', rotulo: 'Imobiliária', dica: 'Gestor da imobiliária' },
   { id: 'incorporadora', rotulo: 'Incorporadora', dica: 'Representante da vendedora' },
@@ -40,7 +41,7 @@ const dias = (de: string | null) => (de ? Math.floor((Date.now() - new Date(de).
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** parceiro: imobiliária/corretor — só acompanha (sem atualizar com a D4Sign nem abrir o contrato). */
-export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } = {}) {
+export function PainelAssinaturas({ parceiro = false, admin = false }: { parceiro?: boolean; admin?: boolean } = {}) {
   const [envs, setEnvs] = useState<Envelope[] | null>(null);
   const [nomes2, setNomes2] = useState<Record<string, string>>({});
   const [ass, setAss] = useState<Assinante[]>([]);
@@ -145,6 +146,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
         )}
       </div>
       {aviso && <p className="sub">{aviso}</p>}
+      {!parceiro && <FilaEnvio admin={admin} aoSair={() => setVersao((v) => v + 1)} />}
 
       <div className="prop-vistas" role="tablist" aria-label="Visão">
         <button role="tab" aria-selected={vista === 'quadro'} className={vista === 'quadro' ? 'ativa' : ''} onClick={() => setVista('quadro')}>Quadro por etapa</button>
@@ -156,7 +158,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
         <div className="kpi"><strong className="kpi-valor">{emAssinatura.length}</strong><span className="kpi-rotulo">Em assinatura</span><span className="kpi-detalhe">Enviados, faltando alguém</span></div>
         <div className="kpi"><strong className="kpi-valor">{parados}</strong><span className="kpi-rotulo">Parados há 2 dias ou mais</span><span className="kpi-detalhe">Sem nenhuma assinatura nova</span></div>
         <div className="kpi"><strong className="kpi-valor">{conta('concluido')}</strong><span className="kpi-rotulo">Assinados</span><span className="kpi-detalhe">{tempoMedio != null ? `Em média ${tempoMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dia(s) do envio à última assinatura` : 'Todos assinaram'}</span></div>
-        <div className="kpi"><strong className="kpi-valor">{conta('montado')}</strong><span className="kpi-rotulo">Montados, não enviados</span><span className="kpi-detalhe">Prontos na D4Sign</span></div>
+        <div className="kpi"><strong className="kpi-valor">{conta('montado')}</strong><span className="kpi-rotulo">Montados, não enviados</span><span className="kpi-detalhe">Prontos ou na fila de envio</span></div>
       </div>
 
       <div className="as-filtros">

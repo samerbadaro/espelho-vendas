@@ -440,7 +440,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/tabela' && tabelaVisivel) pagina = <TabelaVendasPagina perfil={perfil} />;
   else if (idContrato && equipe && propostasVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
   else if (atual === '/painel/contratos' && equipe && propostasVisiveis) pagina = <ListaContratos />;
-  else if (atual === '/painel/assinaturas' && (equipe || perfil.papel === 'imobiliaria') && propostasVisiveis) pagina = <PainelAssinaturas parceiro={!equipe} />;
+  else if (atual === '/painel/assinaturas' && (equipe || perfil.papel === 'imobiliaria') && propostasVisiveis) pagina = <PainelAssinaturas parceiro={!equipe} admin={perfil.papel === 'admin'} />;
   else if (catPortal && portalAtivo) pagina = <Portal key={catPortal[1] ?? 'inicio'} perfil={perfil} categoria={catPortal[1]} />;
   else if (atual === '/painel/recepcao' && equipe && meetingAtivo) pagina = <Recepcao />;
   else if (idRodada && rodadasAtivas) pagina = <DetalheRodada key={idRodada} id={idRodada} perfil={perfil} />;

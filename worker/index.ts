@@ -11,7 +11,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { entradaLeads, rotinaLeads } from './leads';
-import { apiD4Sign, webhookD4Sign, baixarPacotesPendentes } from './d4sign';
+import { apiD4Sign, webhookD4Sign, baixarPacotesPendentes, rotinaFilaD4Sign } from './d4sign';
 import { apiCotacao } from './cotacao';
 interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
@@ -401,9 +401,10 @@ export default {
     }
     return env.ASSETS.fetch(req);
   },
-  // A cada minuto: prazos dos leads e e-mails pendentes; de madrugada, pacotes assinados que ficaram por baixar
+  // A cada minuto: prazos dos leads, e-mails pendentes e fila de envio da D4Sign; de madrugada, pacotes assinados que ficaram por baixar
   async scheduled(_evento: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
     ctx.waitUntil(rotinaLeads(env).catch(() => null));
+    ctx.waitUntil(rotinaFilaD4Sign(env).catch(() => null));
     ctx.waitUntil(baixarPacotesPendentes(env).catch(() => null));
   },
 };

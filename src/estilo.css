@@ -1312,3 +1312,7 @@ p.prop-atribuicao { display: flex; align-items: center; gap: 10px; flex-wrap: wr
 .ass-copiar { white-space: nowrap; }
 .ass-copiar .botao + .botao { margin-left: 4px; }
 .as-cartao.so-leitura { cursor: default; }
+.env-fila { margin: 8px 0 12px; padding: 12px 14px; border: 1px solid var(--borda, #ddd); border-radius: 8px; }
+.env-fila strong { display: inline-flex; align-items: center; gap: 6px; }
+.fila-config { align-items: flex-end; justify-content: flex-start; }
+.fila-config label { max-width: 150px; }
