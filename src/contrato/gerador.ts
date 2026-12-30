@@ -487,7 +487,8 @@ function blocoPagamentoQuadro(e: Escritor) {
 function blocoComissaoQuadro(e: Escritor) {
   const total = e.ctx.comissao.filter((c) => c.nome || c.valor).reduce((t, c) => t + Number(c.valor || 0), 0);
   e.para('9.3 – Em atendimento ao art. 35-A, inciso III, da Lei nº 4.591/64:');
-  e.para(`(X) a) A comissão devida, no valor de ${e.ctx.semIntermediacao ? '-' : valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
+  if (e.ctx.semIntermediacao) e.para('Não houve intermediação imobiliária no presente negócio, não sendo devida comissão de corretagem.', { recuo: 8 });
+  else e.para(`(X) a) A comissão devida, no valor de ${valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
   blocoComissao(e);
 }
 

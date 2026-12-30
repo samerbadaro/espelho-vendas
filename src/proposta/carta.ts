@@ -223,7 +223,8 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
   if (d.observacoes?.trim()) { b.push({ k: 'secao', t: 'Observações' }); b.push({ k: 'texto', t: d.observacoes.trim() }); }
   const condicoes = c.texto_condicoes.split(/\n+/).map((t) => t.replace(/^\s*\d+\s*[-.)]\s*/, '').trim()).filter(Boolean)
     // resumo para o cliente: sem a condição que fala da intermediação (honorários)
-    .filter((t) => !cliente || !/intermedia|honor[aá]rio/i.test(t));
+    .filter((t) => !cliente || !/intermedia|honor[aá]rio/i.test(t))
+    .map((t) => (d.semIntermediacao ? semHonorarios(t) : t)).filter(Boolean);
   if (condicoes.length) { b.push({ k: 'secao', t: 'Condições gerais' }); b.push({ k: 'condicoes', itens: condicoes }); }
   const [aa, mm, dd] = (d.dataDocumento || d.dataProposta).split('-').map(Number);
   const local = c.cidade_carta || (simples ? '' : branco);
@@ -244,6 +245,10 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
   }
   return b;
 }
+
+/** Contrato sem intermediação: tira só as frases sobre intermediação e honorários; o resto da condição (sinal, recusa) fica. */
+export const semHonorarios = (t: string) => t.replace(/Os valores de sinal e intermediação devem ser quitados/i, 'O valor do sinal deve ser quitado')
+  .split(/(?<=\.)\s+/).filter((f) => !/intermedia|honor[aá]rio/i.test(f)).join(' ');
 
 const cnpj = (s?: string) => { const x = (s ?? '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5') : s ?? ''; };
 const totalLinha = (rotulo: string, valor: string, colunas: number, colValor: number, forte = false): RowInput => {
