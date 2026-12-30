@@ -54,3 +54,5 @@
   .cs-duas { grid-template-columns: 1fr; }
   .cs-conteudo { padding: 16px; }
 }
+.cs-provisoria { margin-top: 12px; padding: 14px; border: 1px solid #cfd8d3; border-radius: 10px; background: #f3f7f5; }
+.cs-provisoria p { margin: 0 0 10px; }

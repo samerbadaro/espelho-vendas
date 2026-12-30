@@ -25,10 +25,11 @@ const MENSAGENS: Record<string, string> = {
 };
 const traduzir = (m?: string) => Object.entries(MENSAGENS).find(([k]) => m?.includes(k))?.[1] ?? 'Não foi possível concluir. Tente de novo.';
 
+// Só minúsculas e números, em blocos e sem os parecidos (l, i, o, 0, 1): dá para ler numa foto ou ditar sem errar.
 function senhaProvisoria() {
-  const letras = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const letras = 'abcdefghjkmnpqrstuvwxyz23456789';
   const n = new Uint32Array(12); crypto.getRandomValues(n);
-  return Array.from(n, (x) => letras[x % letras.length]).join('');
+  return Array.from(n, (x) => letras[x % letras.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
 }
 
 export async function apiConsole(req: Request, env: EnvConsole, rota: string): Promise<Response> {
@@ -114,6 +115,24 @@ export async function apiConsole(req: Request, env: EnvConsole, rota: string): P
     const { error } = await sis.from('vinculos').insert({ user_id: criado.data.user.id, email, nome, papel: 'admin', incorporadora_id: inc, trocar_senha: true });
     if (error) { await sis.auth.admin.deleteUser(criado.data.user.id); return erro('Não foi possível salvar o acesso.'); }
     return json({ ok: true, senha });
+  }
+
+  // administradores da incorporadora, para gerar senha nova quando a provisória se perde
+  if (rota === '/api/console/admins') {
+    const { data, error } = await sis.from('vinculos').select('user_id, nome, email').eq('incorporadora_id', String(corpo.incorporadora_id || '')).eq('papel', 'admin').order('nome');
+    return error ? erro('Não foi possível ler os administradores.', 502) : json({ admins: data ?? [] });
+  }
+
+  if (rota === '/api/console/senha') {
+    if (!pode('admin')) return erro('Só o administrador do Console gera senha nova.', 403);
+    const { data: alvo } = await sis.from('vinculos').select('user_id, email').eq('user_id', String(corpo.user_id || ''))
+      .eq('incorporadora_id', String(corpo.incorporadora_id || '')).eq('papel', 'admin').maybeSingle();
+    if (!alvo) return erro('Este login não é administrador desta incorporadora.', 404);
+    const senha = senhaProvisoria();
+    const { error } = await sis.auth.admin.updateUserById(alvo.user_id, { password: senha });
+    if (error) return erro('Não foi possível gerar a senha nova.');
+    await sis.from('vinculos').update({ trocar_senha: true }).eq('user_id', alvo.user_id);
+    return json({ ok: true, email: alvo.email, senha });
   }
 
   return erro('Endereço não encontrado.', 404);

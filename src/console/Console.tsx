@@ -6,6 +6,7 @@ import {
   type Papel, type Cliente, type Contrato, type Briefing, type DadosBriefing, type Membro, type Resumo, type EmpSistema,
 } from './dados';
 import './console.css';
+import { useDialogos } from '../ui';
 import { CamposEstrutura, ESTRUTURA_NOVA, faixasDoPredio } from '../estrutura';
 
 type Tela = 'clientes' | 'empreendimentos' | 'modulos' | 'briefings' | 'contratos' | 'equipe';
@@ -256,7 +257,7 @@ function Ficha({ id, papel, resumo, aoVoltar, recarregarSistema, novoBriefing }:
               {!emps.length ? <p className="vazio">Nenhum ainda.</p> : (
                 <ul className="lista-simples">{emps.map((e) => <li key={e.id}>{e.nome} <small>({e.sigla} · {nomePlano(e.plano)} · {e.unidades} unid. · {e.ativo ? 'ativo' : 'inativo'})</small></li>)}</ul>)}
               {edita && <div className="acoes-linha"><button className="botao" onClick={() => novoBriefing(id)}><Plus size={14} /> Novo empreendimento (briefing)</button></div>}
-              {edita && <AcessoAdmin incorporadoraId={c.sistema_incorporadora_id} recarregar={recarregarSistema} />}
+              {edita && <AcessoAdmin incorporadoraId={c.sistema_incorporadora_id} podeSenha={papel === 'admin'} recarregar={recarregarSistema} />}
             </>
           )}
         </div>
@@ -308,24 +309,40 @@ function DadosCliente({ c, edita, equipe, salvar }: { c: Cliente; edita: boolean
   );
 }
 
-function AcessoAdmin({ incorporadoraId, recarregar }: { incorporadoraId: string; recarregar: () => Promise<void> }) {
+function AcessoAdmin({ incorporadoraId, podeSenha, recarregar }: { incorporadoraId: string; podeSenha: boolean; recarregar: () => Promise<void> }) {
   const [aberto, setAberto] = useState(false); const [nome, setNome] = useState(''); const [email, setEmail] = useState('');
   const [resultado, setResultado] = useState<{ email: string; senha?: string; existente?: boolean } | null>(null); const [erro, setErro] = useState('');
+  const { confirmar } = useDialogos();
+  const [admins, setAdmins] = useState<{ user_id: string; nome: string; email: string }[]>([]);
+  useEffect(() => { let vivo = true; void apiConsole<{ admins?: typeof admins }>('admins', { incorporadora_id: incorporadoraId }).then((r) => { if (vivo) setAdmins(r.admins ?? []); }); return () => { vivo = false; }; }, [incorporadoraId, resultado]);
+  const novaSenha = async (a: { user_id: string; nome: string; email: string }) => {
+    setErro('');
+    if (!(await confirmar({ titulo: 'Gerar senha nova?', texto: `A senha atual de ${a.nome} (${a.email}) deixa de valer. A senha nova aparece uma vez só.`, confirmar: 'Gerar senha nova' }))) return;
+    const r = await apiConsole<{ senha?: string }>('senha', { incorporadora_id: incorporadoraId, user_id: a.user_id });
+    if (r.erro) setErro(r.erro); else setResultado({ email: a.email, senha: r.senha });
+  };
   const criar = async (e: FormEvent) => {
     e.preventDefault(); setErro('');
     const r = await apiConsole<{ senha?: string; existente?: boolean }>('admin', { incorporadora_id: incorporadoraId, nome, email });
     if (r.erro) setErro(r.erro); else { setResultado({ email: email.trim().toLowerCase(), senha: r.senha, existente: r.existente }); setNome(''); setEmail(''); void recarregar(); }
   };
   if (resultado) return (
-    <div className="aviso">
+    <div className="cs-provisoria" role="status">
       {resultado.existente
         ? <p>{resultado.email} já tinha login no Gestor SV. O acesso de administrador foi liberado e a pessoa entra com a senha que já usa.</p>
-        : <><p>Login criado para <b>{resultado.email}</b>. Senha provisória (aparece só agora; no primeiro acesso a pessoa troca):</p>
+        : <><p>Senha provisória de <b>{resultado.email}</b> (aparece só agora; no primeiro acesso a pessoa troca):</p>
           <p className="cs-senha"><code>{resultado.senha}</code> <button className="botao pequeno" onClick={() => navigator.clipboard.writeText(resultado.senha ?? '')}><Copy size={14} /> Copiar</button></p></>}
       <button className="botao pequeno" onClick={() => { setResultado(null); setAberto(false); }}>Fechar</button>
     </div>
   );
-  if (!aberto) return <div className="acoes-linha"><button className="botao" onClick={() => setAberto(true)}><Plus size={14} /> Criar acesso do administrador</button></div>;
+  if (!aberto) return (
+    <>
+      {!!admins.length && <h4>Administradores</h4>}
+      {!!admins.length && <ul className="lista-simples">{admins.map((a) => <li key={a.user_id}>{a.nome} <small>({a.email})</small>{podeSenha && <> <button className="botao pequeno" onClick={() => void novaSenha(a)}>Gerar senha nova</button></>}</li>)}</ul>}
+      {erro && <p className="erro">{erro}</p>}
+      <div className="acoes-linha"><button className="botao" onClick={() => setAberto(true)}><Plus size={14} /> Criar acesso do administrador</button></div>
+    </>
+  );
   return (
     <form className="cs-form cs-grade" onSubmit={criar}>
       <label>Nome completo<input value={nome} required onChange={(e) => setNome(e.target.value)} /></label>
