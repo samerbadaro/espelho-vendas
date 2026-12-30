@@ -162,6 +162,7 @@ select console_ajustar_modulo((select v::uuid from ctx where k = 'incB'), (selec
 insert into r(teste, ok) select 'Ajuste do empreendimento libera Propostas e já liga a chave',
   (select modulo_propostas and 'propostas' = any (modulos_contratados) from config where empreendimento_id = (select v::uuid from ctx where k = 'empB'));
 select console_ajustar_modulo((select v::uuid from ctx where k = 'incB'), null, 'propostas', false);
+select console_ajustar_modulo((select v::uuid from ctx where k = 'incB'), (select v::uuid from ctx where k = 'empB'), 'propostas', true);  -- 143: o da empresa inteira retira os anteriores
 insert into r(teste, ok) select 'Ajuste do empreendimento vence o da incorporadora',
   (select modulo_propostas from config where empreendimento_id = (select v::uuid from ctx where k = 'empB'));
 select console_ajustar_modulo((select v::uuid from ctx where k = 'incB'), (select v::uuid from ctx where k = 'empB'), 'propostas', null);

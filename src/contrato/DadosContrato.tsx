@@ -1,4 +1,5 @@
 // Aba "Dados para contrato" da pasta: só administrador e Sec. Vendas, depois da proposta aprovada.
+import { useFuncao } from '../funcoes';
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Sparkles } from 'lucide-react';
 import { supabase, formatarDataHora } from '../dados';
@@ -12,6 +13,7 @@ interface Registro {
 
 export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo }: { pastaId: string; temConjuge: boolean; pj?: boolean; aoMudar: () => void; titulo?: string }) {
   const { avisar, confirmar } = useDialogos();
+  const comIA = useFuncao('leitura_ia');
   const [liberado, setLiberado] = useState<boolean | null>(null);
   const [reg, setReg] = useState<Registro | null>(null);
   const [dados, setDados] = useState<Dados>({});
@@ -31,6 +33,7 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo
   useEffect(() => { carregar(); }, [carregar]);
 
   if (!liberado) return null;
+  const mostrar = !!reg || alterado || !comIA;   // sem a IA, os campos já abrem para preencher à mão
 
   const ler = async () => {
     if (reg && !(await confirmar({ titulo: 'Ler os documentos de novo?', texto: 'Os campos serão substituídos pela nova leitura, inclusive o que foi corrigido à mão, e a conferência volta para pendente.', confirmar: 'Ler de novo' }))) return;
@@ -87,17 +90,18 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo
         <div>
           <h3>{titulo ?? 'Partes do contrato'}</h3>
           <p className="sub">
-            {!reg ? 'A IA lê os documentos da pasta e preenche os campos. Depois a equipe confere.'
+            {!reg && !comIA ? 'Preencha os campos com os dados dos documentos e marque como conferido.' : !reg ? 'A IA lê os documentos da pasta e preenche os campos. Depois a equipe confere.'
               : reg.status === 'conferido' ? <>Conferido por {reg.conferido_por} em {formatarDataHora(reg.conferido_em!)}</>
+              : !reg.lido_em ? <>Preenchido à mão. Pendente de conferência.</>
               : <>Lido com IA por {reg.lido_por ?? '—'} em {reg.lido_em ? formatarDataHora(reg.lido_em) : '—'}. Pendente de conferência.</>}
           </p>
         </div>
         {reg && <span className={`selo ${reg.status === 'conferido' ? 'sp-aprovada' : 'sp-aguardando_analise'}`}>{reg.status === 'conferido' ? 'Conferido' : 'A conferir'}</span>}
       </div>
 
-      <div className="dc-acoes">
+      {comIA && <div className="dc-acoes">
         <button className="botao principal" onClick={ler} disabled={!!lendo}><Sparkles size={16} /> {lendo || (reg ? 'Ler de novo com IA' : 'Ler documentos com IA')}</button>
-      </div>
+      </div>}
 
       {alertas.length > 0 && (
         <ul className="dc-alertas">
@@ -107,7 +111,7 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo
         </ul>
       )}
 
-      {(reg || alterado) && pj && (
+      {mostrar && pj && (
         <fieldset className="dc-pessoa">
           <legend>Empresa compradora</legend>
           <div className="dc-grade">
@@ -127,7 +131,7 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo
         </fieldset>
       )}
 
-      {(reg || alterado) && pessoas.map((quem) => {
+      {mostrar && pessoas.map((quem) => {
         const p = dados[quem] ?? {};
         const fonte = (c: string) => reg?.fontes?.[`${quem}.${c}`];
         return (
@@ -155,9 +159,9 @@ export function DadosContrato({ pastaId, temConjuge, pj = false, aoMudar, titulo
         );
       })}
 
-      {reg && (
+      {mostrar && (
         <div className="acoes">
-          <p className="sub dc-dica">Ao lado de cada campo aparece o documento de onde a IA tirou a informação.</p>
+          {!!reg?.lido_em && <p className="sub dc-dica">Ao lado de cada campo aparece o documento de onde a IA tirou a informação.</p>}
           <button className="botao" onClick={() => salvar(false)} disabled={salvando || !alterado}>Salvar alterações</button>
           <button className="botao principal" onClick={() => salvar(true)} disabled={salvando}><CheckCircle2 size={16} /> Marcar como conferido</button>
         </div>

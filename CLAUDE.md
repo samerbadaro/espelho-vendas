@@ -94,6 +94,9 @@ O push na branch publica sozinho (cerca de 1 minuto). Segredos do servidor no Cl
   141 (no Duo Haus, 082) fila de envio da D4Sign: todo envio passa por `envelope_fila`; a rotina de 1 em 1 minuto do worker envia conforme a cota.
 - Gestor SV (branch `v2-proposta`): migrações 101 em diante. O que nasce no Duo Haus (até 083) vem por merge da
   `homologacao` e ganha número novo com a conferência da incorporadora: 129–133 (até a 080), 140 (081), 141 (082), 142 (083).
+- Funções por empresa (143): catálogo na tabela `modulos` (grupo, descrição, `depende`), ligadas e desligadas no Console (`src/console/Funcoes.tsx`).
+  No painel, `useFuncao('codigo')` / `funcaoLigada` (`src/funcoes.ts`); no banco, `funcao_ligada(emp, codigo)`. Função nova: inclua no catálogo,
+  nos planos e nos dois lados (tela e servidor). O SQL vai antes do código: função fora do catálogo aparece desligada.
 - `src/proposta/Fluxo.tsx`: fluxo consolidado do incorporador (só admin, /painel/fluxo).
 - Testes locais do banco: `/tmp/rodar.sh` (Postgres local) quando existir; senão, rode os testes no banco de homologação.
 - Prévia local: `.preview/` (Supabase simulado; `?logado`, `&imob`, `&corretor`, `&contrato`).

@@ -1,3 +1,4 @@
+import { useFuncao } from './funcoes';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { supabase, formatarDataHora, rotuloStatus } from './dados';
 import { useDialogos } from './ui';
@@ -519,6 +520,7 @@ const ROT_ENV: Record<string, string> = { preparado: 'Envelope montado', enviado
 
 function VinculosPasta({ pastaId, equipe, recarga }: { pastaId: string; equipe: boolean; recarga: number }) {
   const [v, setV] = useState<Vinculos | null>(null);
+  const comContratos = useFuncao('contratos');
   const [aba, setAba] = useState<'reservas' | 'propostas' | 'contratos'>('reservas');
   useEffect(() => {
     (async () => {
@@ -591,7 +593,7 @@ function VinculosPasta({ pastaId, equipe, recarga }: { pastaId: string; equipe: 
                 <td>{unidadeDaProposta(pid)}</td>
                 <td>{docs.length ? docs.map((c) => `nº ${c.numero} ${c.nome.split(' — ')[0]} (v${c.versao}${c.validacao === 'validado' ? ', validado' : ''})`).join('; ') : 'Nenhum documento ativo'}</td>
                 <td>{env ? ROT_ENV[env.status] ?? env.status : 'Sem envelope'}</td>
-                <td><button className="botao pequeno" onClick={() => ir(`/painel/contratos/${pid}`)}>Abrir</button></td>
+                <td>{comContratos && <button className="botao pequeno" onClick={() => ir(`/painel/contratos/${pid}`)}>Abrir</button>}</td>
               </tr>
             );
           })}</tbody>

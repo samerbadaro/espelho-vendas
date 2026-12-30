@@ -28,6 +28,7 @@ import { Assistente } from './Assistente';
 import { TabelaVendas } from './TabelaVendas';
 import { useEmpreendimentos } from './Empreendimentos';
 import { Vitrine } from './Vitrine';
+import { funcaoLigada, useFuncao, useMinhaIncorporadora, type IncorporadoraResumo } from './funcoes';
 import { entrarNoEmpreendimento, irParaVitrine, semBase, slugAba, slugIncorporadora } from './rotaEmp';
 import { EscolhaUnidades, useSituacaoFila } from './Fila';
 import { Empreendimento } from './Empreendimento';
@@ -315,23 +316,12 @@ function TrocarSenha({ aoTrocar, recuperacao }: { aoTrocar: () => void; recupera
 
 const PAPEL: Record<Perfil['papel'], string> = { admin: 'Administrador', vendas: 'Sec. Vendas', imobiliaria: 'Imobiliária', corretor: 'Corretor', recepcao: 'Recepcionista' };
 
-interface IncorporadoraResumo { id: string; slug: string; nome: string }
-interface MinhaIncorporadora extends IncorporadoraResumo { modulos: string[]; outro_endereco: boolean; vinculos: IncorporadoraResumo[]; endereco: { slug: string; nome: string } | null }
 /** Troca de incorporadora (135): no endereço próprio vai para o endereço da outra; fora dele, grava a escolha. */
 async function trocarIncorporadora(i: IncorporadoraResumo) {
   if (slugIncorporadora) { window.location.href = `https://${i.slug}.${window.location.hostname.split('.').slice(1).join('.')}/painel`; return; }
   await supabase.rpc('escolher_incorporadora', { p_inc: i.id });
   window.location.href = '/painel';
 }
-/** Incorporadora de quem entrou (134): módulos da plataforma e se o endereço é de outra incorporadora. */
-function useMinhaIncorporadora() {
-  const [inc, setInc] = useState<MinhaIncorporadora | null>(null);
-  useEffect(() => {
-    supabase.rpc('minha_incorporadora').then(({ data, error }) => { if (!error && data) setInc(data as MinhaIncorporadora); });
-  }, []);
-  return inc;
-}
-
 /** Estrutura do painel: menu lateral (no celular, barra inferior) e a página da vez. */
 function Casca({ perfil }: { perfil: Perfil }) {
   const rota = useRota();
@@ -344,11 +334,15 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const gestor = perfil.papel === 'imobiliaria';
   const recepcao = perfil.papel === 'recepcao';
   // Contrato (134): módulo fora do contrato não aparece nem para o administrador
-  const contratado = (m: string) => !marca.modulos_contratados?.length || marca.modulos_contratados.includes(m);
+  const contratado = (m: string) => funcaoLigada(marca, m);
   const inc = useMinhaIncorporadora();
   const plataforma = (m: string) => !inc || inc.modulos.includes(m);
   const cronogramaAtivo = plataforma('cronograma');
   const gestaoAtiva = plataforma('gestao');
+  const indicesAtivos = plataforma('indices');
+  const assistenteAtivo = plataforma('assistente');
+  const sugestoesAtivas = !recepcao && plataforma('sugestoes');
+  const espelhoAtivo = contratado('espelho');
   const paineisAtivos = contratado('paineis');
   const pastasAtivas = marca.modulo_pastas;
   const funilAtivo = pastasAtivas && marca.modulo_funil !== false;
@@ -360,7 +354,10 @@ function Casca({ perfil }: { perfil: Perfil }) {
   const propostasVisiveis = contratado('propostas') && (equipe ? (propostasLigadas || (admin && propostasExiste)) : propostasLigadas);
   const treinosAtivos = (marca as { modulo_treinamentos?: boolean }).modulo_treinamentos !== false;
   const meetingAtivo = marca.modulo_meeting !== false;
-  const espelhoParceiros = marca.modulo_espelho_parceiros !== false;
+  const espelhoParceiros = marca.modulo_espelho_parceiros !== false && espelhoAtivo;
+  const contratosVisiveis = propostasVisiveis && contratado('contratos');
+  const assinaturasVisiveis = contratosVisiveis && contratado('assinatura');
+  const fluxoVisivel = propostasVisiveis && contratado('fluxo');
   /** Tabela de vendas: a equipe sempre; imobiliárias e corretores só com o módulo ligado (069) */
   const tabelaVisivel = contratado('tabela') && propostasVisiveis && (equipe || marca.modulo_tabela_parceiros === true);
   const escolhaAtiva = pastasAtivas && contratado('escolha');
@@ -407,27 +404,30 @@ function Casca({ perfil }: { perfil: Perfil }) {
     const m = new Set<ModuloManual>();
     const add = (cond: boolean, ...k: ModuloManual[]) => { if (cond) k.forEach((x) => m.add(x)); };
     if (p === 'recepcao') { add(meetingAtivo, 'meeting'); return m; }
-    add(true, 'sugestoes');
+    add(sugestoesAtivas, 'sugestoes');
     if (p === 'admin' || p === 'vendas') {
-      add(true, 'inicio', 'espelho');
+      add(true, 'inicio'); add(espelhoAtivo, 'espelho');
       add(tvAtiva, 'tv');
       add(pastasAtivas, 'pastas');
       add(funilAtivo, 'funil');
-      add(leadsLigados || p === 'admin', 'leads');
-      add(propostasLigadas || (p === 'admin' && propostasExiste), 'propostas', 'contratos');
+      add(leadsLigados || (p === 'admin' && leadsVisiveis), 'leads');
+      add(propostasLigadas || (p === 'admin' && propostasVisiveis), 'propostas');
+      add((propostasLigadas || p === 'admin') && contratosVisiveis, 'contratos');
+      add(p === 'admin' && fluxoVisivel, 'fluxo');
       add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(meetingAtivo, 'meeting');
       add(p === 'admin', 'imobiliarias', 'empreendimento');
       add(p === 'admin' && gestaoAtiva, 'gestao'); add(p === 'admin' && cronogramaAtivo, 'cronograma');
-      add(gestaoAtiva, 'indices');
+      add(indicesAtivos, 'indices');
       add(tabelaVisivel, 'tabela'); add(escolhaAtiva, 'escolha');
       return m;
     }
     add(leadsLigados, 'leads'); add(pastasAtivas, 'pastas'); add(funilAtivo, 'funil'); add(propostasLigadas, 'propostas');
     add(portalAtivo, 'portal'); add(rodadasAtivas, 'rodadas'); add(treinosAtivos, 'treinamentos'); add(espelhoParceiros, 'espelho');
-    add(p === 'imobiliaria', 'corretores'); add(true, 'tabela'); add(meetingAtivo, 'meeting');
-    add(p === 'imobiliaria' && propostasLigadas, 'contratos'); // capítulo das assinaturas (igual ao menu)
+    add(p === 'imobiliaria', 'corretores'); add(tabelaVisivel, 'tabela'); add(meetingAtivo, 'meeting');
+    add(p === 'imobiliaria' && propostasLigadas && assinaturasVisiveis, 'contratos'); // capítulo das assinaturas (igual ao menu)
     return m;
-  }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros, gestaoAtiva, cronogramaAtivo, tabelaVisivel, escolhaAtiva]);
+  }, [meetingAtivo, tvAtiva, pastasAtivas, funilAtivo, leadsLigados, propostasLigadas, propostasExiste, portalAtivo, rodadasAtivas, treinosAtivos, espelhoParceiros, gestaoAtiva, cronogramaAtivo, tabelaVisivel, escolhaAtiva,
+    sugestoesAtivas, espelhoAtivo, propostasVisiveis, contratosVisiveis, assinaturasVisiveis, fluxoVisivel, leadsVisiveis, indicesAtivos]);
 
   type Item = ItemMenu;
   const E = 'Empreendimentos', V = 'Vendas', C = 'Canal de vendas', I = 'Incorporação', R = 'Relatórios', K = 'Cadastros';
@@ -437,25 +437,25 @@ function Casca({ perfil }: { perfil: Perfil }) {
     ? [
       { c: '/painel', r: 'Início', i: <Home size={18} /> },
       ...(paineisAtivos ? [{ c: '/painel/paineis', r: 'Painéis', i: <BarChart3 size={18} /> }] : []),
-      { c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} />, g: E },
+      ...(espelhoAtivo ? [{ c: '/painel/espelho', r: 'Espelho', i: <LayoutGrid size={18} />, g: E }] : []),
       ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} />, g: E }] : []),
       ...(escolhaAtiva ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} />, g: E }] : []),
       ...(leadsVisiveis ? [{ c: '/painel/leads', r: 'Leads', i: <Megaphone size={18} />, g: V }] : []),
       ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} />, g: V }] : []),
       ...(pastasAtivas ? [{ c: '/painel/pastas', r: 'Pastas', i: <FolderOpen size={18} />, g: V }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} />, g: V }] : []),
-      ...(propostasVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} />, g: V, tambem: ['/painel/assinaturas'] }] : []),
+      ...(contratosVisiveis ? [{ c: '/painel/contratos', r: 'Contratos', i: <ScrollText size={18} />, g: V, tambem: ['/painel/assinaturas'] }] : []),
       ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} />, g: C }] : []),
       ...(treinosAtivos ? [{ c: '/painel/treinamentos', r: 'Treinamentos', i: <GraduationCap size={18} />, g: C }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} />, g: C }] : []),
       ...(meetingAtivo ? [{ c: '/painel/meeting', r: 'Meeting', i: <ClipboardCheck size={18} />, g: C }] : []),
       ...(admin && cronogramaAtivo ? [{ c: '/painel/cronograma', r: 'Cronograma', i: <CalendarRange size={18} />, g: I }] : []),
       ...(admin && gestaoAtiva ? [{ c: '/painel/gestao', r: 'Gestão do empreendimento', i: <TrendingUp size={18} />, g: I }] : []),
-      ...(propostasVisiveis && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} />, g: R }] : []),
-      ...(gestaoAtiva ? [{ c: '/painel/indices', r: 'Índices', i: <Percent size={18} />, g: R }] : []),
+      ...(fluxoVisivel && admin ? [{ c: '/painel/fluxo', r: 'Fluxo consolidado', i: <LineChart size={18} />, g: R }] : []),
+      ...(indicesAtivos ? [{ c: '/painel/indices', r: 'Índices', i: <Percent size={18} />, g: R }] : []),
       ...(admin ? [
         { c: '/painel/empreendimento', r: 'Empreendimentos', i: <Settings size={18} />, g: K },
-        { c: '/painel/montar', r: 'Montar empreendimento', i: <Wand2 size={18} />, g: K },
+        ...(assistenteAtivo ? [{ c: '/painel/montar', r: 'Montar empreendimento', i: <Wand2 size={18} />, g: K }] : []),
         { c: '/painel/imobiliarias', r: 'Imobiliárias e logins', i: <Building2 size={18} />, g: K },
       ] : []),
     ]
@@ -465,7 +465,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
       ...(fila?.ativa && escolhaAtiva ? [{ c: '/painel/escolha', r: 'Escolha de unidades', i: <ListOrdered size={18} /> }] : []),
       ...(funilAtivo ? [{ c: '/painel/funil', r: 'Funil de vendas', i: <Kanban size={18} /> }] : []),
       ...(propostasVisiveis ? [{ c: '/painel/propostas', r: 'Propostas', i: <FileSignature size={18} /> }] : []),
-      ...(propostasVisiveis && perfil.papel === 'imobiliaria' ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
+      ...(assinaturasVisiveis && perfil.papel === 'imobiliaria' ? [{ c: '/painel/assinaturas', r: 'Assinaturas', i: <PenLine size={18} /> }] : []),
       ...(tabelaVisivel ? [{ c: '/painel/tabela', r: 'Tabela de vendas', i: <Table2 size={18} /> }] : []),
       ...(portalAtivo ? [{ c: '/painel/portal', r: 'Portal do Corretor', i: <Library size={18} /> }] : []),
       ...(rodadasAtivas ? [{ c: '/painel/rodadas', r: 'Rodadas de negócios', i: <Handshake size={18} /> }] : []),
@@ -497,22 +497,22 @@ function Casca({ perfil }: { perfil: Perfil }) {
     </div>
   );
   else if (atual === '/painel/manual') pagina = <Manual papel={perfil.papel as PapelManual} modulosDe={modulosDe} />;
-  else if (atual === '/painel/sugestoes' && !recepcao) pagina = <PaginaSugestoes key={versaoSug} perfil={perfil} responsavel={responsavelSug} aoSugerir={() => setSugerindo(true)} />;
+  else if (atual === '/painel/sugestoes' && sugestoesAtivas) pagina = <PaginaSugestoes key={versaoSug} perfil={perfil} responsavel={responsavelSug} aoSugerir={() => setSugerindo(true)} />;
   else if (recepcao) pagina = meetingAtivo ? <MeetingPainel perfil={perfil} /> : <Aviso texto="O Meeting não está liberado no momento. Fale com a equipe de vendas." />;
   else if (idLead && (leadsLigados || (admin && leadsVisiveis))) pagina = <DetalheLead key={idLead} id={idLead} perfil={perfil} />;
   else if (atual === '/painel/leads' && leadsVisiveis) pagina = <Leads perfil={perfil} />;
   else if (atual === '/painel/escolha' && escolhaAtiva) pagina = <EscolhaUnidades perfil={perfil} />;
   else if (atual === '/painel/tabela' && tabelaVisivel) pagina = <TabelaVendas perfil={perfil} />;
-  else if (atual === '/painel/montar' && admin) pagina = <Assistente />;
+  else if (atual === '/painel/montar' && admin && assistenteAtivo) pagina = <Assistente />;
   else if (atual.startsWith('/painel/gestao') && admin && gestaoAtiva) pagina = <Gestao caminho={atual} />;
   else if (atual.startsWith('/painel/cronograma') && admin && cronogramaAtivo) pagina = <Cronogramas caminho={atual} />;
-  else if (atual === '/painel/indices' && equipe && gestaoAtiva) pagina = <Indices admin={admin} />;
+  else if (atual === '/painel/indices' && equipe && indicesAtivos) pagina = <Indices admin={admin} />;
   else if (idProposta && propostasVisiveis) pagina = <PaginaProposta key={idProposta} id={idProposta} perfil={perfil} />;
   else if (atual === '/painel/propostas' && propostasVisiveis) pagina = <ListaPropostas perfil={perfil} />;
-  else if (atual === '/painel/fluxo' && propostasVisiveis && admin) pagina = <FluxoConsolidado />;
-  else if (idContrato && equipe && propostasVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
-  else if (atual === '/painel/contratos' && equipe && propostasVisiveis) pagina = <ListaContratos />;
-  else if (atual === '/painel/assinaturas' && (equipe || perfil.papel === 'imobiliaria') && propostasVisiveis) pagina = <PainelAssinaturas parceiro={!equipe} admin={perfil.papel === 'admin'} />;
+  else if (atual === '/painel/fluxo' && fluxoVisivel && admin) pagina = <FluxoConsolidado />;
+  else if (idContrato && equipe && contratosVisiveis) pagina = <PaginaContrato key={idContrato} id={idContrato} perfil={perfil} />;
+  else if (atual === '/painel/contratos' && equipe && contratosVisiveis) pagina = <ListaContratos />;
+  else if (atual === '/painel/assinaturas' && (equipe || perfil.papel === 'imobiliaria') && assinaturasVisiveis) pagina = <PainelAssinaturas parceiro={!equipe} admin={perfil.papel === 'admin'} />;
   else if (catPortal && portalAtivo) pagina = <Portal key={catPortal[1] ?? 'inicio'} perfil={perfil} categoria={catPortal[1]} />;
   else if ((atual === '/painel/meeting' || atual === '/painel/recepcao') && equipe && meetingAtivo) pagina = <MeetingPainel perfil={perfil} />;
   else if (atual === '/painel/meeting' && meetingAtivo) pagina = <MeetingCorretor perfil={perfil} />;
@@ -526,7 +526,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
   else if (atual === '/painel/imobiliarias' && admin) pagina = <Imobiliarias perfil={perfil} />;
   else if (atual === '/painel/empreendimento' && admin) pagina = <Empreendimento />;
   else if (atual === '/painel/corretores' && gestor) pagina = <Corretores perfil={perfil} />;
-  else if (atual === '/painel/espelho' && (equipe || espelhoParceiros)) pagina = equipe ? <EspelhoEquipe perfil={perfil} comPropostas={propostasVisiveis} /> : <EspelhoSomenteLeitura />;
+  else if (atual === '/painel/espelho' && (equipe ? espelhoAtivo : espelhoParceiros)) pagina = equipe ? <EspelhoEquipe perfil={perfil} comPropostas={propostasVisiveis} comContratos={contratosVisiveis} /> : <EspelhoSomenteLeitura />;
   else if (atual === '/painel/paineis' && equipe && paineisAtivos) pagina = <Paineis perfil={perfil} />;
   else if (atual === '/painel' && equipe) pagina = <Inicio perfil={perfil} />;
   else if (equipe) pagina = <Inicio perfil={perfil} />;
@@ -574,11 +574,11 @@ function Casca({ perfil }: { perfil: Perfil }) {
         <MenuLateral itens={menu} ativo={ativo} navegar={navegar} grupoAtual={itemAtual?.g} />
         {!recepcao && (
           <div className="lateral-links">
-            <button type="button" className="lateral-sugerir" onClick={() => setSugerindo(true)}><Lightbulb size={16} /><span>Sugerir melhoria</span></button>
-            <a href="/painel/sugestoes" className={ativo('/painel/sugestoes') ? 'ativo' : ''} onClick={navegar('/painel/sugestoes')}>
+            {sugestoesAtivas && <button type="button" className="lateral-sugerir" onClick={() => setSugerindo(true)}><Lightbulb size={16} /><span>Sugerir melhoria</span></button>}
+            {sugestoesAtivas && <a href="/painel/sugestoes" className={ativo('/painel/sugestoes') ? 'ativo' : ''} onClick={navegar('/painel/sugestoes')}>
               <MessagesSquare size={16} /><span>{responsavelSug ? 'Sugestões recebidas' : 'Minhas sugestões'}</span>
               {avisoSug > 0 && <span className="lateral-aviso" title={responsavelSug ? 'Sugestões novas' : 'Respostas novas'}>{avisoSug}</span>}
-            </a>
+            </a>}
             {equipe && tvAtiva && <a href="/tv" target="_blank" rel="noreferrer"><Tv size={16} /><span>Modo TV</span></a>}
           </div>
         )}
@@ -607,7 +607,7 @@ function Casca({ perfil }: { perfil: Perfil }) {
           {(itemAtual?.g || atual === '/painel/contratos' || atual === '/painel/assinaturas') && (
           <div className="cabeca-pagina">
           {itemAtual?.g && <nav className="trilha" aria-label="Você está em">{itemAtual.g} <span aria-hidden="true">›</span> {itemAtual.r}</nav>}
-          {(atual === '/painel/contratos' || atual === '/painel/assinaturas') && equipe && propostasVisiveis && (
+          {(atual === '/painel/contratos' || atual === '/painel/assinaturas') && equipe && assinaturasVisiveis && (
             <div className="abas-pagina" role="tablist">
               <a href="/painel/contratos" role="tab" aria-selected={atual === '/painel/contratos'} className={atual === '/painel/contratos' ? 'ativa' : ''} onClick={navegar('/painel/contratos')}>Contratos</a>
               <a href="/painel/assinaturas" role="tab" aria-selected={atual === '/painel/assinaturas'} className={atual === '/painel/assinaturas' ? 'ativa' : ''} onClick={navegar('/painel/assinaturas')}>Assinaturas</a>
@@ -631,6 +631,7 @@ const paraParceiro = (u: Unidade): Unidade => (u.status === 'disponivel' ? u : {
 
 /** Alterna o espelho entre a tabela (fachada) e o prédio em 3D; no loteamento, entre quadras e implantação. A escolha fica neste navegador. */
 function VistaEspelho({ unidades, recentes, aoSelecionar, implantacao, detalhes }: { unidades: Unidade[]; recentes: Record<string, number>; aoSelecionar?: (u: Unidade) => void; implantacao?: string | null; detalhes?: Record<string, string[]> }) {
+  const com3d = useFuncao('espelho_3d');
   const [vista, setVista] = useState<string>(() => { try { return localStorage.getItem('espelho.vista') ?? 'tabela'; } catch { return 'tabela'; } });
   const trocar = (v: string) => { setVista(v); try { localStorage.setItem('espelho.vista', v); } catch { /* sem armazenamento */ } };
   if (ehLoteamento(unidades)) {
@@ -647,13 +648,13 @@ function VistaEspelho({ unidades, recentes, aoSelecionar, implantacao, detalhes 
       </>
     );
   }
-  const em3d = vista === '3d';
+  const em3d = vista === '3d' && com3d;
   return (
     <>
-      <div className="espelho-vista" role="tablist" aria-label="Forma de ver o espelho">
+      {com3d && <div className="espelho-vista" role="tablist" aria-label="Forma de ver o espelho">
         <button type="button" role="tab" aria-selected={!em3d} className={!em3d ? 'ativo' : ''} onClick={() => trocar('tabela')}>Fachada</button>
         <button type="button" role="tab" aria-selected={em3d} className={em3d ? 'ativo' : ''} onClick={() => trocar('3d')}>3D</button>
-      </div>
+      </div>}
       {em3d
         ? <Suspense fallback={<p className="vazio">Carregando o prédio em 3D…</p>}><Espelho3D unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} detalhes={detalhes} /></Suspense>
         : <Predio unidades={unidades} recentes={recentes} aoSelecionar={aoSelecionar} detalhes={detalhes} />}
@@ -691,7 +692,7 @@ function EspelhoSomenteLeitura() {
   );
 }
 
-function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPropostas?: boolean }) {
+function EspelhoEquipe({ perfil, comPropostas = false, comContratos = false }: { perfil: Perfil; comPropostas?: boolean; comContratos?: boolean }) {
   const esp = useEspelho();
   const { confirmar, avisar } = useDialogos();
   const [selecionada, setSelecionada] = useState<Unidade | null>(null);
@@ -810,7 +811,7 @@ function EspelhoEquipe({ perfil, comPropostas = false }: { perfil: Perfil; comPr
           aoFechar={() => setSelecionada(null)}
           aoSalvar={(u) => { esp.atualizarLocal(u); setSelecionada(null); carregarHistorico(); avisar(`${u.quadra ? 'Lote' : 'Unidade'} ${nomeLote(u)}: ${rotuloStatus(u.status).toLowerCase()}.`); }}
           aoConflito={() => esp.recarregar()}
-          comPropostas={comPropostas}
+          comPropostas={comPropostas} comContratos={comContratos}
         />
       )}
     </section>
@@ -850,8 +851,8 @@ const ERROS: Record<string, string> = {
 const formatarPV = (v: number | null | undefined) =>
   v == null ? '—' : `${v.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 
-function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas = false }: {
-  unidade: Unidade; aoFechar: () => void; aoSalvar: (u: Unidade) => void; aoConflito: () => void; comPropostas?: boolean;
+function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas = false, comContratos = false }: {
+  unidade: Unidade; aoFechar: () => void; aoSalvar: (u: Unidade) => void; aoConflito: () => void; comPropostas?: boolean; comContratos?: boolean;
 }) {
   const [novo, setNovo] = useState<Status | null>(null);
   const [motivo, setMotivo] = useState('');
@@ -1021,7 +1022,7 @@ function DialogoUnidade({ unidade, aoFechar, aoSalvar, aoConflito, comPropostas 
                   <FileSignature size={16} /> Abrir proposta {x.codigo} ({rot[x.status]})
                 </button>
               ))}
-              {aprovada && (
+              {aprovada && comContratos && (
                 <button type="button" className="botao" onClick={() => ir(`/painel/contratos/${aprovada.id}`)}>
                   <ScrollText size={16} /> Abrir contrato
                 </button>

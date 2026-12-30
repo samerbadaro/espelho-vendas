@@ -22,6 +22,7 @@ const MENSAGENS: Record<string, string> = {
   INCORPORADORA_NAO_ENCONTRADA: 'A incorporadora não foi encontrada no sistema.',
   EMPREENDIMENTO_DE_OUTRA_INCORPORADORA: 'Este empreendimento é de outra incorporadora.',
   PLANO_INVALIDO: 'Plano inválido.',
+  MODULO_INVALIDO: 'Função inválida.',
 };
 const traduzir = (m?: string) => Object.entries(MENSAGENS).find(([k]) => m?.includes(k))?.[1] ?? 'Não foi possível concluir. Tente de novo.';
 
@@ -72,7 +73,7 @@ export async function apiConsole(req: Request, env: EnvConsole, rota: string): P
   }
 
   if (rota === '/api/console/modulo') {
-    if (!pode('admin')) return erro('Só o administrador muda módulos.', 403);
+    if (!pode('admin')) return erro('Só o administrador liga e desliga funções.', 403);
     const ligado = corpo.ligado === true ? true : corpo.ligado === false ? false : null;
     const { error } = await sis.rpc('console_ajustar_modulo', {
       p_inc: String(corpo.incorporadora_id || ''), p_emp: corpo.empreendimento_id ? String(corpo.empreendimento_id) : null,

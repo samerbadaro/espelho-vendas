@@ -1,10 +1,11 @@
-// Console Gestor SV: painel de controle da empresa (clientes, contratos, módulos, empreendimentos, briefings, equipe).
+// Console Gestor SV: painel de controle da empresa (clientes, contratos, funções, empreendimentos, briefings, equipe).
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Building2, ClipboardList, FileText, LayoutGrid, LogOut, Puzzle, Users, ArrowLeft, Copy, Plus, RefreshCw } from 'lucide-react';
 import {
   cs, consoleConfigurado, apiConsole, SITUACOES, nomeSituacao, PLANOS, nomePlano, brl, dataBR, slugDe, dominio,
   type Papel, type Cliente, type Contrato, type Briefing, type DadosBriefing, type Membro, type Resumo, type EmpSistema,
 } from './dados';
+import { Funcoes } from './Funcoes';
 import './console.css';
 import { useDialogos } from '../ui';
 import { CamposEstrutura, ESTRUTURA_NOVA, faixasDoPredio } from '../estrutura';
@@ -90,7 +91,7 @@ function Casca({ email, papel }: { email: string; papel: Papel }) {
   const menu: { t: Tela; r: string; i: ReactNode; so?: Papel[] }[] = [
     { t: 'clientes', r: 'Clientes', i: <Users size={18} /> },
     { t: 'empreendimentos', r: 'Empreendimentos', i: <Building2 size={18} /> },
-    { t: 'modulos', r: 'Módulos', i: <Puzzle size={18} /> },
+    { t: 'modulos', r: 'Funções', i: <Puzzle size={18} /> },
     { t: 'briefings', r: 'Briefings', i: <ClipboardList size={18} /> },
     { t: 'contratos', r: 'Contratos e planos', i: <FileText size={18} />, so: ['admin', 'leitura'] },
     { t: 'equipe', r: 'Equipe', i: <LayoutGrid size={18} />, so: ['admin'] },
@@ -101,7 +102,7 @@ function Casca({ email, papel }: { email: string; papel: Papel }) {
   else if (clienteAberto) pagina = <Ficha id={clienteAberto} papel={papel} resumo={resumo} aoVoltar={() => setClienteAberto(null)} recarregarSistema={carregarResumo} novoBriefing={(id) => setBriefingNovoPara(id)} />;
   else if (tela === 'clientes') pagina = <Clientes papel={papel} abrir={setClienteAberto} />;
   else if (tela === 'empreendimentos') pagina = <Empreendimentos papel={papel} resumo={resumo} recarregar={carregarResumo} />;
-  else if (tela === 'modulos') pagina = <Modulos papel={papel} resumo={resumo} recarregar={carregarResumo} />;
+  else if (tela === 'modulos') pagina = <TelaFuncoes papel={papel} resumo={resumo} recarregar={carregarResumo} />;
   else if (tela === 'briefings') pagina = <Briefings papel={papel} resumo={resumo} novo={() => setBriefingNovoPara('')} recarregarSistema={carregarResumo} />;
   else if (tela === 'contratos') pagina = <Contratos />;
   else pagina = <Equipe />;
@@ -252,7 +253,7 @@ function Ficha({ id, papel, resumo, aoVoltar, recarregarSistema, novoBriefing }:
           ) : (
             <>
               <p><b>{inc?.nome ?? c.nome}</b> · <a href={`https://${c.slug}.${dominio()}/painel`} target="_blank" rel="noreferrer">{c.slug}.{dominio()}</a></p>
-              <p className="dica">{inc ? `${inc.usuarios} login(s) · último acesso ${inc.ultimo_acesso ? dataBR(inc.ultimo_acesso) : '—'} · plataforma: ${inc.modulos.length ? inc.modulos.join(', ') : 'nenhum módulo'}` : 'Carregando dados do sistema…'}</p>
+              <p className="dica">{inc ? `${inc.usuarios} login(s) · último acesso ${inc.ultimo_acesso ? dataBR(inc.ultimo_acesso) : '—'}` : 'Carregando dados do sistema…'}</p>
               <h4>Empreendimentos</h4>
               {!emps.length ? <p className="vazio">Nenhum ainda.</p> : (
                 <ul className="lista-simples">{emps.map((e) => <li key={e.id}>{e.nome} <small>({e.sigla} · {nomePlano(e.plano)} · {e.unidades} unid. · {e.ativo ? 'ativo' : 'inativo'})</small></li>)}</ul>)}
@@ -262,6 +263,8 @@ function Ficha({ id, papel, resumo, aoVoltar, recarregarSistema, novoBriefing }:
           )}
         </div>
       </div>
+
+      {c.sistema_incorporadora_id && <Funcoes incorporadoraId={c.sistema_incorporadora_id} papel={papel} resumo={resumo} recarregar={recarregarSistema} />}
 
       {papel !== 'comercial' && <ContratosCliente cliente={c} contratos={contratos} emps={emps} edita={papel === 'admin'} recarregar={carregar} />}
 
@@ -428,50 +431,16 @@ function Empreendimentos({ papel, resumo, recarregar }: { papel: Papel; resumo: 
   );
 }
 
-// ------------------------------------------------------------------ Módulos (contrato em três camadas)
-function Modulos({ papel, resumo, recarregar }: { papel: Papel; resumo: Resumo | null; recarregar: () => Promise<void> }) {
-  const [incId, setIncId] = useState(''); const [erro, setErro] = useState(''); const [ocupado, setOcupado] = useState(false);
-  useEffect(() => { if (!incId && resumo?.incorporadoras.length) setIncId(resumo.incorporadoras[0].id); }, [resumo, incId]);
+// ------------------------------------------------------------------ Funções (a mesma lista da ficha, escolhendo a empresa)
+function TelaFuncoes({ papel, resumo, recarregar }: { papel: Papel; resumo: Resumo | null; recarregar: () => Promise<void> }) {
+  const [incId, setIncId] = useState('');
   if (!resumo) return <p>Carregando o sistema…</p>;
-  const admin = papel === 'admin';
-  const emps = resumo.empreendimentos.filter((e) => e.incorporadora_id === incId);
-  const inc = resumo.incorporadoras.find((i) => i.id === incId);
-  const ajuste = (emp: string | null, mod: string) => resumo.ajustes.find((a) => a.incorporadora_id === incId && (a.empreendimento_id ?? null) === emp && a.modulo === mod);
-  const mudar = async (emp: string | null, mod: string, v: string) => {
-    setErro(''); setOcupado(true);
-    const r = await apiConsole('modulo', { incorporadora_id: incId, empreendimento_id: emp, modulo: mod, ligado: v === 'sim' ? true : v === 'nao' ? false : null });
-    if (r.erro) setErro(r.erro);
-    await recarregar(); setOcupado(false);
-  };
-  const seletor = (emp: string | null, mod: string, padrao: string) => {
-    const a = ajuste(emp, mod); const v = a ? (a.ligado ? 'sim' : 'nao') : '';
-    return admin
-      ? <select value={v} disabled={ocupado} onChange={(e) => mudar(emp, mod, e.target.value)}><option value="">{padrao}</option><option value="sim">Ligado</option><option value="nao">Desligado</option></select>
-      : <span>{v === 'sim' ? 'Ligado' : v === 'nao' ? 'Desligado' : padrao}</span>;
-  };
-  const modsEmp = resumo.modulos.filter((m) => m.nivel === 'empreendimento');
-  const modsInc = resumo.modulos.filter((m) => m.nivel === 'incorporadora');
+  const atual = incId || resumo.incorporadoras[0]?.id;
   return (
     <>
-      <div className="cs-topo"><h1>Módulos</h1>
-        <select value={incId} onChange={(e) => setIncId(e.target.value)}>{resumo.incorporadoras.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></div>
-      <p className="dica">Vale o mais específico: ajuste do empreendimento, depois o da incorporadora, depois o plano. ✓ = o que a incorporadora vê hoje. Um módulo desligado some do sistema dela.</p>
-      {erro && <p className="erro">{erro}</p>}
-      <div className="cartao">
-        <h3>Plataforma da incorporadora</h3>
-        <table className="tabela compacta"><thead><tr><th>Módulo</th><th>Hoje</th><th>Ajuste</th></tr></thead>
-          <tbody>{modsInc.map((m) => <tr key={m.codigo}><td>{m.nome}</td><td>{inc?.modulos.includes(m.codigo) ? '✓' : '—'}</td><td>{seletor(null, m.codigo, 'Pela plataforma')}</td></tr>)}</tbody></table>
-      </div>
-      <div className="cartao cs-rolagem">
-        <h3>Por empreendimento</h3>
-        {!emps.length ? <p className="vazio">Esta incorporadora ainda não tem empreendimentos.</p> : (
-          <table className="tabela compacta cs-matriz">
-            <thead><tr><th>Módulo</th><th>Toda a incorporadora</th>{emps.map((e) => <th key={e.id}>{e.nome}<small className="bloco">{nomePlano(e.plano)}</small></th>)}</tr></thead>
-            <tbody>{modsEmp.map((m) => (
-              <tr key={m.codigo}><td>{m.nome}</td><td>{seletor(null, m.codigo, 'Pelo plano')}</td>
-                {emps.map((e) => <td key={e.id}><span className="cs-efetivo">{e.modulos.includes(m.codigo) ? '✓' : '—'}</span> {seletor(e.id, m.codigo, 'Padrão')}</td>)}</tr>))}</tbody>
-          </table>)}
-      </div>
+      <div className="cs-topo"><h1>Funções</h1>
+        <select aria-label="Empresa" value={atual} onChange={(e) => setIncId(e.target.value)}>{resumo.incorporadoras.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select></div>
+      {atual ? <Funcoes key={atual} incorporadoraId={atual} papel={papel} resumo={resumo} recarregar={recarregar} /> : <p className="vazio">Nenhuma empresa no sistema.</p>}
     </>
   );
 }

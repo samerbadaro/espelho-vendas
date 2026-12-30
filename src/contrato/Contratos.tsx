@@ -1,6 +1,7 @@
 // Módulo Contratos (administrador e Sec. Vendas): só propostas aprovadas com pasta aprovada.
 // Etapas: 1) partes (leitura com IA)  2) unidade (quadro de áreas)  3) pagamento e comissão
 // 4) emissão do Quadro Resumo e das Normas em PDF, com validação, cancelamento e download.
+import { useFuncao } from '../funcoes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Circle, Download, Eye, FileText, FileUp, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase, formatarDataHora } from '../dados';
@@ -184,6 +185,7 @@ interface PastaC {
 }
 
 export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
+  const comAssinatura = useFuncao('assinatura');
   const { avisar, confirmar } = useDialogos();
   const [prop, setProp] = useState<Proposta | null>(null);
   const [parteSinal, setParteSinal] = useState(0.7);
@@ -720,12 +722,12 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
                 ))}
               </tbody>
             </table>
-            <p className="sub">Para ajustar a formatação: baixe o Word, edite e use “Enviar ajuste” (só o Word, ou o Word e o PDF juntos). Com todos validados, monte o envelope abaixo: ele junta a versão mais recente de cada documento e os documentos fixos.</p>
+            <p className="sub">Para ajustar a formatação: baixe o Word, edite e use “Enviar ajuste” (só o Word, ou o Word e o PDF juntos). {comAssinatura && ' Com todos validados, monte o envelope abaixo: ele junta a versão mais recente de cada documento e os documentos fixos.'}</p>
           </div>
         )}
       </div>
 
-      {emit.some((c) => !c.cancelado_em) && (
+      {comAssinatura && emit.some((c) => !c.cancelado_em) && (
         <EnvelopeAssinatura pastaId={pasta.id} propostaId={prop.id} documentos={emit} dados={padronizar(reg?.dados ?? {})} temConjuge={temConj} pj={pj} segundo={segundoCarta} semIntermediacao={semInt} emp={emp} imobiliariaId={pasta.imobiliaria_id} aoMudar={carregar} />
       )}
 

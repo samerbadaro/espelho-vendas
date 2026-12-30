@@ -1,3 +1,4 @@
+import { useFuncao } from './funcoes';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { CalendarDays, Check, Copy, Download, ExternalLink, Gift, MapPin, Plus, Search, Trash2, Users } from 'lucide-react';
 import { supabase } from './dados';
@@ -154,6 +155,7 @@ export function MeetingPainel({ perfil: _perfil }: { perfil: Perfil }) {
   const [aba, setAba] = useState<'inscricoes' | 'presenca'>(() => (new URLSearchParams(window.location.search).get('aba') === 'presenca' || window.location.pathname.endsWith('/recepcao') ? 'presenca' : 'inscricoes'));
   const [editando, setEditando] = useState<Evento | 'novo' | null>(null);
   const [sorteando, setSorteando] = useState(false);
+  const comSorteio = useFuncao('sorteio');
 
   const carregar = useCallback(async (selecionar?: string) => {
     const { data } = await supabase.from('recepcao_eventos').select('id, nome, slug, data_hora, local, descricao, inscricoes_abertas, vagas, encerra_em').order('data_hora', { ascending: false, nullsFirst: false });
@@ -189,7 +191,7 @@ export function MeetingPainel({ perfil: _perfil }: { perfil: Perfil }) {
             ) : <p className="sub">Crie o primeiro meeting para abrir as inscrições.</p>}
           </div>
           <div className="botoes-linha">
-            {ev && <button className="botao" onClick={() => setSorteando(true)} title="Sorteio entre os presentes, pelo número de presença"><Gift size={16} /> Sorteio</button>}
+            {ev && comSorteio && <button className="botao" onClick={() => setSorteando(true)} title="Sorteio entre os presentes, pelo número de presença"><Gift size={16} /> Sorteio</button>}
             {ev && <button className="botao" onClick={() => setEditando(ev)}>Editar meeting</button>}
             <button className="botao principal" onClick={() => setEditando('novo')}><Plus size={16} /> Novo meeting</button>
           </div>

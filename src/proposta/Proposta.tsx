@@ -1,3 +1,4 @@
+import { useFuncao } from '../funcoes';
 import type { EscolhaLote } from './lote';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -102,6 +103,8 @@ export function EditorProposta({
   financiamentoDireto?: boolean;
 }) {
   const CFG = cfg;
+  const comINCC = useFuncao('simulacao_incc');
+  const comMoeda = useFuncao('simulacao_moeda');
   const preChavesTabela = CFG.tabelas[unidade.tabela].filter((s) => s.periodicidade !== 'Financiamento').reduce((s, x) => s + x.percentual, 0);
   const [dia, setDia] = useState(dias.includes(10) ? 10 : dias[0] ?? 10);
   const [preChaves, setPreChaves] = useState<number | null>(null); // null = o da tabela
@@ -348,10 +351,10 @@ export function EditorProposta({
       </section>
 
       {/* ===== Simulação de INCC (recolhida) ===== */}
-      {verINCC && <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />}
+      {verINCC && comINCC && <SimulacaoINCC cfg={CFG} proposta={r.proposta.parcelas} unidade={unidade.numero} pvSobra={r.diferencaVPL} />}
 
       {/* ===== Simulação em dólar e euro (recolhida) ===== */}
-      <SimulacaoMoeda series={series} resultado={r} />
+      {comMoeda && <SimulacaoMoeda series={series} resultado={r} />}
 
       {/* ===== Comissão ===== */}
       <section className="prop-bloco">

@@ -172,6 +172,13 @@ export async function baixarPacotesPendentes(env: EnvD4) {
 const telefone = (t: string) => { const d = t.replace(/\D/g, ''); return d ? `+${d.startsWith('55') ? d : `55${d}`}` : ''; };
 const nomeArquivo = (n: string) => n.replace(/[\\/:*?"<>|]/g, '-').slice(0, 120);
 
+/** Assinatura eletrônica ligada no Console para o empreendimento da pasta (143). O que já foi enviado continua: só não monta nem envia novos. */
+const DESLIGADA = 'A assinatura eletrônica está desligada para este empreendimento.';
+async function assinaturaLigada(adm: SupabaseClient, pasta: string) {
+  const { data } = await adm.rpc('funcao_ligada_pasta', { p_pasta: pasta, p_modulo: 'assinatura' });
+  return data !== false;
+}
+
 /** POST /api/d4sign — { acao, ... } (somente equipe). */
 export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
   if (req.method !== 'POST') return erro('Método não permitido.', 405);
@@ -209,6 +216,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       if (!idsC.length) return erro('Escolha os documentos do envelope.');
       if (!proposta) return erro('Atualize a página e tente de novo (falta a proposta do envelope).');
       if (!(await pastaDaIncorporadora(adm, pasta, perfil.incorporadora_id))) return erro('Pasta não encontrada.', 404);
+      if (!(await assinaturaLigada(adm, pasta))) return erro(DESLIGADA, 403);
       // um envelope em andamento por unidade (proposta): o mesmo cliente pode ter outra unidade em assinatura
       const { data: ativo } = await adm.from('envelopes').select('id').eq('proposta_id', proposta).in('status', ['preparado', 'enviado']).maybeSingle();
       if (ativo) return erro('Esta unidade já tem um envelope em andamento.');
@@ -345,6 +353,7 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
     if (acao === 'enviar') {
       if (e.manual) return erro('Este envelope é de envio manual: envie pelo painel da D4Sign e vincule aqui.');
       if (e.status !== 'preparado') return erro('Este envelope já foi enviado.');
+      if (!(await assinaturaLigada(adm, e.pasta_id))) return erro(DESLIGADA, 403);
       const lista = (Array.isArray(corpo.assinantes) ? corpo.assinantes : []) as { papel: string; nome: string; email: string; whatsapp?: string; canal?: string; ordem: number; testemunha?: boolean }[];
       if (!lista.length) return erro('Informe os assinantes.');
       if (lista.some((a) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((a.email || '').trim()))) return erro('Todo assinante precisa de um e-mail válido.');

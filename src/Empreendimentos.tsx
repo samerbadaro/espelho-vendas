@@ -1,5 +1,6 @@
 // Vários empreendimentos na mesma incorporadora: escolha do empreendimento atual,
 // cadastro (administrador), acesso por imobiliária e dados comerciais de cada um.
+import { useMinhaIncorporadora } from './funcoes';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Plus, X } from 'lucide-react';
 import { supabase } from './dados';
@@ -42,6 +43,8 @@ interface Imob { id: string; nome: string }
 const slugDe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
 export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => void; aoFechar?: () => void } = {}) {
+  const inc = useMinhaIncorporadora();
+  const comAssistente = !inc || inc.modulos.includes('assistente');
   const { avisar } = useDialogos();
   const [emps, setEmps] = useState<EmpBanco[] | null>(null);
   const [imobs, setImobs] = useState<Imob[]>([]);
@@ -73,7 +76,7 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
     const r3 = await supabase.rpc('definir_tipo_empreendimento', { p_emp: (data as { id: string }).id, p_tipo: edicao.tipo });
     if (r3.error) { avisar(erro(r3.error.message), 'erro'); return; }
     // novo: abre o assistente dentro do empreendimento criado
-    if (!edicao.id) { entrarNoEmpreendimento((data as { slug: string }).slug, '/painel/montar'); return; }
+    if (!edicao.id) { entrarNoEmpreendimento((data as { slug: string }).slug, comAssistente ? '/painel/montar' : '/painel/empreendimento'); return; }
     aoMudar?.();
     avisar(edicao.id ? 'Empreendimento atualizado.' : 'Empreendimento criado. Use "Configurar" no card dele para marca, módulos, dados comerciais e unidades.');
     setEdicao(null); carregar();
@@ -111,7 +114,7 @@ export function GestaoEmpreendimentos({ aoMudar, aoFechar }: { aoMudar?: () => v
                   <td>{bloqueadas ? `${imobs.length - bloqueadas} de ${imobs.length}` : 'Todas'}</td>
                   <td className="nowrap">
                     <button type="button" className="botao pequeno" onClick={() => entrarNoEmpreendimento(e.slug)}>Entrar</button>{' '}
-                    <button type="button" className="botao pequeno" onClick={() => entrarNoEmpreendimento(e.slug, '/painel/montar')}>Montar</button>{' '}
+                    {comAssistente && <><button type="button" className="botao pequeno" onClick={() => entrarNoEmpreendimento(e.slug, '/painel/montar')}>Montar</button>{' '}</>}
                     <button type="button" className="botao pequeno" onClick={() => setEdicao({ ...e, cidade: e.cidade ?? '' })}>Editar</button>{' '}
                     <button type="button" className="botao pequeno" onClick={() => setAcessos(acessos === e.id ? null : e.id)}>Acessos</button>
                   </td>

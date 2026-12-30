@@ -74,6 +74,7 @@ export async function entradaLeads(req: Request, env: EnvLeads): Promise<Respons
   const { data, error } = await adm.rpc('receber_leads', {
     p_chave: chave, p_linhas: linhas, p_origem: String(corpo.origem || 'planilha').slice(0, 60), p_url: new URL(req.url).origin,
   });
+  if (error?.message.includes('FUNCAO_DESLIGADA')) return json({ erro: 'Os leads estão desligados para este empreendimento.' }, 403);
   if (error) return json({ erro: error.message.includes('CHAVE_INVALIDA') ? 'Chave inválida.' : 'Não foi possível registrar os leads.' }, error.message.includes('CHAVE_INVALIDA') ? 401 : 500);
   await enviarAvisos(env, adm).catch(() => null);
   return json({ ok: true, ...(data as object) });

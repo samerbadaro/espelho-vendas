@@ -56,3 +56,11 @@
 }
 .cs-provisoria { margin-top: 12px; padding: 14px; border: 1px solid #cfd8d3; border-radius: 10px; background: #f3f7f5; }
 .cs-provisoria p { margin: 0 0 10px; }
+.cs-funcoes h4 { margin: 18px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #5c6a64; }
+.cs-funcoes-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px 28px; }
+.cs-funcao .interruptor input:checked + .trilho { background: #1c7a43; }
+.cs-funcao .interruptor input:checked + .trilho.cs-parte { background: #b7791f; }
+.cs-funcao .interruptor input:checked + .trilho.cs-parte::after { transform: translateX(9px); }
+.cs-nota, .cs-voltar { margin: 4px 0 0 56px; font-size: 12px; }
+.cs-nota { color: #8a5300; }
+.cs-nota .botao-link { margin-left: 6px; font-size: 12px; }

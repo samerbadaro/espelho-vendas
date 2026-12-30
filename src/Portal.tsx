@@ -1,3 +1,4 @@
+import { useFuncao } from './funcoes';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   ArrowLeft, BookOpen, Calculator, Download, ExternalLink, FileText, FolderArchive, History, Image, LifeBuoy, Link2,
@@ -54,6 +55,8 @@ const semExtensao = (n: string) => n.replace(/\.[^.]+$/, '').replace(/[_-]+/g, '
 export function Portal({ perfil, categoria }: { perfil: Perfil; categoria?: string }) {
   const equipe = perfil.papel === 'admin' || perfil.papel === 'vendas';
   const [itens, setItens] = useState<Item[] | null>(null);
+  const comSimulador = useFuncao('simulador');
+  const categorias = CATEGORIAS.filter((c) => c.valor !== 'simulador' || comSimulador);
 
   const carregar = useCallback(async () => {
     const { data } = await supabase.from('portal_itens').select('*').order('titulo');
@@ -62,7 +65,7 @@ export function Portal({ perfil, categoria }: { perfil: Perfil; categoria?: stri
   useEffect(() => { carregar(); }, [carregar]);
 
   if (categoria === 'registros' && equipe) return <Registros />;
-  const cat = CATEGORIAS.find((c) => c.valor === categoria);
+  const cat = categorias.find((c) => c.valor === categoria);
   if (cat) return <CategoriaPortal perfil={perfil} cat={cat} itens={(itens ?? []).filter((i) => i.categoria === cat.valor)} carregando={itens == null} equipe={equipe} recarregar={carregar} />;
 
   const contagem = (v: string) => (itens ?? []).filter((i) => i.categoria === v).length;
@@ -76,7 +79,7 @@ export function Portal({ perfil, categoria }: { perfil: Perfil; categoria?: stri
         {equipe && <button className="botao" onClick={() => ir('/painel/portal/registros')}><History size={16} /> Registros de downloads</button>}
       </div>
       <div className="portal-grade">
-        {CATEGORIAS.map((c) => {
+        {categorias.map((c) => {
           const n = contagem(c.valor);
           return (
             <button key={c.valor} className="portal-categoria" onClick={() => ir(`/painel/portal/${c.valor}`)}>

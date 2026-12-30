@@ -64,8 +64,14 @@ export async function rotinaCronograma(env: EnvCrono) {
   if (!pendentes.length) return;
   const de = await remetente(adm);
   if (!de) return;
-  const { data: projs } = await adm.from('crono_projetos').select('id, nome, arquivado').in('id', [...new Set(pendentes.map((t) => t.projeto_id))]);
-  const nome = new Map(((projs ?? []) as { id: string; nome: string; arquivado: boolean }[]).filter((p) => !p.arquivado).map((p) => [p.id, p.nome]));
+  const { data: projs } = await adm.from('crono_projetos').select('id, nome, arquivado, incorporadora_id').in('id', [...new Set(pendentes.map((t) => t.projeto_id))]);
+  // cronograma desligado no Console: a empresa não recebe os avisos
+  const desligadas = new Set<string>();
+  for (const inc of new Set(((projs ?? []) as { incorporadora_id: string }[]).map((p) => p.incorporadora_id))) {
+    const { data: mods } = await adm.rpc('modulos_da_incorporadora', { p_inc: inc });
+    if (Array.isArray(mods) && !mods.includes('cronograma')) desligadas.add(inc);
+  }
+  const nome = new Map(((projs ?? []) as { id: string; nome: string; arquivado: boolean; incorporadora_id: string }[]).filter((p) => !p.arquivado && !desligadas.has(p.incorporadora_id)).map((p) => [p.id, p.nome]));
   for (const t of pendentes) {
     const p = nome.get(t.projeto_id);
     if (!p) continue;

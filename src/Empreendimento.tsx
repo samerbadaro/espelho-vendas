@@ -1,3 +1,4 @@
+import { funcaoLigada } from './funcoes';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CamposEstrutura, ESTRUTURA_NOVA, type Estrutura } from './estrutura';
 import { DadosComerciais, GestaoEmpreendimentos } from './Empreendimentos';
@@ -32,7 +33,7 @@ const CODIGO: Record<ChaveModulo, string> = {
   modulo_leads: 'leads', modulo_treinamentos: 'treinamentos', modulo_meeting: 'meeting', modulo_tabela_parceiros: 'tabela_parceiros',
   modulo_espelho_parceiros: 'espelho_parceiros', modulo_tv: 'tv', modulo_cadastro: 'cadastro',
 };
-const noContrato = (marca: Marca, k: ChaveModulo) => !marca.modulos_contratados?.length || marca.modulos_contratados.includes(CODIGO[k]);
+const noContrato = (marca: Marca, k: ChaveModulo) => funcaoLigada(marca, CODIGO[k]);
 const modulosDo = (marca: Marca) => MODULOS.filter((m) => noContrato(marca, m.k) && (m.k !== 'modulo_propostas' || 'modulo_propostas' in marca) && (m.k !== 'modulo_leads' || 'modulo_leads' in marca)
   && (m.k !== 'modulo_tabela_parceiros' || 'modulo_tabela_parceiros' in marca));
 
@@ -160,7 +161,7 @@ export function Empreendimento() {
       </form>
       <DadosComerciais />
       <ConfigPixSinal />
-      {'modulo_propostas' in marca && <ConfigContrato />}
+      {'modulo_propostas' in marca && funcaoLigada(marca, 'contratos') && <ConfigContrato />}
     </section>
   );
 }

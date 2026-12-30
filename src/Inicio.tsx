@@ -1,3 +1,4 @@
+import { funcaoLigada } from './funcoes';
 import { useEffect, useState, type ReactNode } from 'react';
 import { LayoutGrid, FolderOpen, Building2, Tv, ArrowUpRight } from 'lucide-react';
 import { supabase, useEspelho, contar, rotuloStatus, formatarDataHora, STATUS, type Status } from './dados';
@@ -52,7 +53,7 @@ export function Inicio({ perfil }: { perfil: Perfil }) {
       <div className="cartao">
         <div className="cartao-topo">
           <h3>Unidades</h3>
-          <a className="link-acao" href="/painel/espelho" onClick={(e) => { e.preventDefault(); ir('/painel/espelho'); }}>Abrir espelho <ArrowUpRight size={15} /></a>
+          {funcaoLigada(marca, 'espelho') && <a className="link-acao" href="/painel/espelho" onClick={(e) => { e.preventDefault(); ir('/painel/espelho'); }}>Abrir espelho <ArrowUpRight size={15} /></a>}
         </div>
         <div className="kpis">
           <Kpi valor={c.disponivel} rotulo="Disponíveis" cor="disponivel" />
@@ -94,7 +95,7 @@ export function Inicio({ perfil }: { perfil: Perfil }) {
         <div className="cartao">
           <h3>Atalhos</h3>
           <div className="atalhos">
-            <Atalho icone={<LayoutGrid size={20} />} texto="Alterar status de unidade" ao={() => ir('/painel/espelho')} />
+            {funcaoLigada(marca, 'espelho') && <Atalho icone={<LayoutGrid size={20} />} texto="Alterar status de unidade" ao={() => ir('/painel/espelho')} />}
             {marca.modulo_pastas && <Atalho icone={<FolderOpen size={20} />} texto="Analisar pastas" ao={() => ir('/painel/pastas')} />}
             {perfil.papel === 'admin' && <Atalho icone={<Building2 size={20} />} texto="Cadastrar imobiliária" ao={() => ir('/painel/imobiliarias')} />}
             {marca.modulo_tv !== false && <Atalho icone={<Tv size={20} />} texto="Abrir modo TV" ao={() => window.open('/tv', '_blank')} />}

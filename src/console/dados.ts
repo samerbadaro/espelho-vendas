@@ -56,12 +56,12 @@ export interface Membro { email: string; nome: string; papel: Papel; ativo: bool
 export interface IncSistema { id: string; slug: string; nome: string; ativo: boolean; plano_padrao: string; modulos: string[]; usuarios: number; ultimo_acesso: string | null }
 export interface EmpSistema {
   id: string; incorporadora_id: string; nome: string; slug: string; sigla: string; tipo: string; ativo: boolean; plano: string;
-  modulos: string[]; unidades: number; vendidas: number; pastas_mes: number; criado_em: string;
+  modulos: string[]; desligados_pela_empresa?: string[]; unidades: number; vendidas: number; pastas_mes: number; criado_em: string;
 }
 export interface Resumo {
   incorporadoras: IncSistema[]; empreendimentos: EmpSistema[];
   ajustes: { incorporadora_id: string; empreendimento_id: string | null; modulo: string; ligado: boolean }[];
-  modulos: { codigo: string; nome: string; nivel: 'empreendimento' | 'incorporadora' }[];
+  modulos: { codigo: string; nome: string; nivel: 'empreendimento' | 'incorporadora'; grupo: string; descricao: string | null; depende: string | null }[];
   planos: { codigo: string; nome: string; nivel: string; modulos: string[] }[];
 }
 

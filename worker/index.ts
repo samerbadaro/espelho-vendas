@@ -447,6 +447,7 @@ async function lerDocumentos(req: Request, env: Env, url: URL): Promise<Response
   const comoUsuario = clienteDoUsuario(req, env, token);
   // o banco confere: login da equipe + proposta aprovada nesta pasta
   const { error } = await comoUsuario.rpc('documentos_para_leitura', { p_pasta: url.searchParams.get('pasta') || '' });
+  if (error?.message.includes('FUNCAO_DESLIGADA')) return erro('A leitura com IA está desligada para este empreendimento.', 403);
   if (error) return erro(error.message === 'PROPOSTA_NAO_APROVADA' ? 'A leitura só fica disponível depois da proposta aprovada.' : 'Somente a equipe de vendas pode usar a leitura com IA.', 403);
   const resp = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',

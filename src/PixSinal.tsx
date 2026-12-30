@@ -1,4 +1,5 @@
 // Pix do sinal: configuração (administrador) e cartão na pasta (modo "Pix gerado pelo sistema").
+import { useFuncao } from './funcoes';
 import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Copy, Download, QrCode, RefreshCw } from 'lucide-react';
 import { supabase, formatarDataHora } from './dados';
@@ -33,8 +34,11 @@ export function ConfigPixSinal() {
   const { avisar } = useDialogos();
   const { config, recarregar } = useConfigPix();
   const [f, setF] = useState<ConfigPix | null>(null);
+  const comSistema = useFuncao('pix_sistema');
   useEffect(() => { if (config && !f) setF(config); }, [config, f]);
   if (!f) return null;
+  // o banco volta para o comprovante quando a função é desligada no Console
+  if (!comSistema && f.pix_modo === 'integrado') { setF({ ...f, pix_modo: 'comprovante' }); return null; }
   const salvar = async () => {
     if (!(f.pix_valor > 0)) { avisar('Informe o valor do Pix.', 'erro'); return; }
     const { error } = await supabase.from('config').update({ pix_modo: f.pix_modo, pix_valor: f.pix_valor, pix_validade_horas: f.pix_validade_horas, pix_provedor: f.pix_provedor,
@@ -49,10 +53,10 @@ export function ConfigPixSinal() {
           <input type="radio" checked={f.pix_modo === 'comprovante'} onChange={() => setF({ ...f, pix_modo: 'comprovante' })} />
           <span><strong>Comprovante anexado</strong><br /><span className="sub">O corretor anexa o comprovante do PIX, como hoje.</span></span>
         </label>
-        <label className={`pix-modo ${f.pix_modo === 'integrado' ? 'ativo' : ''}`}>
+        {comSistema && <label className={`pix-modo ${f.pix_modo === 'integrado' ? 'ativo' : ''}`}>
           <input type="radio" checked={f.pix_modo === 'integrado'} onChange={() => setF({ ...f, pix_modo: 'integrado' })} />
           <span><strong>Pix gerado pelo sistema</strong><br /><span className="sub">A pasta gera um Pix de valor fixo; quando o cliente paga, a baixa e o comprovante entram sozinhos. O anexo deixa de ser exigido.</span></span>
-        </label>
+        </label>}
       </div>
       {f.pix_modo === 'integrado' && (
         <div className="grade-campos pix-campos">

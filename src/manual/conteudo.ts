@@ -14,7 +14,7 @@ export type PapelManual = 'admin' | 'vendas' | 'imobiliaria' | 'corretor' | 'rec
 export type ModuloManual =
   | 'geral' | 'inicio' | 'espelho' | 'pastas' | 'funil' | 'propostas' | 'contratos' | 'leads'
   | 'portal' | 'rodadas' | 'treinamentos' | 'meeting' | 'tv' | 'corretores' | 'imobiliarias' | 'empreendimento'
-  | 'tabela' | 'escolha' | 'gestao' | 'indices' | 'cronograma' | 'sugestoes';
+  | 'tabela' | 'escolha' | 'gestao' | 'indices' | 'cronograma' | 'sugestoes' | 'fluxo';
 
 export interface Bloco {
   titulo: string;
@@ -48,6 +48,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'Funções ligadas uma a uma', papeis: ['admin'], itens: ['Cada função do sistema pode ser ligada ou desligada para a sua empresa, ou só para um empreendimento, pela equipe do Gestor SV. O que estiver desligado some do menu e do manual; nada é apagado.', 'Sem a leitura de documentos com IA, os campos de “Partes do contrato” já abrem para preencher à mão.'] },
   { data: '30/12/2026', titulo: 'O sistema agora se chama Gestor SV', itens: ['A tela de entrada, os avisos, o manual e o ícone da aba do navegador passam a usar o nome Gestor SV. Endereço, login e senha continuam os mesmos.'] },
   { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
   { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
@@ -1077,7 +1078,7 @@ export const CAPITULOS: Capitulo[] = [
 
   // =========================================================================
   {
-    id: 'fluxo', modulo: 'propostas', titulo: 'Fluxo consolidado', papeis: ['admin'],
+    id: 'fluxo', modulo: 'fluxo', titulo: 'Fluxo consolidado', papeis: ['admin'],
     resumo: 'O fluxo de recebimento do incorporador com todas as propostas aprovadas, mês a mês, já sem a comissão.',
     responsabilidades: { admin: ['Acompanhar a curva de recebimento e exportar o fluxo para as análises de caixa.'] },
     blocos: [
@@ -1815,7 +1816,7 @@ export const CAPITULOS: Capitulo[] = [
         itens: [
           'Nome do empreendimento, cidade, cores, fonte, logos e imagem do login. As mudanças aparecem no painel e na TV.',
           'Limite de unidades por pasta: quantas unidades uma mesma pasta pode ter ao mesmo tempo (reserva, proposta, contrato ou venda). Vazio = sem limite. Quem tentar passar do limite, no espelho, no funil ou ao enviar a proposta, recebe o aviso.',
-          'Módulos: ligue ou desligue cada parte do sistema. Desligar só tira do menu; nenhum dado é apagado. Aparecem só os módulos do contrato; para incluir outro, fale com a equipe do Gestor SV.',
+          'Módulos: ligue ou desligue cada parte do sistema. Desligar só tira do menu; nenhum dado é apagado. Aparecem só os módulos ligados para a sua empresa; para incluir outro, fale com a equipe do Gestor SV.',
           'Propostas e Leads desligados continuam visíveis só para o administrador, para configurar e testar.',
         ],
       },
@@ -1823,7 +1824,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Pix do sinal',
         itens: [
           'Comprovante anexado: o corretor anexa o comprovante na pasta.',
-          'Pix gerado pelo sistema: a pasta gera o Pix com valor e validade definidos aqui, e o recibo entra sozinho ao pagar. Depende da integração com o banco.',
+          'Pix gerado pelo sistema (só aparece se estiver ligado para a sua empresa): a pasta gera o Pix com valor e validade definidos aqui, e o recibo entra sozinho ao pagar. Depende da integração com o banco.',
         ],
       },
       {
