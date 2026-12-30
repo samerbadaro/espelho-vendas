@@ -7,6 +7,7 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { quemAssinaLinha } from '../src/contrato/pinos';
+import { casarAssinantes, mesmoContato, type AssinanteD4, type AssinanteNosso } from '../src/contrato/casarAssinantes';
 import { PDFDocument } from 'pdf-lib';
 
 export interface EnvD4 {
@@ -88,23 +89,27 @@ const idsContratos = (e: Envelope) => e.documentos.filter((d) => d.tipo === 'con
 
 /** Consulta a D4Sign, atualiza assinantes e situação; guarda o pacote assinado quando finaliza. */
 async function sincronizar(env: EnvD4, adm: SupabaseClient, e: Envelope, email: string | null) {
-  const r = (await d4(env, `/documents/${e.d4sign_uuid}/list`)) as { statusId?: string; list?: { key_signer: string; email?: string; signed?: string; sign_info?: { date_signed?: string } }[] }[];
-  const doc = Array.isArray(r) ? r[0] : (r as unknown as { statusId?: string; list?: [] });
-  const lista = doc?.list ?? [];
-  const { data: nossos } = await adm.from('envelope_assinantes').select('id, email, key_signer').eq('envelope_id', e.id);
-  for (const s of lista) {
-    // envio automático: pela chave do assinante; envio manual (sem chave): pelo e-mail
-    const alvo = (nossos ?? []).find((n) => (n.key_signer && n.key_signer === s.key_signer) || (!n.key_signer && s.email && n.email === s.email.toLowerCase()));
-    if (!alvo) continue;
-    await adm.from('envelope_assinantes').update({
-      assinado: s.signed === '1', assinado_em: s.signed === '1' ? horaD4(s.sign_info?.date_signed) : null, atualizado_em: new Date().toISOString(),
-      ...(alvo.key_signer ? {} : { key_signer: s.key_signer }),
-    }).eq('id', alvo.id);
+  const r = (await d4(env, `/documents/${e.d4sign_uuid}/list`)) as unknown;
+  const doc = (Array.isArray(r) ? r[0] : r) as { statusId?: string; list?: AssinanteD4[]; message?: string } | undefined;
+  if (!Array.isArray(doc?.list)) throw new ErroD4(`A D4Sign não devolveu a lista de assinantes deste documento${doc?.message ? ` (${doc.message})` : ''}.`);
+  const lista = doc.list;
+  const { data: nossos, error: errNossos } = await adm.from('envelope_assinantes').select('id, ordem, nome, email, whatsapp, key_signer').eq('envelope_id', e.id);
+  if (errNossos) throw new ErroD4('Não foi possível ler os assinantes do envelope.');
+  const assinou = (s: AssinanteD4) => String(s.signed) === '1';
+  const { pares, sobraram } = casarAssinantes((nossos ?? []) as AssinanteNosso[], lista);
+  for (const { nosso, d4: s } of pares) {
+    const { error } = await adm.from('envelope_assinantes').update({
+      assinado: assinou(s), assinado_em: assinou(s) ? horaD4(s.sign_info?.date_signed) : null, atualizado_em: new Date().toISOString(),
+      ...(s.key_signer ? { key_signer: s.key_signer } : {}),
+    }).eq('id', nosso.id);
+    if (error) throw new ErroD4('A D4Sign respondeu, mas não foi possível gravar o status dos assinantes.');
   }
   const status = String(doc?.statusId ?? '');
   if (status === '4' && e.status !== 'assinado') await concluir(env, adm, e, email);
   else if (status === '6' && e.status !== 'cancelado') await canceladoNaD4(adm, e, email);
-  return { status, assinados: lista.filter((s) => s.signed === '1').length, total: lista.length };
+  return { status, assinados: lista.filter(assinou).length, total: lista.length,
+    // quem está na D4Sign e não corresponde a ninguém da nossa lista: a tela avisa em vez de ficar parada
+    naoIdentificados: sobraram.map((s) => ({ contato: s.email || s.user_name || 'sem e-mail', assinou: assinou(s) })) };
 }
 
 /** Todos assinaram: marca o envelope e tenta baixar o pacote (1 chamada; se a cota da hora acabou, baixa depois). */
@@ -354,11 +359,19 @@ export async function apiD4Sign(req: Request, env: EnvD4): Promise<Response> {
       }));
       const r = (await d4(env, `/documents/${e.d4sign_uuid}/createlist`, { method: 'POST', body: JSON.stringify({ signers }) })) as unknown;
       const devolvidos = (Array.isArray(r) ? r : Array.isArray((r as { message?: unknown })?.message) ? (r as { message: unknown[] }).message : []) as { key_signer?: string; email?: string }[];
+      // uma chave por assinante, mesmo quando dois usam o mesmo e-mail (casal)
+      const sobra = [...devolvidos];
+      const chaves = ordenada.map((a) => {
+        const k = sobra.findIndex((d) => mesmoContato({ email: a.email, whatsapp: a.canal === 'whatsapp' ? a.whatsapp ?? null : null }, d.email));
+        return k < 0 ? null : sobra.splice(k, 1)[0].key_signer ?? null;
+      });
+      // resposta sem e-mail reconhecível: vale a ordem do cadastro (quem ficou sem chave recebe as que sobraram)
+      if (chaves.filter((k) => !k).length === sobra.length) chaves.forEach((k, i) => { if (!k) chaves[i] = sobra.shift()?.key_signer ?? null; });
       await adm.from('envelope_assinantes').delete().eq('envelope_id', e.id);
       await adm.from('envelope_assinantes').insert(ordenada.map((a, i) => ({
         envelope_id: e.id, ordem: Number(a.ordem) || i + 1, papel: a.papel, nome: a.nome, email: a.email.trim().toLowerCase(),
         whatsapp: a.canal === 'whatsapp' ? telefone(a.whatsapp || '') : null, canal: a.canal === 'whatsapp' ? 'whatsapp' : 'email',
-        key_signer: devolvidos.find((d) => d.email?.toLowerCase() === a.email.trim().toLowerCase())?.key_signer ?? devolvidos[i]?.key_signer ?? null,
+        key_signer: chaves[i],
       })));
       // posiciona cada assinatura na linha certa dos documentos gerados pelo sistema (o nome da linha = o nome do assinante)
       const pinos = await pinosDoEnvelope(adm, e, ordenada);
@@ -475,8 +488,15 @@ export async function webhookD4Sign(req: Request, env: EnvD4): Promise<Response>
     const quem = emailAviso.trim().toLowerCase();
     const falha = await (async () => {
       if (tipo === '4' && quem) {
-        await adm.from('envelope_assinantes').update({ assinado: true, assinado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() })
-          .eq('envelope_id', e.id).eq('email', quem).eq('assinado', false);
+        const { data: ns } = await adm.from('envelope_assinantes').select('id, email, whatsapp').eq('envelope_id', e.id);
+        const alvos = ((ns ?? []) as { id: number; email: string; whatsapp: string | null }[]).filter((n) => mesmoContato(n, quem));
+        // um só assinante com esse e-mail: o aviso basta. Nenhum ou mais de um (casal com o mesmo e-mail): pergunta à D4Sign quem foi
+        if (alvos.length !== 1) await sincronizar(env, adm, e, 'D4Sign');
+        else {
+          const { error } = await adm.from('envelope_assinantes').update({ assinado: true, assinado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() })
+            .eq('id', alvos[0].id).eq('assinado', false);
+          if (error) throw new Error(error.message);
+        }
       } else if (tipo === '1') {
         if (e.status !== 'assinado') await concluir(env, adm, e, 'D4Sign');
       } else if (tipo === '3') {
