@@ -1135,7 +1135,7 @@ td.ct-acoes > * + * { margin-left: 6px; }
 .as-cartao { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; overflow-wrap: anywhere; background: var(--superficie, #fff); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 11px; cursor: pointer; font-size: 0.8125rem; }
 .as-cartao:hover, .as-cartao:focus-visible { border-color: var(--tinta-2); outline: none; box-shadow: 0 0 0 2px var(--borda); }
 .as-linha1 { display: flex; gap: 8px; align-items: baseline; }
-.as-linha1 strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.as-linha1 strong { flex: none; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .as-linha1 span { min-width: 0; }
 .as-linha2, .as-quem { color: var(--tinta-2); }
 .as-progresso { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; }
