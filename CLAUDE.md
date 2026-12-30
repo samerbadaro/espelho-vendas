@@ -78,6 +78,9 @@ O push na branch publica sozinho (cerca de 1 minuto). Segredos do servidor no Cl
 - `worker/`: `index.ts` (rotas e cron), `d4sign.ts`, `leads.ts` (entrada da planilha e avisos Brevo).
 - `supabase/migrations/001…050`: 035 propostas, 041–046 contratos/D4Sign/Pix, 047 leads,
   048 vídeos do manual, 049 PJ com 2º representante, 050 desistência (Devolução de Pix → Cliente cancelado).
+  141 (no Duo Haus, 082) fila de envio da D4Sign: todo envio passa por `envelope_fila`; a rotina de 1 em 1 minuto do worker envia conforme a cota.
+- Gestor SV (branch `v2-proposta`): migrações 101 em diante. O que nasce no Duo Haus (até 083) vem por merge da
+  `homologacao` e ganha número novo com a conferência da incorporadora: 129–133 (até a 080), 140 (081), 141 (082), 142 (083).
 - `src/proposta/Fluxo.tsx`: fluxo consolidado do incorporador (só admin, /painel/fluxo).
 - Testes locais do banco: `/tmp/rodar.sh` (Postgres local) quando existir; senão, rode os testes no banco de homologação.
 - Prévia local: `.preview/` (Supabase simulado; `?logado`, `&imob`, `&corretor`, `&contrato`).

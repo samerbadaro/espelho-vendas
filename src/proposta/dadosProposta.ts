@@ -242,6 +242,8 @@ const ERROS: Record<string, string> = {
   IMOBILIARIA_DIFERENTE_DA_PASTA: 'A imobiliária precisa ser a mesma da pasta vinculada.',
   IMOBILIARIA_INVALIDA: 'Escolha a imobiliária.',
   CORRETOR_INVALIDO: 'Esse corretor não é da imobiliária escolhida.',
+  PROPOSTA_NAO_CANCELADA: 'A proposta não está mais cancelada: atualize a página.',
+  CONTRATO_JA_ASSINADO: 'Não é possível reabrir.',
   PROPOSTA_CANCELADA: 'A proposta está cancelada.',
   CONTRATO_ENVIADO: 'Não é possível alterar a proposta.',
   PROPOSTA_NAO_APROVADA: 'A proposta não está aprovada.',

@@ -23,7 +23,7 @@ export function partesDaLeitura(d: DadosContrato, comConjuge: boolean, pj: boole
   };
 }
 
-export async function cartaDaProposta(propostaId: string, partes?: PartesCarta | null, emp: Record<string, string> = {}, o: { data?: string; formato?: 'pdf' | 'docx'; aoAssinaturas?: OpcoesCarta['aoAssinaturas'] } = {}): Promise<Blob> {
+export async function cartaDaProposta(propostaId: string, partes?: PartesCarta | null, emp: Record<string, string> = {}, o: { data?: string; formato?: 'pdf' | 'docx'; aoAssinaturas?: OpcoesCarta['aoAssinaturas']; /** venda direta: sem comissão nem coordenação */ semIntermediacao?: boolean } = {}): Promise<Blob> {
   const { data: p } = await supabase.from('propostas')
     .select('codigo, data_proposta, unidade_id, pasta_id, pasta2_id, imobiliaria_id, criado_por, criado_por_id, criado_por_nome, series, observacoes, comissao_pct, parte_sinal, coordenacao_pct, coordenacao_parcelas')
     .eq('id', propostaId).maybeSingle();
@@ -55,9 +55,9 @@ export async function cartaDaProposta(propostaId: string, partes?: PartesCarta |
   const series = doBanco(pr.series ?? []);
   const resultado = calcular(ctx.cfg, unidade, series, {
     dataMinima: pr.data_proposta,
-    comissaoPercentual: pr.comissao_pct != null ? Number(pr.comissao_pct) : undefined,
+    comissaoPercentual: o.semIntermediacao ? 0 : pr.comissao_pct != null ? Number(pr.comissao_pct) : undefined,
     parteDoSinal: pr.parte_sinal != null ? Number(pr.parte_sinal) : undefined,
-    coordenacao: pr.coordenacao_pct != null ? Number(pr.coordenacao_pct) : undefined,
+    coordenacao: o.semIntermediacao ? 0 : pr.coordenacao_pct != null ? Number(pr.coordenacao_pct) : undefined,
     coordenacaoParcelas: pr.coordenacao_parcelas != null ? Number(pr.coordenacao_parcelas) : undefined,
     diasVencimento: ctx.comercial.dias_vencimento, observacoes: pr.observacoes,
   });
@@ -66,7 +66,7 @@ export async function cartaDaProposta(propostaId: string, partes?: PartesCarta |
     comercial: { ...ctx.comercial, vendedora: ctx.comercial.vendedora || emp['vendedora.razao_social'] || null, vendedora_cnpj: ctx.comercial.vendedora_cnpj || emp['vendedora.cnpj'] || null },
     unidade: { numero: unidade.numero, area: unidade.area, andar: unidade.andar }, pasta: (pasta as DadosPasta | null) ?? null, pasta2: (pasta2 as DadosPasta | null) ?? null,
     imobiliaria: imob?.nome ?? '', gestor: gestor?.nome || undefined, corretor: corretor ?? pr.criado_por_nome ?? pr.criado_por ?? '',
-    series, resultado, observacoes: pr.observacoes, logoUrl: ctx.logoUrl, corDestaque: ctx.corDestaque, partes, dataDocumento: o.data ?? null,
+    series, resultado, observacoes: pr.observacoes, logoUrl: ctx.logoUrl, corDestaque: ctx.corDestaque, partes, dataDocumento: o.data ?? null, semIntermediacao: o.semIntermediacao,
   }, { blob: true, aoAssinaturas: o.aoAssinaturas });
   if (!blob) throw new Error('Não foi possível gerar a carta proposta.');
   return blob;

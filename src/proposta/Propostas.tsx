@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Eye, FileDown, Plus, RefreshCw, Send, Share2, X } from 'lucide-react';
 import { supabase } from '../dados';
-import { ir, resumirLista, type Perfil } from '../util';
+import { fmtVgv, ir, resumirLista, type Perfil } from '../util';
 import { useDialogos } from '../ui';
 import { EditorProposta, type EstadoEditor } from './Proposta';
 import { EditorLote } from './EditorLote';
@@ -71,15 +71,20 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
 
   // resumo por status no topo: quantidade de unidades em cada status
   const [contagem, setContagem] = useState<Record<string, number> | null>(null);
+  /** VGV de cada status: soma do valor das propostas (uma por unidade) */
+  const [vgvStatus, setVgvStatus] = useState<Record<string, number>>({});
   useEffect(() => {
-    supabase.from('propostas').select('status, grupo_id, pastas(status)').limit(5000).then(({ data }) => {
+    supabase.from('propostas').select('status, grupo_id, resumo, pastas(status)').limit(5000).then(({ data }) => {
       // conta unidades: a proposta conjunta com 3 unidades conta 3 (igual à lista de Contratos)
       const c: Record<string, number> = { '': 0 };
-      for (const x of (data ?? []) as unknown as { status: string; grupo_id: string | null; pastas: { status?: string } | null }[]) {
+      const v: Record<string, number> = { '': 0 };
+      for (const x of (data ?? []) as unknown as { status: string; grupo_id: string | null; resumo: { total?: number } | null; pastas: { status?: string } | null }[]) {
+        const valor = Number(x.resumo?.total) || 0;
         c[x.status] = (c[x.status] ?? 0) + 1;
-        if (!(x.status === 'cancelada' || x.pastas?.status === 'cancelada' || x.pastas?.status === 'devolucao_pix')) c[''] += 1;
+        v[x.status] = (v[x.status] ?? 0) + valor;
+        if (!(x.status === 'cancelada' || x.pastas?.status === 'cancelada' || x.pastas?.status === 'devolucao_pix')) { c[''] += 1; v[''] += valor; }
       }
-      setContagem(c);
+      setContagem(c); setVgvStatus(v);
     });
   }, []);
 
@@ -173,6 +178,7 @@ export function ListaPropostas({ perfil }: { perfil: Perfil }) {
             <strong>{contagem ? contagem[st.valor] ?? 0 : '…'}</strong>
             <span>{st.rotulo}</span>
             <small>{(contagem?.[st.valor] ?? 0) === 1 ? 'unidade' : 'unidades'}</small>
+            {contagem && <em className="rs-vgv" title={fmtReal(vgvStatus[st.valor] ?? 0)}>VGV {fmtVgv(vgvStatus[st.valor] ?? 0)}</em>}
           </button>
         ))}
       </div>
@@ -393,6 +399,8 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   /** a proposta só é aprovada com a documentação da pasta aprovada (das duas, com 2º proponente) */
   const pastaPendente = !pastaId || (!!pasta && pasta.status !== 'aprovada') || (!!pasta2 && pasta2.status !== 'aprovada');
   const temErro = estado?.resultado.avisos.some((a) => a.nivel === 'erro') ?? true;
+  /** o motivo, no próprio aviso: no celular a grade é larga e a mensagem da linha pode ficar fora da tela */
+  const motivoErro = estado ? [...new Set(estado.resultado.avisos.filter((a) => a.nivel === 'erro').map((a) => a.texto))].join(' ') : 'A grade ainda está sendo calculada.';
   const temPermuta = estado?.series.some((s) => s.periodicidade === 'Permuta') ?? false;
   const horizontal = ctx.horizontal;
   const pvPct = estado && !horizontal ? Math.round((estado.resultado.proposta.vpl / estado.resultado.tabela.vpl) * 10000) / 100 : 0;
@@ -490,7 +498,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
   const enviar = async () => {
     if (tabelaEncerrada) { avisar('A tabela desta proposta foi encerrada. Atualize para a tabela vigente antes de enviar.', 'erro'); return; }
     if (faltaPermuta) { avisar('Descreva a permuta nas observações antes de enviar.', 'erro'); return; }
-    if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de enviar.', 'erro'); return; }
+    if (temErro) { avisar(`Corrija a grade antes de enviar: ${motivoErro}`, 'erro'); return; }
     if (!pastaId) { avisar('Vincule a pasta do comprador antes de enviar.', 'erro'); return; }
     if (reservaDeOutraPasta.length) { avisar(`A reserva da unidade ${reservaDeOutraPasta.map((u) => u.numero).join(', ')} é de outra pasta. Reserve a unidade com a pasta correta antes de enviar.`, 'erro'); return; }
     const avisoPasta = [pasta, pasta2].filter((x) => x && x.status !== 'aprovada').map((x) => ` Atenção: a documentação da pasta ${codigoPasta(x!)} está ${ROTULO_PASTA[x!.status] ?? 'não aprovada'}; a proposta só poderá ser aprovada depois que a pasta for aprovada.`).join('');
@@ -548,7 +556,7 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
       setModoContra(false);
       return;
     }
-    if (temErro) { avisar('Corrija os erros da grade (vencimentos, parcelas) antes de devolver.', 'erro'); return; }
+    if (temErro) { avisar(`Corrija a grade antes de devolver: ${motivoErro}`, 'erro'); return; }
     if (!(await confirmar({ titulo: 'Devolver com contraproposta?', texto: `A proposta volta para o corretor com a sua contraproposta (PV de ${pvPct.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}%). Ele verá a original e a sua. Se o cliente aceitar sem alterar, a proposta é aprovada na hora.`, confirmar: 'Devolver com contraproposta' }))) return;
     const dados = (series: Serie[], r: Resultado) => ({
       series: paraBanco(series), resumo: resumoDe(r), comissao_pct: estado.comissaoPct, parte_sinal: estado.parteSinal,
@@ -592,6 +600,21 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     }
     setReabrindo(false); setMotivo('');
     avisar('Aprovação desfeita. Altere o fluxo e envie para análise.');
+    carregar();
+  };
+
+  /** Equipe: retoma uma proposta cancelada (142). */
+  const reabrirCancelada = async () => {
+    if (!proposta) return;
+    if (!motivo.trim()) { avisar('Informe o motivo da reabertura.', 'erro'); return; }
+    setSalvando(true);
+    const { data, error } = await supabase.rpc('reabrir_proposta_cancelada', { p_id: proposta.id, p_motivo: motivo.trim() });
+    setSalvando(false);
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
+    setReabrindo(false); setMotivo('');
+    avisar((data as PropostaSalva | null)?.status === 'rascunho'
+      ? 'Proposta reaberta como rascunho: a unidade não está mais reservada por ela. Confira a unidade e os vencimentos e envie para análise.'
+      : 'Proposta reaberta. Confira os vencimentos e envie para análise.');
     carregar();
   };
 
@@ -789,6 +812,25 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         ) : (
           <div className="botoes-linha direita">
             <button className="botao pequeno" onClick={() => { setReabrindo(true); setAnalise(null); setMotivo(''); }} title="Desfaz a aprovação para alterar o fluxo (não vale com contrato enviado para assinatura)">Alterar proposta aprovada</button>
+          </div>
+        )
+      )}
+      {equipe && proposta?.status === 'cancelada' && (
+        reabrindo ? (
+          <div className="cartao">
+            <strong>Reabrir proposta cancelada</strong>
+            <p className="dica">A proposta volta com o mesmo código, cliente e fluxo, para você ajustar e enviar para análise de novo. Se a unidade ainda estiver com este cliente no espelho, ela volta para "Proposta enviada". Se já foi liberada ou está com outro cliente, a proposta volta como rascunho e a unidade não muda.{proposta.grupo_id ? ' Se a proposta conjunta foi cancelada inteira, todas as unidades voltam juntas.' : ''} Contratos cancelados não voltam: emita de novo depois da aprovação.</p>
+            <label className="campo-motivo">Motivo da reabertura (fica no histórico)
+              <textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
+            </label>
+            <div className="botoes-linha">
+              <button className="botao" onClick={() => { setReabrindo(false); setMotivo(''); }}>Voltar</button>
+              <button className="botao principal" onClick={reabrirCancelada} disabled={salvando}>Reabrir</button>
+            </div>
+          </div>
+        ) : (
+          <div className="botoes-linha direita">
+            <button className="botao principal" onClick={() => { setReabrindo(true); setAnalise(null); setMotivo(''); }}>Reabrir proposta</button>
           </div>
         )
       )}

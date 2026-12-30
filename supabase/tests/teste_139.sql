@@ -23,7 +23,7 @@ begin execute sql; return false; exception when others then return sqlerrm like 
 -- Tabelas sem dono de propósito: catálogos do sistema e tabelas internas. Tabela nova entra em
 -- incorporadora_regras (com o gatilho e as regras) ou, se for mesmo comum a todas, nesta lista.
 create temp table comuns (t text primary key);
-insert into comuns values ('incorporadora_escolhida'), ('incorporadora_regras'), ('incorporadoras'), ('indices'), ('indices_fontes'),
+insert into comuns values ('d4sign_chamadas'), ('d4sign_conta'), ('incorporadora_escolhida'), ('incorporadora_regras'), ('incorporadoras'), ('indices'), ('indices_fontes'),
   ('modulos'), ('modulos_ajustes'), ('plano_modulos'), ('planos'), ('precos_tipo'), ('sugestoes_config'), ('tabelas_series'),
   ('tabelas_venda'), ('tipos_documento');
 create temp table sem_regra as

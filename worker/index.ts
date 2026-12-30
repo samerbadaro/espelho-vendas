@@ -16,7 +16,7 @@ const CRON_INDICES = '17 */6 * * *';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { entradaLeads, rotinaLeads } from './leads';
-import { apiD4Sign, webhookD4Sign, baixarPacotesPendentes } from './d4sign';
+import { apiD4Sign, webhookD4Sign, baixarPacotesPendentes, rotinaFilaD4Sign } from './d4sign';
 import { apiCotacao } from './cotacao';
 interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
@@ -35,6 +35,8 @@ interface Env {
   AWESOMEAPI_KEY?: string;
   BREVO_API_KEY?: string;
   CLOUDCONVERT_API_KEY?: string;
+  /** ambiente de teste: a rotina de minuto cuida só da fila da D4Sign */
+  CRON_SO_FILA?: string;
 }
 
 const json = (dados: unknown, status = 200) =>
@@ -484,14 +486,16 @@ export default {
     }
     return env.ASSETS.fetch(req);
   },
-  // Cron "17 */6 * * *" (v2): índices e cronograma. Cron de minuto (produção/homologação): leads, pacotes
-  // assinados que ficaram por baixar (de madrugada) e, a cada 6 horas, os índices.
+  // Cron "17 */6 * * *" (v2): índices e cronograma. Cron de minuto: fila de envio da D4Sign (no teste, só ela), leads,
+  // pacotes assinados que ficaram por baixar (de madrugada) e, a cada 6 horas, os índices.
   async scheduled(evento: { cron?: string }, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
     if (evento?.cron === CRON_INDICES) {
       ctx.waitUntil(atualizarIndices(env).catch(() => null));
       ctx.waitUntil(rotinaCronograma(env).catch(() => null)); // vencimentos do cronograma (1 aviso por dia por ação)
       return;
     }
+    ctx.waitUntil(rotinaFilaD4Sign(env).catch(() => null));
+    if (env.CRON_SO_FILA) return; // ambiente de teste: não manda avisos de leads
     ctx.waitUntil(rotinaLeads(env).catch(() => null));
     ctx.waitUntil(baixarPacotesPendentes(env).catch(() => null));
     ctx.waitUntil(atualizarIndices(env, true).catch(() => null));

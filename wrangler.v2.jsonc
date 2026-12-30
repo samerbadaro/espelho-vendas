@@ -12,7 +12,7 @@
     { "pattern": "sim.gestorsv.com.br", "custom_domain": true }       // SIM em implantação (no teste até a produção existir)
   ],
   "build": { "command": "npm run build:v2" },
-  "triggers": { "crons": ["17 */6 * * *"] },  // índices de mercado (só eles; leads e avisos não rodam na v2)
+  "triggers": { "crons": ["17 */6 * * *", "* * * * *"] },  // índices de mercado e, a cada minuto, a fila de envio da D4Sign (leads e avisos não rodam no teste: CRON_SO_FILA)
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -22,6 +22,7 @@
   "vars": {
     "SUPABASE_URL": "https://yntdnpuokozhhytdknnm.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HJobnkiShZyTZQhugEfRAg_wbf4MW9f",
+    "CRON_SO_FILA": "sim",  // a rotina de minuto só cuida da fila da D4Sign (sem avisos de leads)
     // Console Gestor SV (projeto "console", organização Gestor SV): endereço e chave pública
     "CONSOLE_SUPABASE_URL": "https://dffkzfkbmlhbsizpfaaj.supabase.co",
     "CONSOLE_PUBLISHABLE_KEY": "sb_publishable_2Ovf8RBSD8pE5GK0KTBPag_e5KaFbYQ"

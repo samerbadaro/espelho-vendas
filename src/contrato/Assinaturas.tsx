@@ -9,8 +9,9 @@ import { supabase, formatarDataHora } from '../dados';
 import { ir } from '../util';
 import { FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 import { nomesDasPastas } from '../proposta/dadosProposta';
+import { FilaEnvio } from './FilaEnvio';
 
-interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null }
+interface Assinante { envelope_id: string; ordem: number; papel: string; nome: string | null; email: string; assinado: boolean; assinado_em: string | null; atualizado_em?: string | null }
 interface Envelope {
   id: string; pasta_id: string; proposta_id: string | null; status: 'preparado' | 'enviado' | 'assinado' | 'cancelado';
   criado_em: string; enviado_em: string | null; assinado_em: string | null; cancelado_em: string | null;
@@ -20,7 +21,7 @@ interface Envelope {
 
 type Etapa = 'montado' | 'comprador' | 'imobiliaria' | 'incorporadora' | 'testemunhas' | 'concluido' | 'cancelado';
 const COLUNAS: { id: Etapa; rotulo: string; dica: string }[] = [
-  { id: 'montado', rotulo: 'Montado, não enviado', dica: 'Envelope pronto na D4Sign, aguardando o envio' },
+  { id: 'montado', rotulo: 'Montado, não enviado', dica: 'Envelope pronto, aguardando o envio (ou na fila)' },
   { id: 'comprador', rotulo: 'Comprador', dica: 'Comprador, cônjuge ou representantes' },
   { id: 'imobiliaria', rotulo: 'Imobiliária', dica: 'Gestor da imobiliária' },
   { id: 'incorporadora', rotulo: 'Incorporadora', dica: 'Representante da vendedora' },
@@ -36,11 +37,19 @@ const grupo = (papel: string): Exclude<Etapa, 'montado' | 'concluido' | 'cancela
   if (p.includes('incorpora') || p.includes('vendedora')) return 'incorporadora';
   return 'comprador';
 };
+/** Quando o contrato entrou na etapa em que está: a última assinatura de quem vinha antes desta etapa ou, se é a primeira, o envio. */
+const entrouNaEtapa = (e: Envelope, etapa: Etapa, lista: Assinante[], vez: Assinante | undefined): string => {
+  const ultimaDe = (l: Assinante[]) => l.map((a) => a.assinado_em ?? '').sort().pop() || null;
+  if (etapa === 'cancelado') return e.cancelado_em ?? e.criado_em;
+  if (etapa === 'montado') return e.criado_em;
+  if (etapa === 'concluido') return e.assinado_em ?? ultimaDe(lista) ?? e.enviado_em ?? e.criado_em;
+  return ultimaDe(lista.filter((a) => a.assinado && a.ordem <= (vez?.ordem ?? 0) && grupo(a.papel) !== etapa)) ?? e.enviado_em ?? e.criado_em;
+};
 const dias = (de: string | null) => (de ? Math.floor((Date.now() - new Date(de).getTime()) / 86_400_000) : 0);
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** parceiro: imobiliária/corretor — só acompanha (sem atualizar com a D4Sign nem abrir o contrato). */
-export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } = {}) {
+export function PainelAssinaturas({ parceiro = false, admin = false }: { parceiro?: boolean; admin?: boolean } = {}) {
   const [envs, setEnvs] = useState<Envelope[] | null>(null);
   const [nomes2, setNomes2] = useState<Record<string, string>>({});
   const [ass, setAss] = useState<Assinante[]>([]);
@@ -54,22 +63,30 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
 
   /** Consulta a D4Sign para cada envelope em assinatura (uma chamada por envelope). */
   async function atualizarTodos() {
-    const alvo = (envs ?? []).filter((x) => x.status === 'enviado');
+    // primeiro os que estão há mais tempo sem atualizar: a D4Sign aceita 10 chamadas por hora, e assim todos têm a sua vez
+    const ultima = (id: string) => ass.filter((a) => a.envelope_id === id).map((a) => a.atualizado_em ?? '').sort().pop() ?? '';
+    const alvo = (envs ?? []).filter((x) => x.status === 'enviado').sort((a, b) => ultima(a.id).localeCompare(ultima(b.id)));
     if (!alvo.length) { setAviso('Nenhum envelope em assinatura para atualizar.'); return; }
     setAviso('');
     const { data } = await supabase.auth.getSession();
     let ok = 0;
+    const falhas: string[] = [];
+    let parou = '';
     for (const [i, x] of alvo.entries()) {
       setAtualizando(`Atualizando ${i + 1} de ${alvo.length}…`);
       const r = await fetch('/api/d4sign', {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
         body: JSON.stringify({ acao: 'sincronizar', envelope: x.id }),
-      }).then((y) => y.json().catch(() => ({ erro: 'Resposta inválida do servidor.' })), () => ({ erro: 'Sem conexão com o servidor.' })) as { erro?: string };
-      if (r.erro) { setAviso(`${ok} de ${alvo.length} atualizado(s). Parou em um envelope: ${r.erro}`); break; }
+      }).then((y) => y.json().catch(() => ({ erro: 'Resposta inválida do servidor.' })), () => ({ erro: 'Sem conexão com o servidor.' })) as { erro?: string; naoIdentificados?: { contato: string; assinou: boolean }[] };
+      const un = `Unidade ${x.propostas?.unidades?.numero ?? '—'}`;
+      // só o limite da D4Sign ou a falta de conexão param a fila; erro num envelope não impede os outros
+      if (r.erro && /limitou|Sem conexão/.test(r.erro)) { parou = `Faltaram: ${alvo.slice(i).map((y) => y.propostas?.unidades?.numero ?? '—').join(', ')}. ${r.erro}`; break; }
+      if (r.erro) { falhas.push(`${un}: ${r.erro}`); continue; }
       ok++;
+      if (r.naoIdentificados?.length) falhas.push(`${un}: na D4Sign há assinante que não está na nossa lista (${r.naoIdentificados.map((y) => `${y.contato}${y.assinou ? ', já assinou' : ''}`).join('; ')}).`);
     }
-    if (ok === alvo.length) setAviso(`${ok} envelope(s) atualizado(s) com a D4Sign.`);
+    setAviso([`${ok} de ${alvo.length} envelope(s) atualizado(s) com a D4Sign.`, ...falhas, parou].filter(Boolean).join(' '));
     setAtualizando('');
     setVersao((v) => v + 1);
   }
@@ -79,7 +96,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
       const [{ data: e, error }, { data: a }] = await Promise.all([
         supabase.from('envelopes').select('id, pasta_id, proposta_id, status, criado_em, enviado_em, assinado_em, cancelado_em, pastas(comprador_nome, tipo_pessoa, empresa_razao_social, imobiliarias(nome)), propostas(codigo, pasta2_id, unidades(numero))')
           .order('criado_em', { ascending: false }).limit(1000),
-        supabase.from('envelope_assinantes').select('envelope_id, ordem, papel, nome, email, assinado, assinado_em').order('ordem').limit(10000),
+        supabase.from('envelope_assinantes').select('envelope_id, ordem, papel, nome, email, assinado, assinado_em, atualizado_em').order('ordem').limit(10000),
       ]);
       if (error) { setErro(error.message); return; }
       // um envelope por pasta: o mais recente (os cancelados antigos ficam só no filtro)
@@ -106,6 +123,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
     return {
       e, etapa, lista, pend, cliente, unidade: e.propostas?.unidades?.numero ?? '—', imobiliaria: e.pastas?.imobiliarias?.nome ?? 'Venda direta',
       parado: dias(ultima ?? e.enviado_em ?? e.criado_em), quem: pend[0] ?? null,
+      entrou: new Date(entrouNaEtapa(e, etapa, lista, pend[0])).getTime(),
     };
   }), [envs, ass, nomes2]);
 
@@ -137,6 +155,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
         )}
       </div>
       {aviso && <p className="sub">{aviso}</p>}
+      {!parceiro && <FilaEnvio admin={admin} aoSair={() => setVersao((v) => v + 1)} />}
 
       <div className="prop-vistas" role="tablist" aria-label="Visão">
         <button role="tab" aria-selected={vista === 'quadro'} className={vista === 'quadro' ? 'ativa' : ''} onClick={() => setVista('quadro')}>Quadro por etapa</button>
@@ -148,7 +167,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
         <div className="kpi"><strong className="kpi-valor">{emAssinatura.length}</strong><span className="kpi-rotulo">Em assinatura</span><span className="kpi-detalhe">Enviados, faltando alguém</span></div>
         <div className="kpi"><strong className="kpi-valor">{parados}</strong><span className="kpi-rotulo">Parados há 2 dias ou mais</span><span className="kpi-detalhe">Sem nenhuma assinatura nova</span></div>
         <div className="kpi"><strong className="kpi-valor">{conta('concluido')}</strong><span className="kpi-rotulo">Assinados</span><span className="kpi-detalhe">{tempoMedio != null ? `Em média ${tempoMedio.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dia(s) do envio à última assinatura` : 'Todos assinaram'}</span></div>
-        <div className="kpi"><strong className="kpi-valor">{conta('montado')}</strong><span className="kpi-rotulo">Montados, não enviados</span><span className="kpi-detalhe">Prontos na D4Sign</span></div>
+        <div className="kpi"><strong className="kpi-valor">{conta('montado')}</strong><span className="kpi-rotulo">Montados, não enviados</span><span className="kpi-detalhe">Prontos ou na fila de envio</span></div>
       </div>
 
       <div className="as-filtros">
@@ -158,7 +177,7 @@ export function PainelAssinaturas({ parceiro = false }: { parceiro?: boolean } =
 
       <div className="as-quadro">
         {[...COLUNAS, ...(verCancelados ? [{ id: 'cancelado' as Etapa, rotulo: 'Cancelado', dica: 'Envelopes cancelados ou descartados' }] : [])].map((c) => {
-          const itens = filtradas.filter((l) => l.etapa === c.id).sort((a, b) => b.parado - a.parado);
+          const itens = filtradas.filter((l) => l.etapa === c.id).sort((a, b) => b.entrou - a.entrou);
           return (
             <div key={c.id} className={`as-coluna as-${c.id}`}>
               <div className="as-coluna-topo" title={c.dica}><strong>{c.rotulo}</strong><span>{itens.length}</span></div>

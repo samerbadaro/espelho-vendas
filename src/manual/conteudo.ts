@@ -45,9 +45,14 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '27/12/2026';
+export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
+  { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
+  { data: '30/12/2026', titulo: 'Fila de envio automático para a D4Sign', papeis: ['vendas', 'admin'], itens: ['Monte e envie quantos contratos quiser em sequência: quando a cota de chamadas da D4Sign por hora acaba, os próximos entram na fila e o sistema envia sozinho, na ordem.', 'Em Assinaturas, o quadro “Fila de envio” mostra a posição e a previsão de cada contrato, com “Passar para a frente” e “Tirar da fila”. O administrador define o horário de envio e pode pausar a fila da incorporadora.', 'Montar, conferir a prévia e descartar o envelope não gastam mais chamadas da D4Sign.'] },
+  { data: '30/12/2026', titulo: 'Status das assinaturas da D4Sign', papeis: ['vendas', 'admin'], itens: ['O “Atualizar status” reconhece cada assinante mesmo quando o casal usa o mesmo e-mail ou quando o assinante foi trocado direto na D4Sign.', 'Se alguém da D4Sign não corresponder a ninguém da lista do contrato, a tela avisa quem é e se já assinou.', 'No painel de Assinaturas, erro em um envelope não interrompe os outros, e o aviso diz quais unidades faltaram.'] },
+  { data: '30/12/2026', titulo: 'Contrato sem intermediação', papeis: ['vendas', 'admin'], itens: ['Em Contratos, no quadro “Emissão”, a opção “Contrato sem intermediação” serve para vendas sem coordenação e sem comissão: a comissão sai com traço no Quadro Resumo e na Carta Proposta, a cláusula 9 diz só que não houve intermediação, e a Intermediação Imobiliária não é emitida.'] },
   {
     data: '27/12/2026', titulo: 'Simulador sem preços de exemplo', papeis: ['admin'],
     itens: ['Empreendimento novo começa com o simulador vazio. Ele só mostra preços depois que o administrador cadastra os cenários em Portal › Simulador › “Configurar cenários”.'],
@@ -59,6 +64,8 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
       'Andares com lazer parcial (unidades e lazer no mesmo pavimento) mostram “Lazer” nas posições sem unidade. O espelho, a TV e a página pública passam a seguir essa estrutura.',
     ],
   },
+  { data: '22/12/2026', titulo: 'Quadro Resumo: nova cláusula 4.3.5 (financiamento bancário)', papeis: ['vendas', 'admin'], itens: ['A cláusula 4.3.5 do Quadro Resumo foi reescrita: o comprador pode iniciar o financiamento a partir do habite-se; se comprovar o início em até 30 dias, o saldo segue no INCC até a averbação e depois IGP-M + 1% ao mês; sem a comprovação, IGP-M + 1% ao mês desde o habite-se (4.3.5.1 e 4.3.5.2). Vale para os documentos emitidos a partir de agora.'] },
+  { data: '22/12/2026', titulo: 'VGV no funil e nas propostas', itens: ['No Funil de vendas, as colunas de Proposta aprovada a Assinado / Vendido mostram o VGV da etapa: a soma do valor das propostas aprovadas das unidades na coluna.', 'Em Propostas, cada quadro de status mostra também o VGV: a soma do valor das propostas daquele status.', 'O VGV acompanha os filtros do funil (imobiliária e busca). Passe o mouse para ver o valor exato.'] },
   {
     data: '19/12/2026', titulo: 'Um login para várias incorporadoras',
     itens: [
@@ -804,6 +811,7 @@ export const CAPITULOS: Capitulo[] = [
           'Confecção de contrato: contrato sendo preparado (espelho: Confecção de contrato).',
           'Contrato em assinatura (espelho: Contrato em assinatura).',
           'Assinado / Vendido (espelho: Vendida).',
+          'De “Proposta aprovada” em diante, o topo da coluna mostra o VGV da etapa: a soma do valor das propostas aprovadas das unidades na coluna. Ele acompanha o filtro de imobiliária e a busca; passe o mouse para ver o valor exato.',
         ],
       },
       {
@@ -901,6 +909,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Resumo por status e ordenação da lista',
         passos: [
           'No topo de Propostas, cada quadro mostra quantas unidades há em cada status: Todas, Rascunho, Em análise, Devolvida para ajuste, Aprovada, Recusada e Cancelada. A proposta conjunta conta uma vez por unidade (3 unidades = 3), igual à lista de Contratos.',
+          'Cada quadro mostra também o VGV do status: a soma do valor das propostas (o mesmo da coluna Valor), uma por unidade. Passe o mouse para ver o valor exato.',
           'Clique num quadro para ver só as propostas daquele status. Clique de novo (ou em “Todas”) para tirar o filtro. “Todas” deixa de fora as canceladas.',
           'Para ordenar a lista, clique no título da coluna: Código, Unidade, Comprador, Imobiliária, Corretor e Status em ordem alfabética; Valor e PV do maior para o menor; Atualizada da mais recente. Clique de novo para inverter.',
         ],
@@ -944,6 +953,19 @@ export const CAPITULOS: Capitulo[] = [
           'Altere o fluxo e clique em “Enviar para análise”. A aprovação segue a alçada: aprova sozinha se couber; senão, aprove em “Análise da equipe”.',
           'Na proposta conjunta, use o botão na aba “Conjunta”: todas as unidades do grupo voltam juntas e, depois de alterar, “Enviar para análise” envia o grupo de novo.',
           'Não é possível depois que o contrato foi enviado para assinatura (em qualquer unidade do grupo). Com envelope montado, cancele o envelope em Contratos antes.',
+        ],
+      },
+      {
+        titulo: 'Reabrir uma proposta cancelada', papeis: EQUIPE,
+        passos: [
+          'Em Propostas, filtre por “Cancelada”, abra a proposta e clique em “Reabrir proposta”.',
+          'Escreva o motivo e clique em “Reabrir”. A proposta volta com o mesmo código, cliente e fluxo.',
+          'Se a unidade ainda está com este cliente no espelho, a proposta volta como “Devolvida” e a unidade vai para “Proposta enviada”.',
+          'Se a unidade já foi liberada, está com outro cliente ou em outra etapa, a proposta volta como “Rascunho” e o espelho não muda: ela não segura a unidade até ser enviada. Se for preciso, troque a unidade.',
+          'Confira os vencimentos (os que já passaram precisam de nova data) e clique em “Enviar para análise”. A aprovação segue a alçada de novo.',
+          'Proposta conjunta cancelada inteira volta com todas as unidades. Uma unidade cancelada sozinha volta como proposta separada.',
+          'Os contratos cancelados não voltam: emita de novo depois da aprovação e refaça a conferência do pagamento. Se o contrato já tinha sido assinado por todos, faça uma proposta nova.',
+          'Se a pasta do cliente foi para “Devolução de Pix” ou “Cliente cancelado”, ela não volta: vincule uma pasta ativa antes de enviar.',
         ],
       },
       {
@@ -1020,7 +1042,7 @@ export const CAPITULOS: Capitulo[] = [
       },
       {
         titulo: 'Proposta devolvida ou recusada', papeis: PARCEIROS,
-        texto: 'A proposta devolvida volta a ser editável e mostra o motivo no topo: ajuste e envie de novo. Proposta recusada ou cancelada fica só para consulta.',
+        texto: 'A proposta devolvida volta a ser editável e mostra o motivo no topo: ajuste e envie de novo. Proposta recusada ou cancelada fica só para consulta; se o cliente voltar atrás no cancelamento, peça à equipe de vendas para reabrir.',
       },
       {
         titulo: 'Contraproposta recebida', papeis: PARCEIROS,
@@ -1060,7 +1082,7 @@ export const CAPITULOS: Capitulo[] = [
     blocos: [
       {
         titulo: 'O que entra no fluxo',
-        texto: 'Entram as propostas aprovadas (a mais recente de cada unidade). Ficam de fora as pastas de clientes que desistiram. Os valores são nominais, sem correção pelo INCC. A comissão sai do sinal; o que o sinal não cobre sai das parcelas seguintes. Permutas não entram no caixa.',
+        texto: 'Entram as propostas aprovadas (a mais recente de cada unidade). Ficam de fora as pastas de clientes que desistiram. Os valores são nominais, sem correção pelo INCC. A comissão sai do sinal; o que o sinal não cobre sai das parcelas seguintes. Nos contratos sem intermediação, nada é abatido. Permutas não entram no caixa.',
       },
       {
         titulo: 'Usar a tela',
@@ -1319,6 +1341,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: '4. Emissão',
         passos: [
           'Marque o que emitir. A lista segue a ordem do PDF final: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas e, no fim, os anexos fixos (como o Memorial Descritivo), que entram sempre e sem assinatura. O sistema sugere só o que ainda não foi emitido.',
+          'Venda sem coordenação e sem comissão: antes de emitir, marque “Contrato sem intermediação”. A Intermediação Imobiliária sai da lista, a comissão aparece com traço na cláusula 9 do Quadro Resumo (que passa a dizer só que não houve intermediação, sem os itens 9.1 a 9.3 do texto padrão) e na Carta Proposta (sem a condição sobre honorários), o sinal fica inteiro para a vendedora, e a imobiliária e a coordenação não entram como assinantes. A opção vale só para esta unidade. Com documentos já emitidos, cancele-os antes de mudar. Ao desmarcar, confira de novo a comissão e o fluxo de pagamento.',
           'A Intermediação Imobiliária sai pronta: contratante(s) da pasta conferida; imobiliária (nome, CNPJ, CRECI-J) e coordenação de vendas com percentual e valor; valor total da negociação dividido em preço do imóvel + intermediação; e uma linha por parcela do sinal com a parte da imobiliária e da coordenação, tiradas da proposta aprovada. O pagamento é descrito como cobrança mensal única pela Imobitech, que distribui para cada parte.',
           'Pela imobiliária assina sempre o gestor, nunca o corretor. Se a proposta foi feita pelo próprio gestor, é ele; senão, o gestor da imobiliária da proposta. A vendedora não assina a intermediação.',
           'Use “Pré-visualizar” para conferir antes.',
@@ -1335,24 +1358,25 @@ export const CAPITULOS: Capitulo[] = [
       {
         titulo: '5. Envelope de assinatura (D4Sign)',
         passos: [
-          'Com todos os documentos validados, clique em “Montar envelope na D4Sign”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
-          'Confira a prévia (PDF do envelope ou o pacote completo em ZIP). Se algo estiver errado, use “Descartar e ajustar”.',
+          'Com todos os documentos validados, clique em “Montar envelope”. Os documentos marcados viram um PDF só, nesta ordem: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas Contratuais e os demais documentos fixos. Na D4Sign o arquivo aparece como “unidade - empreendimento - cliente” (ex.: 206 - Duo Haus - Fulano de Tal).',
+          'Clique em “Prévia do envelope (PDF)” e confira. Se algo estiver errado, use “Descartar e ajustar”. Até aqui nada foi para a D4Sign.',
           'Revise os assinantes e a ordem: cliente e cônjuge, imobiliária (o gestor), coordenação de vendas, incorporadora e testemunhas. Cada um pode receber por e-mail ou WhatsApp.',
           'Abaixo da lista, o quadro “Onde cada um assina” mostra as páginas do envelope em que cada assinante vai assinar (as mesmas posições enviadas à D4Sign). Se aparecer “nenhuma linha com este nome” ou “linhas sem assinante”, corrija o nome do assinante para ficar igual ao impresso no documento antes de enviar.',
           'As assinaturas não usam “p.p.”: na pessoa jurídica cada representante assina na sua linha, com a razão social em cima; a imobiliária assina pelo gestor e a vendedora sai com a razão social da SPE.',
           'A assinatura de cada pessoa vai para a linha com o nome dela nos documentos gerados pelo sistema. Por isso, o nome do assinante tem que ser o mesmo que aparece embaixo da linha. Quem não tiver linha com o nome assina na folha de assinaturas da D4Sign.',
-          'Clique em “Enviar para assinatura”. A unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
+          'Clique em “Enviar para assinatura”. Se houver cota na D4Sign, sai na hora. Se a cota da hora já acabou, o envelope entra na fila, a tela mostra a posição e a previsão, e o sistema envia sozinho (pode fechar a página). Para mudar algo antes, clique em “Tirar da fila”.',
+          'Quando o envelope sai, a unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
           'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',
           'Se cancelar o envelope (aqui ou na D4Sign), a unidade volta para “Confecção de contrato”. Uma unidade já vendida não muda sozinha.',
         ],
-        dica: 'Para acompanhar todos os envelopes de uma vez, use Vendas › Contratos, aba “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar. A D4Sign limita as chamadas por hora da chave de API; se aparecer o aviso de limite, aguarde e tente de novo.',
+        dica: 'Para acompanhar todos os envelopes de uma vez, use Vendas › Contratos, aba “Assinaturas”. Todos os documentos do envelope precisam estar em PDF. Documentos emitidos antes de 23/11/2026 não têm a posição das assinaturas: emita de novo para posicionar.',
         atencao: 'Enquanto o envelope estiver montado ou em assinatura, os documentos ficam travados. Para mudar algo, descarte (antes do envio) ou cancele o envelope.',
       },
       {
         titulo: '6. Envio manual pela D4Sign (cota de chamadas)',
         passos: [
-          'A API da D4Sign permite 10 chamadas por hora. Montar e enviar pelo sistema gasta 5 por contrato (2 contratos por hora). Com vários contratos no mesmo dia, use o envio manual: o sistema só gasta 1 chamada, no vínculo.',
-          'Com os documentos validados, clique em “Enviar manualmente pela D4Sign” (ao lado de “Montar envelope na D4Sign”). O sistema junta os documentos num PDF só, sem chamar a D4Sign.',
+          'A API da D4Sign permite 10 chamadas por hora. Enviar pelo sistema gasta 5 por contrato (2 contratos por hora), e a fila de envio cuida da espera. Use o envio manual quando não der para esperar: o sistema só gasta 1 chamada, no vínculo.',
+          'Com os documentos validados, clique em “Enviar manualmente pela D4Sign” (ao lado de “Montar envelope”). O sistema junta os documentos num PDF só, sem chamar a D4Sign.',
           'Clique em “Baixar PDF do envelope” e suba o arquivo no cofre da Casa 7, no painel da D4Sign.',
           'Confira a lista de assinantes no sistema e cadastre-os na D4Sign na mesma ordem e com os mesmos e-mails. Use os botões “Copiar” de cada linha ou “Copiar lista de assinantes”. Marque as testemunhas como “Testemunha”.',
           'Posicione as assinaturas nas páginas indicadas em “Onde cada um assina” e envie pela D4Sign.',
@@ -1362,13 +1386,25 @@ export const CAPITULOS: Capitulo[] = [
         atencao: 'Os e-mails dos assinantes no sistema precisam ser os mesmos usados na D4Sign: é por eles que o sistema sabe quem já assinou.',
       },
       {
+        titulo: 'Fila de envio', papeis: EQUIPE,
+        passos: [
+          'No topo de “Assinaturas”, o quadro “Fila de envio” lista os contratos que esperam a cota da D4Sign, com posição, unidade, cliente e previsão, e mostra quantas chamadas foram usadas na última hora.',
+          'O sistema envia o primeiro da fila assim que houver cota para o envio inteiro, das 7h às 22h (horário padrão).',
+          '“Passar para a frente” coloca o contrato em primeiro. “Tirar da fila” cancela a espera; o envelope continua montado na tela do contrato.',
+          'Se aparecer “Não enviado”, leia o motivo, abra o contrato, corrija e clique em “Enviar para assinatura” de novo. Os outros contratos da fila seguem normalmente.',
+          'Administrador: em “Horário de envio”, defina das que horas às que horas o sistema pode enviar sozinho. “Pausar a fila” segura os envios da sua incorporadora até “Retomar a fila”. O limite de chamadas por hora é da conta da D4Sign e quem ajusta é a Launch Machine.',
+        ],
+        dica: '“Atualizar status” também gasta chamadas da mesma cota: com contratos na fila, use só quando precisar.',
+      },
+      {
         titulo: 'Painel de assinaturas', papeis: EQUIPE,
         passos: [
           'No menu, abra Vendas › Contratos e clique na aba “Assinaturas”.',
           'Os quadros mostram quantos contratos estão em assinatura, quantos estão parados há 2 dias ou mais, quantos já foram assinados (com o tempo médio) e quantos estão montados sem envio.',
-          'As colunas mostram em quem cada contrato está parado: Comprador (inclui cônjuge e representantes), Imobiliária, Incorporadora, Testemunhas e Assinado.',
+          'As colunas mostram em quem cada contrato está parado: Comprador (inclui cônjuge e representantes), Imobiliária, Incorporadora, Testemunhas e Assinado. Em cada coluna, o contrato que entrou por último na etapa fica em cima e o mais antigo, embaixo.',
           'Cada cartão mostra a unidade, o cliente, a imobiliária, uma barrinha por assinante (verde: assinou; laranja: é a vez dele), quem falta e há quantos dias está parado. Em vermelho, os parados há 2 dias ou mais.',
           'O painel se atualiza sozinho com o aviso da D4Sign. Se alguma assinatura demorar a aparecer, clique em “Atualizar status” no topo: o sistema consulta a D4Sign para todos os envelopes em assinatura (uma consulta por envelope; a D4Sign limita as consultas por hora).',
+          'O aviso depois de “Atualizar status” mostra quantas assinaturas a D4Sign registra. Se aparecer um assinante que “não corresponde a ninguém da lista”, ele foi trocado ou incluído direto na D4Sign com nome e e-mail diferentes: confira no painel da D4Sign.',
           'Clique no cartão para abrir o contrato e usar “Reenviar” ou “Atualizar status”. Use a busca para achar por cliente, unidade, imobiliária ou proposta, e “Mostrar cancelados” para ver os envelopes cancelados.',
         ],
         dica: 'O painel usa o retorno automático da D4Sign e não gasta chamadas da API ao abrir.',
@@ -1388,6 +1424,7 @@ export const CAPITULOS: Capitulo[] = [
           'Abra o contrato em Contratos e, no fim da tela, clique em “Cancelar contrato”.',
           'Escreva o motivo e confirme. Se houver envelope em assinatura, ele é cancelado na D4Sign (os assinantes são avisados); envelope montado e não enviado é descartado.',
           'Os documentos emitidos e a proposta da unidade ficam cancelados. A unidade continua como está no espelho: para liberá-la, mude o status no espelho.',
+          'Se o cliente voltar atrás, abra a proposta cancelada em Propostas e clique em “Reabrir proposta”.',
           'Na lista de Contratos, use os filtros de situação (Em andamento, A iniciar, Em conferência, Emitido, Envelope montado, Contrato enviado, Contrato assinado, Cancelado, Todos) para encontrar cada contrato.',
         ],
       },
