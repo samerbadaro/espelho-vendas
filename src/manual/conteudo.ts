@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
   { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
   { data: '30/12/2026', titulo: 'Fila de envio automático para a D4Sign', papeis: ['vendas', 'admin'], itens: ['Monte e envie quantos contratos quiser em sequência: quando a cota de chamadas da D4Sign por hora acaba, os próximos entram na fila e o sistema envia sozinho, na ordem.', 'Em Assinaturas, o quadro “Fila de envio” mostra a posição e a previsão de cada contrato, com “Passar para a frente” e “Tirar da fila”. O administrador define o limite por hora, o horário e pode pausar.', 'Montar, conferir a prévia e descartar o envelope não gastam mais chamadas da D4Sign.'] },
   { data: '30/12/2026', titulo: 'Status das assinaturas da D4Sign', papeis: ['vendas', 'admin'], itens: ['O “Atualizar status” reconhece cada assinante mesmo quando o casal usa o mesmo e-mail ou quando o assinante foi trocado direto na D4Sign.', 'Se alguém da D4Sign não corresponder a ninguém da lista do contrato, a tela avisa quem é e se já assinou.', 'No painel de Assinaturas, erro em um envelope não interrompe os outros, e o aviso diz quais unidades faltaram.'] },
@@ -1036,7 +1037,7 @@ export const CAPITULOS: Capitulo[] = [
         passos: [
           'No menu, abra “Assinaturas”.',
           'Os quadros mostram quantos contratos estão em assinatura, quantos estão parados há 2 dias ou mais, quantos já foram assinados (com o tempo médio) e quantos estão montados sem envio.',
-          'As colunas mostram em quem cada contrato está parado: Comprador (inclui cônjuge e representantes), Imobiliária, Incorporadora, Testemunhas e Assinado.',
+          'As colunas mostram em quem cada contrato está parado: Comprador (inclui cônjuge e representantes), Imobiliária, Incorporadora, Testemunhas e Assinado. Em cada coluna, o contrato que entrou por último na etapa fica em cima e o mais antigo, embaixo.',
           'Cada cartão mostra a unidade, o cliente, a imobiliária, uma barrinha por assinante (verde: assinou; laranja: é a vez dele), quem falta e há quantos dias está parado. Em vermelho, os parados há 2 dias ou mais.',
           'O painel se atualiza sozinho com o aviso da D4Sign. Se alguma assinatura demorar a aparecer, clique em “Atualizar status” no topo: o sistema consulta a D4Sign para todos os envelopes em assinatura (uma consulta por envelope; a D4Sign limita as consultas por hora).',
           'O aviso depois de “Atualizar status” mostra quantas assinaturas a D4Sign registra. Se aparecer um assinante que “não corresponde a ninguém da lista”, ele foi trocado ou incluído direto na D4Sign com nome e e-mail diferentes: confira no painel da D4Sign.',

@@ -37,6 +37,14 @@ const grupo = (papel: string): Exclude<Etapa, 'montado' | 'concluido' | 'cancela
   if (p.includes('incorpora') || p.includes('vendedora')) return 'incorporadora';
   return 'comprador';
 };
+/** Quando o contrato entrou na etapa em que está: a última assinatura de quem vinha antes desta etapa ou, se é a primeira, o envio. */
+const entrouNaEtapa = (e: Envelope, etapa: Etapa, lista: Assinante[], vez: Assinante | undefined): string => {
+  const ultimaDe = (l: Assinante[]) => l.map((a) => a.assinado_em ?? '').sort().pop() || null;
+  if (etapa === 'cancelado') return e.cancelado_em ?? e.criado_em;
+  if (etapa === 'montado') return e.criado_em;
+  if (etapa === 'concluido') return e.assinado_em ?? ultimaDe(lista) ?? e.enviado_em ?? e.criado_em;
+  return ultimaDe(lista.filter((a) => a.assinado && a.ordem <= (vez?.ordem ?? 0) && grupo(a.papel) !== etapa)) ?? e.enviado_em ?? e.criado_em;
+};
 const dias = (de: string | null) => (de ? Math.floor((Date.now() - new Date(de).getTime()) / 86_400_000) : 0);
 const sem = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -115,6 +123,7 @@ export function PainelAssinaturas({ parceiro = false, admin = false }: { parceir
     return {
       e, etapa, lista, pend, cliente, unidade: e.propostas?.unidades?.numero ?? '—', imobiliaria: e.pastas?.imobiliarias?.nome ?? 'Venda direta',
       parado: dias(ultima ?? e.enviado_em ?? e.criado_em), quem: pend[0] ?? null,
+      entrou: new Date(entrouNaEtapa(e, etapa, lista, pend[0])).getTime(),
     };
   }), [envs, ass, nomes2]);
 
@@ -168,7 +177,7 @@ export function PainelAssinaturas({ parceiro = false, admin = false }: { parceir
 
       <div className="as-quadro">
         {[...COLUNAS, ...(verCancelados ? [{ id: 'cancelado' as Etapa, rotulo: 'Cancelado', dica: 'Envelopes cancelados ou descartados' }] : [])].map((c) => {
-          const itens = filtradas.filter((l) => l.etapa === c.id).sort((a, b) => b.parado - a.parado);
+          const itens = filtradas.filter((l) => l.etapa === c.id).sort((a, b) => b.entrou - a.entrou);
           return (
             <div key={c.id} className={`as-coluna as-${c.id}`}>
               <div className="as-coluna-topo" title={c.dica}><strong>{c.rotulo}</strong><span>{itens.length}</span></div>
