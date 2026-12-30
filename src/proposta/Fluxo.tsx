@@ -11,6 +11,7 @@ import { FileSpreadsheet } from 'lucide-react';
 import './proposta.css';
 
 interface Linha {
+  sem_intermediacao?: boolean;
   id: string; codigo: string; data_proposta: string; series: Omit<Serie, 'id'>[]; comissao_pct: number | null; parte_sinal: number | null; coordenacao_pct: number | null; coordenacao_parcelas: number | null;
   unidade_id: string; unidades: { numero: string; tipo_preco: string | null; area_privativa: number | null } | null;
   pastas: { comprador_nome: string | null; status: string } | null; imobiliarias: { nome: string } | null;
@@ -35,7 +36,8 @@ function calcularVenda(l: Linha, ctx: Contexto): Venda {
   const ps: Parcela[] = parcelas(cfg, series);
   const caixa = ps.filter((p) => p.periodicidade !== 'Permuta');
   const vgv = total(ps);
-  const com = comissao(ps, vgv, l.comissao_pct ?? cfg.comissao.percentual, l.parte_sinal ?? cfg.comissao.parteDoSinal,
+  // contrato sem intermediação (081): nada é abatido
+  const com = l.sem_intermediacao ? comissao(ps, vgv, 0, 1) : comissao(ps, vgv, l.comissao_pct ?? cfg.comissao.percentual, l.parte_sinal ?? cfg.comissao.parteDoSinal,
     l.coordenacao_pct ?? cfg.comissao.coordenacao ?? 0, l.coordenacao_parcelas ?? cfg.comissao.coordenacaoParcelas ?? 2);
   const mensal = new Map<string, { bruto: number; comissao: number; chaves: boolean }>();
   // comissão: a parte coberta sai do sinal; o que o sinal não cobre sai das parcelas seguintes, em ordem
@@ -82,6 +84,8 @@ export function FluxoConsolidado() {
       const c = await carregarContexto();
       if ('erro' in c) { setErro(c.erro); return; }
       setCtx(c);
+      const { data: si } = await supabase.from('pagamento_contrato').select('proposta_id').eq('sem_intermediacao', true);
+      const semInt = new Set(((si ?? []) as { proposta_id: string }[]).map((x) => x.proposta_id));
       const { data, error } = await supabase.from('propostas')
         .select('id, codigo, data_proposta, series, comissao_pct, parte_sinal, coordenacao_pct, coordenacao_parcelas, unidade_id, atualizada_em, unidades(numero, tipo_preco, area_privativa), pastas(comprador_nome, status), imobiliarias(nome)')
         .eq('status', 'aprovada').order('atualizada_em', { ascending: false });
@@ -93,7 +97,7 @@ export function FluxoConsolidado() {
         vistas.add(l.unidade_id);
         return !['devolucao_pix', 'cancelada'].includes(l.pastas?.status ?? '');
       });
-      setVendas(lista.map((l) => calcularVenda(l, c)));
+      setVendas(lista.map((l) => calcularVenda({ ...l, sem_intermediacao: semInt.has(l.id) }, c)));
     })();
   }, []);
 

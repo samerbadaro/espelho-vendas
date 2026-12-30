@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '22/12/2026';
+export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'Contrato sem intermediação', papeis: ['vendas', 'admin'], itens: ['Em Contratos, no quadro “Emissão”, a opção “Contrato sem intermediação” serve para vendas sem coordenação e sem comissão: a comissão sai com traço no Quadro Resumo e na Carta Proposta, e a Intermediação Imobiliária não é emitida.'] },
   { data: '22/12/2026', titulo: 'Quadro Resumo: nova cláusula 4.3.5 (financiamento bancário)', papeis: ['vendas', 'admin'], itens: ['A cláusula 4.3.5 do Quadro Resumo foi reescrita: o comprador pode iniciar o financiamento a partir do habite-se; se comprovar o início em até 30 dias, o saldo segue no INCC até a averbação e depois IGP-M + 1% ao mês; sem a comprovação, IGP-M + 1% ao mês desde o habite-se (4.3.5.1 e 4.3.5.2). Vale para os documentos emitidos a partir de agora.'] },
   { data: '22/12/2026', titulo: 'VGV no funil e nas propostas', itens: ['No Funil de vendas, as colunas de Proposta aprovada a Assinado / Vendido mostram o VGV da etapa: a soma do valor das propostas aprovadas das unidades na coluna.', 'Em Propostas, cada quadro de status mostra também o VGV: a soma do valor das propostas daquele status.', 'O VGV acompanha os filtros do funil (imobiliária e busca). Passe o mouse para ver o valor exato.'] },
   { data: '17/12/2026', titulo: 'Contrato com dois compradores (2º proponente)', itens: ['Na proposta, abaixo de “Pasta do comprador”, o campo “2º proponente (opcional)” liga a pasta de um segundo comprador pessoa física, da mesma imobiliária. O contrato sai com os dois, 50% para cada, cada um com o seu cônjuge quando houver.', 'A proposta só é aprovada com a documentação das duas pastas aprovada; na tela do contrato, cada proponente tem os seus documentos e as suas partes para conferir.'] },
@@ -878,7 +879,7 @@ export const CAPITULOS: Capitulo[] = [
     blocos: [
       {
         titulo: 'O que entra no fluxo',
-        texto: 'Entram as propostas aprovadas (a mais recente de cada unidade). Ficam de fora as pastas de clientes que desistiram. Os valores são nominais, sem correção pelo INCC. A comissão sai do sinal; o que o sinal não cobre sai das parcelas seguintes. Permutas não entram no caixa.',
+        texto: 'Entram as propostas aprovadas (a mais recente de cada unidade). Ficam de fora as pastas de clientes que desistiram. Os valores são nominais, sem correção pelo INCC. A comissão sai do sinal; o que o sinal não cobre sai das parcelas seguintes. Nos contratos sem intermediação, nada é abatido. Permutas não entram no caixa.',
       },
       {
         titulo: 'Usar a tela',
@@ -959,6 +960,7 @@ export const CAPITULOS: Capitulo[] = [
         titulo: '4. Emissão',
         passos: [
           'Marque o que emitir. A lista segue a ordem do PDF final: Carta Proposta, Intermediação Imobiliária, Quadro Resumo, Normas e, no fim, os anexos fixos (como o Memorial Descritivo), que entram sempre e sem assinatura. O sistema sugere só o que ainda não foi emitido.',
+          'Venda sem coordenação e sem comissão: antes de emitir, marque “Contrato sem intermediação”. A Intermediação Imobiliária sai da lista, a comissão aparece com traço no item 9.3 do Quadro Resumo e na Carta Proposta, o sinal fica inteiro para a vendedora, e a imobiliária e a coordenação não entram como assinantes. A opção vale só para esta unidade. Com documentos já emitidos, cancele-os antes de mudar. Ao desmarcar, confira de novo a comissão e o fluxo de pagamento.',
           'A Intermediação Imobiliária sai pronta: contratante(s) da pasta conferida; imobiliária (nome, CNPJ, CRECI-J) e coordenação de vendas com percentual e valor; valor total da negociação dividido em preço do imóvel + intermediação; e uma linha por parcela do sinal com a parte da imobiliária e da coordenação, tiradas da proposta aprovada. O pagamento é descrito como cobrança mensal única pela Imobitech, que distribui para cada parte.',
           'Pela imobiliária assina sempre o gestor, nunca o corretor. Se a proposta foi feita pelo próprio gestor, é ele; senão, o gestor da imobiliária da proposta. A vendedora não assina a intermediação.',
           'Use “Pré-visualizar” para conferir antes.',

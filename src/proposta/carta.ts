@@ -27,6 +27,8 @@ export interface DadosCarta {
   partes?: PartesCarta | null;
   /** Data do local e data (ex.: data do contrato). Sem ela, vale a data da proposta. */
   dataDocumento?: string | null;
+  /** contrato sem intermediação: valores da comissão com traço e sem assinatura da imobiliária */
+  semIntermediacao?: boolean;
 }
 export interface ProponenteCarta {
   nome?: string; cpf?: string; rg?: string; nascimento?: string; nacionalidade?: string; estado_civil?: string; regime_bens?: string;
@@ -74,7 +76,7 @@ type Bloco =
   | { k: 'campos'; linhas: Campo[][] }
   | { k: 'tabela'; head: string[]; body: RowInput[]; colunas: Record<number, object> }
   | { k: 'condicoes'; itens: string[] }
-  | { k: 'assinaturas'; quem: { nome: string; sub: string }[]; corretor: { nome: string; sub: string }; vendedora: string };
+  | { k: 'assinaturas'; quem: { nome: string; sub: string }[]; /** quem assina pela imobiliária; nulo no contrato sem intermediação */ corretor: { nome: string; sub: string } | null; vendedora: string };
 
 const vazio = (v: string) => !v || v === '—' || v.includes('____');
 
@@ -196,21 +198,24 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
   ]);
   if (!cliente && (!simples || linhasCom.length)) {
     b.push({ k: 'secao', t: 'Intermediação imobiliária', minimo: 50 });
-    b.push({ k: 'texto', t: 'Paga pelo proponente diretamente aos intermediários, com as parcelas do sinal; não integra o preço do imóvel.', tam: 8.5, cinza: true });
+    if (!d.semIntermediacao) b.push({ k: 'texto', t: 'Paga pelo proponente diretamente aos intermediários, com as parcelas do sinal; não integra o preço do imóvel.', tam: 8.5, cinza: true });
     const total = d.resultado.proposta.total;
     b.push({
       k: 'tabela',
       head: ['Intermediador', 'Função', '%', 'Valor', 'Vencimento'],
       body: [
+        ...(d.semIntermediacao ? [['—', 'Coordenação de vendas', '—', '—', '—'], ['—', 'Imobiliária', '—', '—', '—']] as RowInput[] : []),
         ...linhasIntermed.map((l): RowInput => [l.quem, l.funcao, total > 0 ? pct(l.valor / total) : '—', fmtReal(l.valor), fmtData(l.data)]),
-        totalLinha('Total da intermediação', fmtReal(destacada), 5, 3),
+        totalLinha('Total da intermediação', d.semIntermediacao ? '—' : fmtReal(destacada), 5, 3),
         totalLinha('Preço do imóvel', fmtReal(precoImovel), 5, 3),
         totalLinha('Total da proposta (imóvel + intermediação)', fmtReal(d.resultado.proposta.total), 5, 3, true),
       ],
       colunas: { 2: { halign: 'right' }, 3: { halign: 'right' } },
     });
   }
-  campos([cliente
+  campos([d.semIntermediacao
+    ? [{ r: 'Imobiliária', v: '—' }, { r: 'Corretor', v: '—' }, { r: 'Coordenação comercial', v: '—' }]
+    : cliente
     ? [{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }]
     : [{ r: 'Imobiliária', v: d.imobiliaria || branco }, { r: 'Corretor', v: d.corretor || branco }, { r: 'Coordenação comercial', v: c.coordenacao_comercial || branco }]]);
 
@@ -235,7 +240,7 @@ function conteudo(d: DadosCarta, simples: boolean, cliente = false): Bloco[] {
         ...(x?.conjuge_nome ? [{ nome: x.conjuge_nome, sub: `Proponente${x.conjuge_cpf ? ` · CPF ${cpf(x.conjuge_cpf)}` : ''}` }] : []),
       ]);
     // assinam: proponente(s), a imobiliária (pelo gestor) e a vendedora
-    b.push({ k: 'assinaturas', quem: quem.slice(0, 4), corretor: { nome: d.imobiliaria || 'Imobiliária', sub: d.gestor ? `${d.gestor} · Imobiliária` : 'Imobiliária' }, vendedora: c.vendedora || 'Vendedora' });
+    b.push({ k: 'assinaturas', quem: quem.slice(0, 4), corretor: d.semIntermediacao ? null : { nome: d.imobiliaria || 'Imobiliária', sub: d.gestor ? `${d.gestor} · Imobiliária` : 'Imobiliária' }, vendedora: c.vendedora || 'Vendedora' });
   }
   return b;
 }
@@ -371,9 +376,11 @@ export async function gerarCarta(d: DadosCarta, o: OpcoesCarta = {}): Promise<Bl
         bl.quem.slice(r, r + 2).forEach((q, i) => assinatura(m + i * (metade + 12), metade, q.nome, q.sub));
         y += 12;
       }
-      garantir(26); y += 12;
-      assinatura(m, metade, bl.corretor.nome, bl.corretor.sub);
-      y += 14;
+      if (bl.corretor) {
+        garantir(26); y += 12;
+        assinatura(m, metade, bl.corretor.nome, bl.corretor.sub);
+        y += 14;
+      }
       garantir(36);
       doc.setDrawColor(190); doc.setLineDashPattern([1, 1], 0); doc.line(m, y, L - m, y); doc.setLineDashPattern([], 0);
       y += 7;
@@ -421,7 +428,7 @@ export async function gerarCartaWord(d: DadosCarta, o: OpcoesCarta = {}): Promis
     } else if (bl.k === 'condicoes') bl.itens.forEach((t, i) => para(`${i + 1}. ${t}`, { tam: 8.5, recuo: 2, depois: 1.2 }));
     else if (bl.k === 'assinaturas') {
       itens.push({ k: 'assin', nomes: bl.quem.map((q) => [q.nome, q.sub]), colunas: 2 });
-      itens.push({ k: 'assin', nomes: [[bl.corretor.nome, bl.corretor.sub]], colunas: 2 });
+      if (bl.corretor) itens.push({ k: 'assin', nomes: [[bl.corretor.nome, bl.corretor.sub]], colunas: 2 });
       para('ACEITE DA VENDEDORA', { negrito: true, antes: 6, secao: true });
       itens.push({ k: 'assin', nomes: [[bl.vendedora, 'Data: ____/____/______']], colunas: 2 });
     }

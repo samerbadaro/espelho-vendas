@@ -33,6 +33,8 @@ export interface ContextoContrato {
   parteSinal?: number;
   /** dados do instrumento de intermediação (contratadas e parcelas da comissão, da proposta aprovada) */
   intermediacao?: DadosIntermediacao | null;
+  /** venda direta (081): sem imobiliária, coordenação nem comissão; os valores da comissão saem com traço */
+  semIntermediacao?: boolean;
 }
 export interface DadosIntermediacao {
   imobiliaria: { nome: string; cnpj: string; creci: string };
@@ -361,8 +363,8 @@ function blocoComissao(e: Escritor) {
   e.autoTabela({
     head: [['Nome do beneficiário', 'Valor da comissão', 'Forma de pagamento', 'CPF / CNPJ']],
     body: [
-      ...(linhas.length ? linhas : [{ nome: '-', valor: 0, forma: '-', documento: '-' }]).map((c): RowInput => [up(c.nome), real(Number(c.valor || 0)), c.forma || 'TED / PIX', doc(c.documento)]),
-      [{ content: 'TOTAL COMISSÃO', styles: { fontStyle: 'bold' } }, { content: real(total), styles: { fontStyle: 'bold' } }, { content: '', colSpan: 2 }],
+      ...(linhas.length ? linhas : [{ nome: '-', valor: 0, forma: '-', documento: '-' }]).map((c): RowInput => [up(c.nome), e.ctx.semIntermediacao ? '-' : real(Number(c.valor || 0)), c.forma || 'TED / PIX', doc(c.documento)]),
+      [{ content: 'TOTAL COMISSÃO', styles: { fontStyle: 'bold' } }, { content: e.ctx.semIntermediacao ? '-' : real(total), styles: { fontStyle: 'bold' } }, { content: '', colSpan: 2 }],
     ],
   });
 }
@@ -485,7 +487,7 @@ function blocoPagamentoQuadro(e: Escritor) {
 function blocoComissaoQuadro(e: Escritor) {
   const total = e.ctx.comissao.filter((c) => c.nome || c.valor).reduce((t, c) => t + Number(c.valor || 0), 0);
   e.para('9.3 – Em atendimento ao art. 35-A, inciso III, da Lei nº 4.591/64:');
-  e.para(`(X) a) A comissão devida, no valor de ${valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
+  e.para(`(X) a) A comissão devida, no valor de ${e.ctx.semIntermediacao ? '-' : valorExt(total)}, foi paga diretamente pelo COMPRADOR à empresa de venda de imóveis e/ou aos consultores imobiliários independentes responsáveis pelos serviços de intermediação do presente negócio, abaixo identificados, não tendo o referido valor integrado o preço de aquisição da unidade autônoma objeto deste contrato:`, { recuo: 8 });
   blocoComissao(e);
 }
 
