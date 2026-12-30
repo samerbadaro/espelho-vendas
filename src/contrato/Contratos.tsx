@@ -199,6 +199,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
   const [modelos, setModelos] = useState<Partial<Record<TipoDocumento, string>>>({});
   const [escolha, setEscolha] = useState<Record<TipoDocumento, boolean>>({ intermediacao: true, quadro_resumo: true, normas: true });
   const [intermed, setIntermed] = useState<DadosIntermediacao | null>(null);
+  // contrato sem intermediação (081): sem imobiliária, coordenação nem comissão
+  const [semInt, setSemInt] = useState(false);
   const [ocupado, setOcupado] = useState('');
   const [motivoCanc, setMotivoCanc] = useState('');
   const [abrirCanc, setAbrirCanc] = useState(false);
@@ -226,7 +228,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     const [{ data: pa }, { data: r0 }, { data: pg }, { data: ar }, { data: e }, { data: c }, { data: cm }] = await Promise.all([
       supabase.from('pastas').select('id, codigo, status, tipo_pessoa, estado_civil, regime_bens, conjuge_participa, comprador_nome, empresa_razao_social, imobiliaria_id, imobiliarias(nome, cnpj)').eq('id', pr.pasta_id).maybeSingle(),
       supabase.from('dados_contrato').select('pasta_id, status, dados').eq('pasta_id', pr.pasta_id).maybeSingle(),
-      supabase.from('pagamento_contrato').select('comissao, conferido_em, conferido_por').eq('proposta_id', pr.id).maybeSingle(),
+      supabase.from('pagamento_contrato').select('*').eq('proposta_id', pr.id).maybeSingle(),
       supabase.from('unidade_areas').select('*').eq('numero', pr.unidades?.numero ?? '').maybeSingle(),
       supabase.from('empreendimento_contrato').select('dados').maybeSingle(),
       supabase.from('contratos').select('*').eq('proposta_id', pr.id).order('numero', { ascending: false }),
@@ -239,7 +241,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     const pc = pa as unknown as PastaC;
     setPasta(pc);
     // partes conferidas: da pasta (mesmo comprador); fluxo de pagamento e comissão: desta unidade (053)
-    const p0 = pg as { comissao: Comissao[]; conferido_em: string | null; conferido_por: string | null } | null;
+    const p0 = pg as { comissao: Comissao[]; conferido_em: string | null; conferido_por: string | null; sem_intermediacao?: boolean } | null;
+    setSemInt(!!p0?.sem_intermediacao);
     const rg = r0 || p0 ? ({ ...((r0 as Registro) ?? { pasta_id: pr.pasta_id, status: '', dados: {} }),
       comissao: p0?.comissao ?? [], pagamento_conferido_em: p0?.conferido_em ?? null, pagamento_conferido_por: p0?.conferido_por ?? null } as Registro) : null;
     setReg(rg);
@@ -289,14 +292,27 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     pagamento: !!reg?.pagamento_conferido_em,
     empreendimento: camposVazios.length === 0,
   };
-  const podeEmitir = ok.partes && ok.unidade && ok.pagamento && (escolha.intermediacao || escolha.quadro_resumo || escolha.normas || comCarta);
+  const tiposEmissao = ORDEM_EMISSAO.filter((t) => !(semInt && t === 'intermediacao'));
+  const temAtivos = emit.some((c) => !c.cancelado_em);
+  const podeEmitir = ok.partes && ok.unidade && ok.pagamento && ((escolha.intermediacao && !semInt) || escolha.quadro_resumo || escolha.normas || comCarta);
 
   const salvarComissao = async (conferido: boolean) => {
-    if (conferido && comissao.some((c) => !c.nome.trim() || !(doTxt(c.valor) > 0))) { avisar('Preencha nome e valor de cada beneficiário da comissão.', 'erro'); return; }
+    if (conferido && !semInt && comissao.some((c) => !c.nome.trim() || !(doTxt(c.valor) > 0))) { avisar('Preencha nome e valor de cada beneficiário da comissão.', 'erro'); return; }
     const lim = comissao.map((c) => ({ ...c, nome: c.nome.trim(), documento: soDigitos(c.documento), valor: Math.round(doTxt(c.valor) * 100) / 100 }));
     const { error } = await supabase.rpc('conferir_pagamento', { p_proposta: prop.id, p_comissao: lim, p_conferido: conferido });
     if (error) { avisar('Não foi possível salvar.', 'erro'); return; }
     avisar(conferido ? 'Fluxo de pagamento conferido.' : 'Comissão salva.'); carregar();
+  };
+
+  /** Liga ou desliga o contrato sem intermediação (grava na hora; vale só para esta unidade). */
+  const mudarIntermediacao = async (sem: boolean) => {
+    if (!sem && ok.pagamento && !(await confirmar({ titulo: 'Voltar para contrato com intermediação?', texto: 'A comissão volta a valer neste contrato, e o fluxo de pagamento precisa ser conferido de novo.', confirmar: 'Voltar' }))) return;
+    setOcupado('Salvando…');
+    const { error } = await supabase.rpc('definir_sem_intermediacao', { p_proposta: prop.id, p_sem: sem });
+    setOcupado('');
+    if (error) { avisar(error.message.includes('DOCUMENTOS_EMITIDOS') ? 'Já há documentos emitidos. Cancele-os na lista abaixo antes de mudar a intermediação.' : 'Não foi possível salvar.', 'erro'); return; }
+    avisar(sem ? 'Contrato sem intermediação.' : 'Contrato com intermediação. Confira a comissão e o fluxo de pagamento.');
+    carregar();
   };
 
   const contexto = () => {
@@ -304,8 +320,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     return {
       campos: emp, tipoPessoa: pasta.tipo_pessoa, empresa: d.empresa ?? null, comprador: d.comprador ?? {}, conjuge: temConj ? d.conjuge ?? null : null,
       representante2: pasta.tipo_pessoa === 'pj' ? d.representante2 ?? null : null, segundo,
-      unidade: prop.unidades?.numero ?? '', areas: areas ?? null, series, comissao: reg?.comissao ?? [],
-      data: dataContrato, referencia: `${pasta.codigo} · ${prop.codigo}`, parteSinal, intermediacao: intermed,
+      unidade: prop.unidades?.numero ?? '', areas: areas ?? null, series, comissao: semInt ? [] : reg?.comissao ?? [], semIntermediacao: semInt,
+      data: dataContrato, referencia: `${pasta.codigo} · ${prop.codigo}`, parteSinal, intermediacao: semInt ? null : intermed,
     };
   };
 
@@ -343,13 +359,13 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
     setOcupado('Montando a Carta Proposta…');
     try {
       const { cartaDaProposta, partesDaLeitura } = await import('./cartaContrato');
-      window.open(URL.createObjectURL(await cartaDaProposta(prop.id, partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj, segundoCarta), emp, { data: dataContrato })), '_blank');
+      window.open(URL.createObjectURL(await cartaDaProposta(prop.id, partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj, segundoCarta), emp, { data: dataContrato, semIntermediacao: semInt })), '_blank');
     } catch (e) { avisar(`Não foi possível montar a carta. ${(e as Error).message}`, 'erro'); }
     finally { setOcupado(''); }
   };
 
   const emitir = async () => {
-    const tipos = ORDEM_EMISSAO.filter((t) => escolha[t]);
+    const tipos = tiposEmissao.filter((t) => escolha[t]);
     const nomes = [...(comCarta ? ['Carta Proposta'] : []), ...tipos.map((t) => NOME_DOCUMENTO[t])];
     if (!dataHoje && !outraData) { avisar('Informe a data do contrato ou escolha "Hoje".', 'erro'); return; }
     if (!(await confirmar({ titulo: `Emitir ${nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')}?`, texto: `Data do contrato: ${fmtData(dataContrato)}${dataHoje ? ' (hoje)' : ''}, em todos os documentos. Eles ficam registrados na pasta, com número, aguardando validação.`, confirmar: 'Emitir' }))) return;
@@ -362,8 +378,8 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         const partes = partesDaLeitura(padronizar(reg?.dados ?? {}), temConj, pj, segundoCarta);
         let posCarta: unknown[] = [];
         const [pdf, docx] = await Promise.all([
-          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, aoAssinaturas: (p) => { posCarta = p; } }),
-          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, formato: 'docx' }),
+          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, semIntermediacao: semInt, aoAssinaturas: (p) => { posCarta = p; } }),
+          cartaDaProposta(prop.id, partes, emp, { data: dataContrato, semIntermediacao: semInt, formato: 'docx' }),
         ]);
         const base = `${pasta.id}/${crypto.randomUUID()}`;
         const caminho = `${base}.pdf`, caminhoDocx = `${base}.docx`;
@@ -374,7 +390,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         if (e1.error || e2.error) throw new Error('Falha ao guardar a carta proposta.');
         const { error } = await supabase.rpc('registrar_contrato', {
           p_pasta: pasta.id, p_proposta: prop.id, p_documento: 'carta_proposta', p_nome: `Carta Proposta ${prop.codigo} — Unidade ${prop.unidades?.numero ?? ''}`,
-          p_caminho: caminho, p_caminho_docx: caminhoDocx, p_dados: { proposta: prop.codigo, data_contrato: dataContrato, assinaturas: posCarta },
+          p_caminho: caminho, p_caminho_docx: caminhoDocx, p_dados: { proposta: prop.codigo, sem_intermediacao: semInt, data_contrato: dataContrato, assinaturas: posCarta },
         });
         if (error) throw new Error('Não foi possível registrar a carta proposta.');
       }
@@ -400,7 +416,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         }
         const { error } = await supabase.rpc('registrar_contrato', {
           p_pasta: pasta.id, p_proposta: prop.id, p_documento: t, p_nome: `${NOME_DOCUMENTO[t]} — Unidade ${ctx.unidade}`, p_caminho: caminhoPdf, p_caminho_docx: caminhoDocx,
-          p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, segundo: ctx.segundo, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
+          p_dados: { comprador: ctx.comprador, conjuge: ctx.conjuge, representante2: ctx.representante2, segundo: ctx.segundo, empresa: ctx.empresa, series: ctx.series, comissao: ctx.comissao, sem_intermediacao: semInt, areas: ctx.areas, data_contrato: ctx.data, assinaturas: gerado?.assinaturas ?? [] },
         });
         if (error) throw new Error(error.message.includes('NAO_CONFERIDO') ? 'Confira as partes e o pagamento antes de emitir.' : 'Não foi possível registrar o documento.');
       }
@@ -602,7 +618,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         {difTotal > 0.05 && <p className="erro">A soma das séries ({fmtReal(total)}) é diferente do total da proposta ({fmtReal(Number(prop.resumo?.total))}). Confira a proposta.</p>}
 
         <h4 className="ct-sub">Comissão (item 9.3 do Quadro Resumo)</h4>
-        {comissao.map((c, i) => (
+        {semInt ? <p className="sub">Contrato sem intermediação: não há comissão. Para mudar, desmarque a opção em Emissão.</p> : comissao.map((c, i) => (
           <div key={i} className="ct-comissao">
             <label>Beneficiário<input value={c.nome} onChange={(e) => setComissao(comissao.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))} /></label>
             <label>CPF / CNPJ<input value={soDigitos(c.documento).length === 14 ? formatarCNPJ(c.documento) : c.documento} onChange={(e) => setComissao(comissao.map((x, j) => (j === i ? { ...x, documento: e.target.value } : x)))} /></label>
@@ -612,11 +628,11 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           </div>
         ))}
         <div className="acoes">
-          <button type="button" className="botao" onClick={() => setComissao([...comissao, { nome: '', documento: '', valor: '0,00', forma: 'TED / PIX' }])}><Plus size={16} /> Beneficiário</button>
-          <span className="sub ct-total-com">Total da comissão: {fmtReal(comissao.reduce((t, c) => t + doTxt(c.valor), 0))}</span>
+          {!semInt && <><button type="button" className="botao" onClick={() => setComissao([...comissao, { nome: '', documento: '', valor: '0,00', forma: 'TED / PIX' }])}><Plus size={16} /> Beneficiário</button>
+          <span className="sub ct-total-com">Total da comissão: {fmtReal(comissao.reduce((t, c) => t + doTxt(c.valor), 0))}</span></>}
           {reg?.pagamento_conferido_em
             ? <button type="button" className="botao" onClick={() => salvarComissao(false)}>Reabrir conferência</button>
-            : <button type="button" className="botao" onClick={() => salvarComissao(false)}>Salvar comissão</button>}
+            : !semInt && <button type="button" className="botao" onClick={() => salvarComissao(false)}>Salvar comissão</button>}
           <button type="button" className="botao principal" onClick={() => salvarComissao(true)} disabled={difTotal > 0.05}><CheckCircle2 size={16} /> Marcar fluxo como conferido</button>
         </div>
       </div>
@@ -629,13 +645,21 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           {!ok.pagamento && <li>Conferir o fluxo de pagamento e a comissão.</li>}
           {!ok.empreendimento && <li>Faltam {camposVazios.length} dado(s) em Empreendimento → Dados para contrato ({camposVazios.map((c) => c.rotulo).join('; ')}). Dá para emitir assim: esses pontos saem em branco (____) no documento, para completar no Word ou emitir de novo depois de preencher.</li>}
         </ul>
+        <div className="ct-sem-int">
+          <label className="ct-doc">
+            <input type="checkbox" checked={semInt} disabled={!!ocupado || temAtivos || contratoCancelado} onChange={(e) => mudarIntermediacao(e.target.checked)} />
+            Contrato sem intermediação <small className="sub">sem coordenação e sem comissão</small>
+          </label>
+          {temAtivos ? <p className="dica">Para mudar esta opção, cancele antes os documentos já emitidos.</p>
+            : semInt && <p className="dica">A Intermediação Imobiliária não é emitida, a comissão sai com traço no Quadro Resumo e na Carta Proposta, e o sinal fica inteiro para a vendedora.</p>}
+        </div>
         <div className="ct-escolha">
           <label className="ct-doc">
             <input type="checkbox" checked={comCarta} onChange={(e) => setComCarta(e.target.checked)} />
             <FileText size={16} /> Carta Proposta <small className="sub">modelo da proposta, com os dados conferidos (PDF e Word)</small>
             <button type="button" className="botao pequeno" disabled={!!ocupado} onClick={previaCarta}><Eye size={14} /> Pré-visualizar</button>
           </label>
-          {ORDEM_EMISSAO.map((t) => (
+          {tiposEmissao.map((t) => (
             <label key={t} className="ct-doc">
               <input type="checkbox" checked={escolha[t]} onChange={(e) => setEscolha({ ...escolha, [t]: e.target.checked })} />
               <FileText size={16} /> {NOME_DOCUMENTO[t]} <small className="sub">{modelos[t] ? 'modelo do empreendimento (Word)' : 'modelo padrão'}</small>
@@ -702,7 +726,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
       </div>
 
       {emit.some((c) => !c.cancelado_em) && (
-        <EnvelopeAssinatura pastaId={pasta.id} propostaId={prop.id} documentos={emit} dados={padronizar(reg?.dados ?? {})} temConjuge={temConj} pj={pj} segundo={segundoCarta} emp={emp} imobiliariaId={pasta.imobiliaria_id} aoMudar={carregar} />
+        <EnvelopeAssinatura pastaId={pasta.id} propostaId={prop.id} documentos={emit} dados={padronizar(reg?.dados ?? {})} temConjuge={temConj} pj={pj} segundo={segundoCarta} semIntermediacao={semInt} emp={emp} imobiliariaId={pasta.imobiliaria_id} aoMudar={carregar} />
       )}
 
       {prop.status === 'aprovada' && !contratoCancelado && (
