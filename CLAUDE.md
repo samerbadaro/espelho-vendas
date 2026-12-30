@@ -50,6 +50,19 @@ direto, sem jargão técnico desnecessário.
 | Worker Cloudflare | `espelho-vendas-homolog` (`wrangler.homolog.jsonc`) | `espelho-vendas` (`wrangler.jsonc`) |
 | Supabase | `iujmvrnxfwsyqpzktfjr` (acesso pelo conector) | `mtlzwuiqznsyqasmdkew` (sem acesso: o Samer roda o SQL) |
 
+Gestor SV (várias incorporadoras, um sistema só; separado do Duo Haus):
+
+| | Teste | Produção |
+| --- | --- | --- |
+| Branch | `v2-proposta` | `gestorsv` |
+| Site | teste.gestorsv.com.br (sim. e console. ainda aqui) | endereço provisório workers.dev até a troca |
+| Worker Cloudflare | `espelho-vendas-v2` (`wrangler.v2.jsonc`) | `gestorsv` (`wrangler.gestorsv.jsonc`) |
+| Supabase | `yntdnpuokozhhytdknnm` | `estpokpnmmacnifoumsg` (`producao`; mudança só com o ok do Samer) |
+
+Na produção, cada incorporadora entra como `custom_domain` em `wrangler.gestorsv.jsonc`; não usar rota curinga
+(ela passa na frente do teste.gestorsv.com.br). A `gestorsv` só recebe merge da `v2-proposta` com o ok do Samer
+e depois da migração aplicada em `producao`.
+
 D4Sign: os dois ambientes usam a API real (`D4SIGN_AMBIENTE=producao`); a homologação usa a conta
 pessoal de testes do Samer e a produção, a conta da Casa 7 (chaves e cofre diferentes).
 

@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "build:v2": "tsc --noEmit && vite build --mode v2",
+    "build:gestorsv": "tsc --noEmit && vite build --mode gestorsv",
     "build:homolog": "tsc --noEmit && vite build --mode homolog",
     "testar:proposta": "node --experimental-strip-types testes/proposta.ts",
     "testar:gestao": "node --experimental-strip-types testes/gestao.ts",

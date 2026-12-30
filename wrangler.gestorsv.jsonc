@@ -1,0 +1,26 @@
+// Publicação da PRODUÇÃO do Gestor SV no Cloudflare (branch "gestorsv"). Build: npm run build:gestorsv
+// Endereços: um por incorporadora, como custom_domain. NÃO usar a rota curinga *.gestorsv.com.br/*:
+// no Cloudflare a rota passa na frente dos custom domains e tomaria o teste.gestorsv.com.br.
+// Para trazer sim. e console. do teste: tirar de wrangler.v2.jsonc, publicar, e só então incluir aqui.
+{
+  "name": "gestorsv",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,  // endereço provisório para a conferência; desligar quando os endereços próprios entrarem
+  "build": { "command": "npm run build:gestorsv" },
+  "triggers": { "crons": ["17 */6 * * *", "* * * * *"] },  // índices e cronograma; a cada minuto, fila da D4Sign, leads e pacotes assinados
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://estpokpnmmacnifoumsg.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_T9maQ-Pjjk6Iejsa0vDIFg_33QLzITF",
+    "D4SIGN_AMBIENTE": "producao",
+    "CONSOLE_SUPABASE_URL": "https://dffkzfkbmlhbsizpfaaj.supabase.co",
+    "CONSOLE_PUBLISHABLE_KEY": "sb_publishable_2Ovf8RBSD8pE5GK0KTBPag_e5KaFbYQ"
+  }
+  // Segredos (só no painel do Cloudflare): SUPABASE_SECRET_KEY do projeto "producao", ANTHROPIC_API_KEY, BREVO_API_KEY, D4SIGN_*
+}
