@@ -47,6 +47,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
   { data: '30/12/2026', titulo: 'Status das assinaturas da D4Sign', papeis: ['vendas', 'admin'], itens: ['O “Atualizar status” reconhece cada assinante mesmo quando o casal usa o mesmo e-mail ou quando o assinante foi trocado direto na D4Sign.', 'Se alguém da D4Sign não corresponder a ninguém da lista do contrato, a tela avisa quem é e se já assinou.', 'No painel de Assinaturas, erro em um envelope não interrompe os outros, e o aviso diz quais unidades faltaram.'] },
   { data: '30/12/2026', titulo: 'Contrato sem intermediação', papeis: ['vendas', 'admin'], itens: ['Em Contratos, no quadro “Emissão”, a opção “Contrato sem intermediação” serve para vendas sem coordenação e sem comissão: a comissão sai com traço no Quadro Resumo e na Carta Proposta, a cláusula 9 diz só que não houve intermediação, e a Intermediação Imobiliária não é emitida.'] },
   { data: '22/12/2026', titulo: 'Quadro Resumo: nova cláusula 4.3.5 (financiamento bancário)', papeis: ['vendas', 'admin'], itens: ['A cláusula 4.3.5 do Quadro Resumo foi reescrita: o comprador pode iniciar o financiamento a partir do habite-se; se comprovar o início em até 30 dias, o saldo segue no INCC até a averbação e depois IGP-M + 1% ao mês; sem a comprovação, IGP-M + 1% ao mês desde o habite-se (4.3.5.1 e 4.3.5.2). Vale para os documentos emitidos a partir de agora.'] },
@@ -765,6 +766,19 @@ export const CAPITULOS: Capitulo[] = [
         ],
       },
       {
+        titulo: 'Reabrir uma proposta cancelada', papeis: EQUIPE,
+        passos: [
+          'Em Propostas, filtre por “Cancelada”, abra a proposta e clique em “Reabrir proposta”.',
+          'Escreva o motivo e clique em “Reabrir”. A proposta volta com o mesmo código, cliente e fluxo.',
+          'Se a unidade ainda está com este cliente no espelho, a proposta volta como “Devolvida” e a unidade vai para “Proposta enviada”.',
+          'Se a unidade já foi liberada, está com outro cliente ou em outra etapa, a proposta volta como “Rascunho” e o espelho não muda: ela não segura a unidade até ser enviada. Se for preciso, troque a unidade.',
+          'Confira os vencimentos (os que já passaram precisam de nova data) e clique em “Enviar para análise”. A aprovação segue a alçada de novo.',
+          'Proposta conjunta cancelada inteira volta com todas as unidades. Uma unidade cancelada sozinha volta como proposta separada.',
+          'Os contratos cancelados não voltam: emita de novo depois da aprovação e refaça a conferência do pagamento. Se o contrato já tinha sido assinado por todos, faça uma proposta nova.',
+          'Se a pasta do cliente foi para “Devolução de Pix” ou “Cliente cancelado”, ela não volta: vincule uma pasta ativa antes de enviar.',
+        ],
+      },
+      {
         titulo: 'Quem aprova (alçada)', papeis: TODOS,
         itens: [
           'Aprovação automática: PV dentro da tabela e sinal cobrindo a comissão. A proposta é aprovada na hora e a unidade vai para “Proposta aprovada”.',
@@ -840,7 +854,7 @@ export const CAPITULOS: Capitulo[] = [
       },
       {
         titulo: 'Proposta devolvida ou recusada', papeis: PARCEIROS,
-        texto: 'A proposta devolvida volta a ser editável e mostra o motivo no topo: ajuste e envie de novo. Proposta recusada ou cancelada fica só para consulta.',
+        texto: 'A proposta devolvida volta a ser editável e mostra o motivo no topo: ajuste e envie de novo. Proposta recusada ou cancelada fica só para consulta; se o cliente voltar atrás no cancelamento, peça à equipe de vendas para reabrir.',
       },
       {
         titulo: 'Contraproposta recebida', papeis: PARCEIROS,
@@ -1032,6 +1046,7 @@ export const CAPITULOS: Capitulo[] = [
           'Abra o contrato em Contratos e, no fim da tela, clique em “Cancelar contrato”.',
           'Escreva o motivo e confirme. Se houver envelope em assinatura, ele é cancelado na D4Sign (os assinantes são avisados); envelope montado e não enviado é descartado.',
           'Os documentos emitidos e a proposta da unidade ficam cancelados. A unidade continua como está no espelho: para liberá-la, mude o status no espelho.',
+          'Se o cliente voltar atrás, abra a proposta cancelada em Propostas e clique em “Reabrir proposta”.',
           'Na lista de Contratos, use os filtros de situação (Em andamento, A iniciar, Em conferência, Emitido, Envelope montado, Contrato enviado, Contrato assinado, Cancelado, Todos) para encontrar cada contrato.',
         ],
       },

@@ -569,6 +569,21 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
     carregar();
   };
 
+  /** Equipe: retoma uma proposta cancelada (083). */
+  const reabrirCancelada = async () => {
+    if (!proposta) return;
+    if (!motivo.trim()) { avisar('Informe o motivo da reabertura.', 'erro'); return; }
+    setSalvando(true);
+    const { data, error } = await supabase.rpc('reabrir_proposta_cancelada', { p_id: proposta.id, p_motivo: motivo.trim() });
+    setSalvando(false);
+    if (error) { avisar(traduzirErro(error.message, error.hint), 'erro'); return; }
+    setReabrindo(false); setMotivo('');
+    avisar((data as PropostaSalva | null)?.status === 'rascunho'
+      ? 'Proposta reaberta como rascunho: a unidade não está mais reservada por ela. Confira a unidade e os vencimentos e envie para análise.'
+      : 'Proposta reaberta. Confira os vencimentos e envie para análise.');
+    carregar();
+  };
+
   /** Corretor: o cliente aceitou a contraproposta sem alterar — aprova na hora. */
   const aceitarContra = async () => {
     if (!proposta) return;
@@ -734,6 +749,25 @@ export function PaginaProposta({ id, perfil }: { id: string | 'nova'; perfil: Pe
         ) : (
           <div className="botoes-linha direita">
             <button className="botao pequeno" onClick={() => { setReabrindo(true); setAnalise(null); setMotivo(''); }} title="Desfaz a aprovação para alterar o fluxo (não vale com contrato enviado para assinatura)">Alterar proposta aprovada</button>
+          </div>
+        )
+      )}
+      {equipe && proposta?.status === 'cancelada' && (
+        reabrindo ? (
+          <div className="cartao">
+            <strong>Reabrir proposta cancelada</strong>
+            <p className="dica">A proposta volta com o mesmo código, cliente e fluxo, para você ajustar e enviar para análise de novo. Se a unidade ainda estiver com este cliente no espelho, ela volta para "Proposta enviada". Se já foi liberada ou está com outro cliente, a proposta volta como rascunho e a unidade não muda.{proposta.grupo_id ? ' Se a proposta conjunta foi cancelada inteira, todas as unidades voltam juntas.' : ''} Contratos cancelados não voltam: emita de novo depois da aprovação.</p>
+            <label className="campo-motivo">Motivo da reabertura (fica no histórico)
+              <textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
+            </label>
+            <div className="botoes-linha">
+              <button className="botao" onClick={() => { setReabrindo(false); setMotivo(''); }}>Voltar</button>
+              <button className="botao principal" onClick={reabrirCancelada} disabled={salvando}>Reabrir</button>
+            </div>
+          </div>
+        ) : (
+          <div className="botoes-linha direita">
+            <button className="botao principal" onClick={() => { setReabrindo(true); setAnalise(null); setMotivo(''); }}>Reabrir proposta</button>
           </div>
         )
       )}
