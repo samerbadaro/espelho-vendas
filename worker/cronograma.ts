@@ -21,7 +21,7 @@ async function remetente(adm: SupabaseClient) {
 async function enviar(env: EnvCrono, de: { remetente_email: string; remetente_nome: string | null }, para: string[], assunto: string, linhas: string[], link: string | null) {
   const validos = [...new Set(para.map((e) => e.trim().toLowerCase()).filter((e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)))];
   if (!validos.length || !env.BREVO_API_KEY) return false;
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">${linhas.map((l) => `<p>${esc(l)}</p>`).join('')}${link ? `<p><a href="${esc(link)}" style="display:inline-block;padding:10px 16px;background:#2F4F3E;color:#fff;text-decoration:none;border-radius:6px">Abrir o cronograma</a></p>` : ''}<p style="color:#888;font-size:12px">Aviso automático do Gestor Launch Machine.</p></div>`;
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#222">${linhas.map((l) => `<p>${esc(l)}</p>`).join('')}${link ? `<p><a href="${esc(link)}" style="display:inline-block;padding:10px 16px;background:#2F4F3E;color:#fff;text-decoration:none;border-radius:6px">Abrir o cronograma</a></p>` : ''}<p style="color:#888;font-size:12px">Aviso automático do Gestor SV.</p></div>`;
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },

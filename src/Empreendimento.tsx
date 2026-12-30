@@ -141,7 +141,7 @@ export function Empreendimento() {
 
         <div className="cartao">
           <h3>Módulos</h3>
-          <p className="sub">Desligar um módulo só tira ele do menu. Nenhum dado é apagado, e ao religar tudo volta como estava. Aparecem aqui só os módulos do contrato; para incluir outro, fale com a Launch Machine.</p>
+          <p className="sub">Desligar um módulo só tira ele do menu. Nenhum dado é apagado, e ao religar tudo volta como estava. Aparecem aqui só os módulos do contrato; para incluir outro, fale com a equipe do Gestor SV.</p>
           <div className="lista-modulos">
             {modulosDo(marca).map((m) => {
               const bloqueado = m.depende && !f[m.depende];

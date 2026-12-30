@@ -718,7 +718,7 @@ export async function renderizarWord(itens: Item[], textoRodape: string, titulo:
   }
 
   const doc = new Document({
-    creator: 'Gestor Launch Machine', title: titulo,
+    creator: 'Gestor SV', title: titulo,
     styles: { default: { document: { run: { font: 'Arial', size: 19 } } } },
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: Math.round(TOPO * TW), bottom: Math.round(18 * TW), left: Math.round(M * TW), right: Math.round(M * TW) } } },

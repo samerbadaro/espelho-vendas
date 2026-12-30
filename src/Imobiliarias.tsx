@@ -115,7 +115,7 @@ export function Imobiliarias({ perfil }: { perfil: Perfil }) {
           )}
         </div>
 
-        <NovoLogin imobs={imobs.filter((i) => i.ativa)} aoCriar={(email, senha) => { if (senha) setSenhaMostrada({ email, senha }); else avisar('Este e-mail já tinha login no Gestor LM (em outra incorporadora). O acesso foi liberado aqui e a pessoa entra com a senha que já usa.'); carregar(); }} />
+        <NovoLogin imobs={imobs.filter((i) => i.ativa)} aoCriar={(email, senha) => { if (senha) setSenhaMostrada({ email, senha }); else avisar('Este e-mail já tinha login no Gestor SV (em outra incorporadora). O acesso foi liberado aqui e a pessoa entra com a senha que já usa.'); carregar(); }} />
       </div>
 
       <div className="cartao">
@@ -392,7 +392,7 @@ export function Corretores({ perfil }: { perfil: Perfil }) {
     const r = await chamarApi('/api/usuarios', { email, nome, papel: 'corretor', imobiliaria_id: perfil.imobiliaria_id, senha, cpf, creci });
     setSalvando(false);
     if (r.erro) { setErro(r.erro); return; }
-    if (r.existente) avisar('Este e-mail já tinha login no Gestor LM (em outra incorporadora). O acesso foi liberado e o corretor entra com a senha que já usa.');
+    if (r.existente) avisar('Este e-mail já tinha login no Gestor SV (em outra incorporadora). O acesso foi liberado e o corretor entra com a senha que já usa.');
     else setSenhaMostrada({ email: email.trim().toLowerCase(), senha });
     setEmail(''); setNome(''); setCpf(''); setCreci(''); carregar();
   };

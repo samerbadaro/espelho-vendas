@@ -48,6 +48,7 @@ const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 export const REVISAO_MANUAL = '30/12/2026';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '30/12/2026', titulo: 'O sistema agora se chama Gestor SV', itens: ['A tela de entrada, os avisos, o manual e o ícone da aba do navegador passam a usar o nome Gestor SV. Endereço, login e senha continuam os mesmos.'] },
   { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
   { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
   { data: '30/12/2026', titulo: 'Fila de envio automático para a D4Sign', papeis: ['vendas', 'admin'], itens: ['Monte e envie quantos contratos quiser em sequência: quando a cota de chamadas da D4Sign por hora acaba, os próximos entram na fila e o sistema envia sozinho, na ordem.', 'Em Assinaturas, o quadro “Fila de envio” mostra a posição e a previsão de cada contrato, com “Passar para a frente” e “Tirar da fila”. O administrador define o horário de envio e pode pausar a fila da incorporadora.', 'Montar, conferir a prévia e descartar o envelope não gastam mais chamadas da D4Sign.'] },
@@ -69,7 +70,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
   {
     data: '19/12/2026', titulo: 'Um login para várias incorporadoras',
     itens: [
-      'O mesmo e-mail pode ter acesso a várias incorporadoras que usam o Gestor LM. Quem já tem login pede o acesso à nova incorporadora na página de cadastro, com o mesmo e-mail e a mesma senha.',
+      'O mesmo e-mail pode ter acesso a várias incorporadoras que usam o Gestor SV. Quem já tem login pede o acesso à nova incorporadora na página de cadastro, com o mesmo e-mail e a mesma senha.',
       'Quem tem acesso a mais de uma escolhe a incorporadora no campo “Incorporadora”, no topo do menu. Cada incorporadora vê só os próprios dados.',
     ],
   },
@@ -84,7 +85,7 @@ export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?
     data: '19/12/2026', titulo: 'Módulos conforme o contrato', papeis: ['admin'],
     itens: [
       'O sistema agora mostra só os módulos contratados pela sua incorporadora. Um módulo fora do contrato some do menu e de Empreendimento › Módulos.',
-      'Os módulos contratados continuam podendo ser desligados por você em Empreendimento › Módulos. Para incluir um módulo, fale com a Launch Machine.',
+      'Os módulos contratados continuam podendo ser desligados por você em Empreendimento › Módulos. Para incluir um módulo, fale com a equipe do Gestor SV.',
       'Cronograma, Gestão do empreendimento e Índices também seguem o contrato da incorporadora.',
     ],
   },
@@ -1392,7 +1393,7 @@ export const CAPITULOS: Capitulo[] = [
           'O sistema envia o primeiro da fila assim que houver cota para o envio inteiro, das 7h às 22h (horário padrão).',
           '“Passar para a frente” coloca o contrato em primeiro. “Tirar da fila” cancela a espera; o envelope continua montado na tela do contrato.',
           'Se aparecer “Não enviado”, leia o motivo, abra o contrato, corrija e clique em “Enviar para assinatura” de novo. Os outros contratos da fila seguem normalmente.',
-          'Administrador: em “Horário de envio”, defina das que horas às que horas o sistema pode enviar sozinho. “Pausar a fila” segura os envios da sua incorporadora até “Retomar a fila”. O limite de chamadas por hora é da conta da D4Sign e quem ajusta é a Launch Machine.',
+          'Administrador: em “Horário de envio”, defina das que horas às que horas o sistema pode enviar sozinho. “Pausar a fila” segura os envios da sua incorporadora até “Retomar a fila”. O limite de chamadas por hora é da conta da D4Sign e quem ajusta é a equipe do Gestor SV.',
         ],
         dica: '“Atualizar status” também gasta chamadas da mesma cota: com contratos na fila, use só quando precisar.',
       },
@@ -1814,7 +1815,7 @@ export const CAPITULOS: Capitulo[] = [
         itens: [
           'Nome do empreendimento, cidade, cores, fonte, logos e imagem do login. As mudanças aparecem no painel e na TV.',
           'Limite de unidades por pasta: quantas unidades uma mesma pasta pode ter ao mesmo tempo (reserva, proposta, contrato ou venda). Vazio = sem limite. Quem tentar passar do limite, no espelho, no funil ou ao enviar a proposta, recebe o aviso.',
-          'Módulos: ligue ou desligue cada parte do sistema. Desligar só tira do menu; nenhum dado é apagado. Aparecem só os módulos do contrato; para incluir outro, fale com a Launch Machine.',
+          'Módulos: ligue ou desligue cada parte do sistema. Desligar só tira do menu; nenhum dado é apagado. Aparecem só os módulos do contrato; para incluir outro, fale com a equipe do Gestor SV.',
           'Propostas e Leads desligados continuam visíveis só para o administrador, para configurar e testar.',
         ],
       },

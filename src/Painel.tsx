@@ -216,7 +216,7 @@ function Login() {
   return (
     <TelaAcesso>
       <form className="login" onSubmit={entrar}>
-        <h1>Acessar o Gestor Launch Machine</h1>
+        <h1>Acessar o Gestor SV</h1>
         <p className="dica">Acesso para a equipe de vendas, imobiliárias e corretores.</p>
         <label>E-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>

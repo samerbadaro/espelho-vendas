@@ -276,7 +276,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
           if (eSenha) return erro(/pwned|leak|weak/i.test(eSenha.message) ? 'Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.' : 'Não foi possível enviar o cadastro.');
           userId = anterior.user_id;
         } else {
-          return erro('Este e-mail já tem login no Gestor LM. Use a mesma senha que você usa para entrar.');
+          return erro('Este e-mail já tem login no Gestor SV. Use a mesma senha que você usa para entrar.');
         }
       } else {
         userId = entrou.data.user.id;
@@ -286,7 +286,7 @@ async function api(req: Request, env: Env, caminho: string): Promise<Response> {
       if (criado.error || !criado.data.user) {
         const msg = criado.error?.message || '';
         if (/pwned|leak|weak/i.test(msg)) return erro('Essa senha é fraca ou já apareceu em vazamentos. Escolha outra.');
-        return erro(/already|registered|exists/i.test(msg) ? 'Este e-mail já tem login no Gestor LM. Use a mesma senha que você usa para entrar.' : 'Não foi possível enviar o cadastro.');
+        return erro(/already|registered|exists/i.test(msg) ? 'Este e-mail já tem login no Gestor SV. Use a mesma senha que você usa para entrar.' : 'Não foi possível enviar o cadastro.');
       }
       userId = criado.data.user.id; criouAgora = true;
     }
