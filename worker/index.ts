@@ -12,7 +12,6 @@ import { clienteDoUsuario, incorporadoraDoEndereco, vinculoDoChamador } from './
 import { apiConsole } from './console';
 import { atualizarIndices } from './indices';
 import { avisarConclusao, rotinaCronograma } from './cronograma';
-const CRON_INDICES = '17 */6 * * *';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { entradaLeads, rotinaLeads } from './leads';
@@ -486,13 +485,14 @@ export default {
     }
     return env.ASSETS.fetch(req);
   },
-  // Cron "17 */6 * * *" (v2): índices e cronograma. Cron de minuto: fila de envio da D4Sign (no teste, só ela), leads,
-  // pacotes assinados que ficaram por baixar (de madrugada) e, a cada 6 horas, os índices.
-  async scheduled(evento: { cron?: string }, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
-    if (evento?.cron === CRON_INDICES) {
+  // Uma rotina só, de minuto em minuto (o plano gratuito do Cloudflare aceita 5 agendamentos na conta inteira).
+  // Aos 17 minutos, de 6 em 6 horas: índices e cronograma. Sempre: fila de envio da D4Sign; fora do teste, também leads,
+  // pacotes assinados que ficaram por baixar (de madrugada) e os índices vencidos.
+  async scheduled(evento: { scheduledTime?: number }, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
+    const hora = new Date(evento?.scheduledTime ?? Date.now());
+    if (hora.getUTCMinutes() === 17 && hora.getUTCHours() % 6 === 0) {
       ctx.waitUntil(atualizarIndices(env).catch(() => null));
       ctx.waitUntil(rotinaCronograma(env).catch(() => null)); // vencimentos do cronograma (1 aviso por dia por ação)
-      return;
     }
     ctx.waitUntil(rotinaFilaD4Sign(env).catch(() => null));
     if (env.CRON_SO_FILA) return; // ambiente de teste: não manda avisos de leads

@@ -8,7 +8,7 @@
   "compatibility_date": "2025-09-01",
   "workers_dev": true,  // endereço provisório para a conferência; desligar quando os endereços próprios entrarem
   "build": { "command": "npm run build:gestorsv" },
-  "triggers": { "crons": ["17 */6 * * *", "* * * * *"] },  // índices e cronograma; a cada minuto, fila da D4Sign, leads e pacotes assinados
+  "triggers": { "crons": ["* * * * *"] },  // a cada minuto: fila da D4Sign, leads e pacotes assinados; de 6 em 6 horas, índices e cronograma
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

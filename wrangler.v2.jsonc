@@ -12,7 +12,7 @@
     { "pattern": "sim.gestorsv.com.br", "custom_domain": true }       // SIM em implantação (no teste até a produção existir)
   ],
   "build": { "command": "npm run build:v2" },
-  "triggers": { "crons": ["17 */6 * * *", "* * * * *"] },  // índices de mercado e, a cada minuto, a fila de envio da D4Sign (leads e avisos não rodam no teste: CRON_SO_FILA)
+  "triggers": { "crons": ["* * * * *"] },  // a cada minuto: fila da D4Sign; de 6 em 6 horas, índices e cronograma (leads e avisos não rodam no teste: CRON_SO_FILA)
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
