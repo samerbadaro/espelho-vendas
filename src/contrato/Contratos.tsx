@@ -572,15 +572,6 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         <Etapa feito={ok.pagamento} titulo="3. Pagamento" /><Etapa feito={emit.some((c) => !c.cancelado_em)} titulo="4. Emissão" />
       </div>
 
-      <div className="cartao ct-sem-int">
-        <label className="ct-doc">
-          <input type="checkbox" checked={semInt} disabled={!!ocupado || temAtivos || contratoCancelado} onChange={(e) => mudarIntermediacao(e.target.checked)} />
-          Contrato sem intermediação <small className="sub">sem coordenação e sem comissão</small>
-        </label>
-        {temAtivos ? <p className="dica">Para mudar esta opção, cancele antes os documentos já emitidos.</p>
-          : semInt && <p className="dica">A Intermediação Imobiliária não é emitida, a comissão sai com traço no Quadro Resumo e na Carta Proposta, e o sinal fica inteiro para a vendedora.</p>}
-      </div>
-
       <DocumentosCliente pastaId={pasta.id} titulo={pasta2 ? `Documentos do 1º proponente (${pasta.comprador_nome})` : undefined} />
 
       <DadosContrato pastaId={pasta.id} temConjuge={temConj} pj={pj} aoMudar={carregar} titulo={pasta2 ? `Partes do contrato: 1º proponente (${pasta.comprador_nome})` : undefined} />
@@ -627,7 +618,7 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
         {difTotal > 0.05 && <p className="erro">A soma das séries ({fmtReal(total)}) é diferente do total da proposta ({fmtReal(Number(prop.resumo?.total))}). Confira a proposta.</p>}
 
         <h4 className="ct-sub">Comissão (item 9.3 do Quadro Resumo)</h4>
-        {semInt ? <p className="sub">Contrato sem intermediação: não há comissão. Para mudar, desmarque a opção no topo desta tela.</p> : comissao.map((c, i) => (
+        {semInt ? <p className="sub">Contrato sem intermediação: não há comissão. Para mudar, desmarque a opção em Emissão.</p> : comissao.map((c, i) => (
           <div key={i} className="ct-comissao">
             <label>Beneficiário<input value={c.nome} onChange={(e) => setComissao(comissao.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))} /></label>
             <label>CPF / CNPJ<input value={soDigitos(c.documento).length === 14 ? formatarCNPJ(c.documento) : c.documento} onChange={(e) => setComissao(comissao.map((x, j) => (j === i ? { ...x, documento: e.target.value } : x)))} /></label>
@@ -654,6 +645,14 @@ export function PaginaContrato({ id }: { id: string; perfil: Perfil }) {
           {!ok.pagamento && <li>Conferir o fluxo de pagamento e a comissão.</li>}
           {!ok.empreendimento && <li>Faltam {camposVazios.length} dado(s) em Empreendimento → Dados para contrato ({camposVazios.map((c) => c.rotulo).join('; ')}). Dá para emitir assim: esses pontos saem em branco (____) no documento, para completar no Word ou emitir de novo depois de preencher.</li>}
         </ul>
+        <div className="ct-sem-int">
+          <label className="ct-doc">
+            <input type="checkbox" checked={semInt} disabled={!!ocupado || temAtivos || contratoCancelado} onChange={(e) => mudarIntermediacao(e.target.checked)} />
+            Contrato sem intermediação <small className="sub">sem coordenação e sem comissão</small>
+          </label>
+          {temAtivos ? <p className="dica">Para mudar esta opção, cancele antes os documentos já emitidos.</p>
+            : semInt && <p className="dica">A Intermediação Imobiliária não é emitida, a comissão sai com traço no Quadro Resumo e na Carta Proposta, e o sinal fica inteiro para a vendedora.</p>}
+        </div>
         <div className="ct-escolha">
           <label className="ct-doc">
             <input type="checkbox" checked={comCarta} onChange={(e) => setComCarta(e.target.checked)} />
