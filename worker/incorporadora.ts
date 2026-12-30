@@ -3,10 +3,10 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const NAO_INCORPORADORA = new Set(['www', 'teste', 'homolog', 'localhost', 'console']);
 
-/** <incorporadora>.gestorsv.com.br (ou .gestorlm.com.br) → "incorporadora"; endereços de teste e locais → nada. */
+/** <incorporadora>.gestorsv.com.br (ou .gestorlm.com.br) → "incorporadora"; endereços de teste, locais e o provisório do Cloudflare (workers.dev) → nada. */
 export function slugDoEndereco(req: Request): string | null {
   const partes = new URL(req.url).hostname.split('.');
-  return partes.length > 2 && !NAO_INCORPORADORA.has(partes[0]) ? partes[0].toLowerCase() : null;
+  return partes.length > 2 && partes.slice(-2).join('.') !== 'workers.dev' && !NAO_INCORPORADORA.has(partes[0]) ? partes[0].toLowerCase() : null;
 }
 
 /** Incorporadora do endereço; sem endereço próprio, a primeira cadastrada. */

@@ -15,4 +15,4 @@ export const irParaVitrine = () => { window.location.href = '/painel'; };
 const NAO_INCORPORADORA = new Set(['www', 'teste', 'homolog', 'localhost', 'console']);
 const primeiro = window.location.hostname.split('.')[0]?.toLowerCase() ?? '';
 export const slugIncorporadora: string | null =
-  window.location.hostname.split('.').length > 2 && /^[a-z0-9][a-z0-9-]{1,39}$/.test(primeiro) && !NAO_INCORPORADORA.has(primeiro) ? primeiro : null;
+  window.location.hostname.split('.').length > 2 && !window.location.hostname.endsWith('.workers.dev') && /^[a-z0-9][a-z0-9-]{1,39}$/.test(primeiro) && !NAO_INCORPORADORA.has(primeiro) ? primeiro : null;
