@@ -50,7 +50,7 @@ export async function gestorDaProposta(p: { imobiliaria_id?: string | null; cria
 export async function dadosIntermediacao(p: PropostaIntermediacao): Promise<DadosIntermediacao | null> {
   const ctx = await carregarContexto();
   if ('erro' in ctx) return null;
-  const series: Serie[] = (p.series ?? []).map((s, i) => ({ id: `c${i}`, qtd: Number(s.qtd), periodicidade: s.periodicidade, vencimento: s.vencimento, valor: Number(s.valor) }));
+  const series: Serie[] = (p.series ?? []).map((s, i) => ({ id: `c${i}`, qtd: Number(s.qtd), periodicidade: s.periodicidade, vencimento: s.vencimento, valor: Number(s.valor), sem_comissao: s.sem_comissao }));
   const ps = parcelas(ctx.cfg, series);
   const valor = total(ps);
   const c = comissao(ps, valor, Number(p.comissao_pct ?? ctx.cfg.comissao.percentual), Number(p.parte_sinal ?? ctx.cfg.comissao.parteDoSinal),

@@ -45,9 +45,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '30/12/2026';
+export const REVISAO_MANUAL = '01/01/2027';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '01/01/2027', titulo: 'Comissão: escolher de quais parcelas do sinal ela sai', papeis: EQUIPE, itens: ['Na proposta, em “Comissão”, cada parcela do sinal tem a opção “Destacar comissão”. Desmarque para a comissão não sair daquela parcela: ela fica inteira para o incorporador, e o total da comissão sai das outras, na mesma proporção.', 'Vale também para a Carta Proposta, o Quadro Resumo, a Intermediação Imobiliária e o Fluxo consolidado.'] },
   { data: '30/12/2026', titulo: 'Funções ligadas uma a uma', papeis: ['admin'], itens: ['Cada função do sistema pode ser ligada ou desligada para a sua empresa, ou só para um empreendimento, pela equipe do Gestor SV. O que estiver desligado some do menu e do manual; nada é apagado.', 'Sem a leitura de documentos com IA, os campos de “Partes do contrato” já abrem para preencher à mão.'] },
   { data: '30/12/2026', titulo: 'O sistema agora se chama Gestor SV', itens: ['A tela de entrada, os avisos, o manual e o ícone da aba do navegador passam a usar o nome Gestor SV. Endereço, login e senha continuam os mesmos.'] },
   { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
@@ -968,6 +969,17 @@ export const CAPITULOS: Capitulo[] = [
           'Proposta conjunta cancelada inteira volta com todas as unidades. Uma unidade cancelada sozinha volta como proposta separada.',
           'Os contratos cancelados não voltam: emita de novo depois da aprovação e refaça a conferência do pagamento. Se o contrato já tinha sido assinado por todos, faça uma proposta nova.',
           'Se a pasta do cliente foi para “Devolução de Pix” ou “Cliente cancelado”, ela não volta: vincule uma pasta ativa antes de enviar.',
+        ],
+      },
+      {
+        titulo: 'Não destacar a comissão de uma parcela do sinal', papeis: EQUIPE,
+        passos: [
+          'Na proposta em rascunho ou devolvida, vá até “Comissão”. A tabela mostra uma linha por parcela do sinal.',
+          'Desmarque “Destacar comissão” na parcela que não deve pagar comissão. Ela fica inteira para o incorporador.',
+          'O total da comissão não muda: ele sai das parcelas que continuam marcadas, em ordem de vencimento e na proporção de “Do sinal para a comissão” (normalmente 70%), até completar.',
+          'Se as parcelas marcadas não bastarem, aparece “Sinal insuficiente”. Aumente o sinal, marque outra parcela ou aumente a proporção. Enviada assim, a proposta não é aprovada automaticamente.',
+          'Trocar o modelo do fluxo (“Modelo da tabela”, “Mensais até a entrega” e outros) monta o fluxo de novo, com todas as parcelas marcadas.',
+          'Proposta já aprovada: use “Alterar proposta aprovada” (administrador) antes de mudar.',
         ],
       },
       {

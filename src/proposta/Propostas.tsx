@@ -1053,9 +1053,9 @@ function OQueMudou({ cfg, unidade, original, contra, opcoes }: {
     { rotulo: 'Sinal (soma)', a: sinal(a), b: sinal(b), fmt: fmtReal, dif: (d) => `${d > 0 ? '+' : ''}${fmtReal(d)}` },
     { rotulo: 'Comissão', a: a.comissao.devida, b: b.comissao.devida, fmt: fmtReal, dif: (d) => `${d > 0 ? '+' : ''}${fmtReal(d)}` },
   ];
-  const chave = (x: Serie) => `${x.qtd}|${x.periodicidade}|${x.vencimento}|${x.valor.toFixed(2)}`;
+  const chave = (x: Serie) => `${x.qtd}|${x.periodicidade}|${x.vencimento}|${x.valor.toFixed(2)}|${(x.sem_comissao ?? []).join()}`;
   const emA = new Set(original.map(chave)), emB = new Set(contra.map(chave));
-  const desc = (x: Serie) => `${x.qtd}× ${rotuloPeriodicidade(x.periodicidade)} de ${fmtReal(x.valor)} a partir de ${x.qtd > 1 ? fmtMes(x.vencimento.slice(0, 7)) : fmtData(x.vencimento)}`;
+  const desc = (x: Serie) => `${x.qtd}× ${rotuloPeriodicidade(x.periodicidade)} de ${fmtReal(x.valor)} a partir de ${x.qtd > 1 ? fmtMes(x.vencimento.slice(0, 7)) : fmtData(x.vencimento)}${x.sem_comissao?.length ? ` (${x.sem_comissao.length === x.qtd ? 'sem comissão' : `${x.sem_comissao.length} sem comissão`})` : ''}`;
   return (
     <div className="o-que-mudou">
       <table className="comp">

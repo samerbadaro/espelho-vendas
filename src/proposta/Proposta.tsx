@@ -3,7 +3,7 @@ import type { EscolhaLote } from './lote';
 import { useEffect, useMemo, useState } from 'react';
 import {
   aplicarModelo, calcular, dataDaParcela, fmtData, fmtMes, fmtNum, fmtPct, fmtReal, mesesEntre, novoId, ordenarSeries,
-  PERIODICIDADES, TOLERANCIA_PV, aumentarSinal, redistribuir, somarMeses, type ConfigEmpreendimento, type Modelo, type Periodicidade, type Resultado,
+  PERIODICIDADES, TOLERANCIA_PV, pesoDoAumento, aumentarSinal, redistribuir, somarMeses, type ConfigEmpreendimento, type Modelo, type Periodicidade, type Resultado,
   type Serie, type Unidade,
 } from './motor';
 import { SimulacaoINCC } from './SimulacaoINCC';
@@ -137,6 +137,9 @@ export function EditorProposta({
     setMensagem(null);
   };
   const mudar = (id: string, campo: Partial<Serie>) => setSeries((l) => l.map((s) => (s.id === id ? { ...s, ...campo } : s)));
+  /** Marca ou desmarca uma parcela do sinal: marcada em "Destacar", a comissão sai dela. */
+  const destacar = (id: string, ordem: number, sim: boolean) => setSeries((l) => l.map((s) => (s.id !== id ? s
+    : { ...s, sem_comissao: sim ? (s.sem_comissao ?? []).filter((k) => k !== ordem) : [...new Set([...(s.sem_comissao ?? []), ordem])].sort((a, b) => a - b) })));
   const remover = (id: string) => setSeries((l) => l.filter((s) => s.id !== id));
   /** Reordena por data (financiamento sempre por último): ao sair do campo de data, ao trocar a periodicidade e ao incluir. */
   const ordenar = () => setSeries((l) => { const o = ordenarSeries(l); return o.every((x, i) => x === l[i]) ? l : o; });
@@ -147,6 +150,8 @@ export function EditorProposta({
     const venc = ultima ? dataDaParcela(ultima, ultima.qtd) : hoje;
     setSeries((l) => ordenarSeries([...l, { id: novoId(), qtd: 1, periodicidade: 'Mensais', vencimento: venc < dataMinima ? dataMinima : venc, valor: 0 }]));
   };
+  const podeDestacar = podeEditarComissao && !somenteLeitura;
+  const semDestaque = r.comissao.linhas.some((l) => l.semComissao);
   const pvZero = (id: string) => {
     const res = redistribuir(CFG, unidade, series, id, meta, margem);
     if ('erro' in res) setMensagem(res.erro);
@@ -382,16 +387,17 @@ export function EditorProposta({
           <div className="comissao-falta">
             <strong>Sinal insuficiente para destacar {fmtPct(comissaoPct + coordPct, 2)} de comissão.</strong>
             <span>
-              Com sinal de {fmtPct(r.comissao.sinalPct, 2)} ({fmtReal(r.comissao.sinal)}) e {fmtPct(parteSinal, 0)} para a comissão,
+              Com sinal de {fmtPct(r.comissao.sinalPct, 2)} ({fmtReal(r.comissao.sinal)}){r.comissao.sinalDestacavel < r.comissao.sinal - 0.005 && <>, dos quais {fmtReal(r.comissao.sinalDestacavel)} com destaque,</>} e {fmtPct(parteSinal, 0)} para a comissão,
               {' '}o máximo destacável é <strong>{fmtPct(r.comissao.maximoPct, 2)}</strong> ({fmtReal(r.comissao.destacada)}).
-              {' '}Para destacar {fmtPct(comissaoPct + coordPct, 2)}, o sinal precisa ser de pelo menos <strong>{fmtPct(r.comissao.sinalNecessarioPct, 2)}</strong> ({fmtReal(r.comissao.sinalNecessario)}):
+              {' '}Para destacar {fmtPct(comissaoPct + coordPct, 2)}, o sinal com destaque precisa ser de pelo menos <strong>{fmtPct(r.comissao.sinalNecessarioPct, 2)}</strong> ({fmtReal(r.comissao.sinalNecessario)}):
               {' '}aumente o sinal em <strong>{fmtReal(r.comissao.faltaSinal)}</strong> e reduza outra série.
             </span>
-            {!ro && (
+            {!ro && r.comissao.sinalDestacavel > 0 && (
               <button className="mini" onClick={() => {
                 // aumenta o ato o bastante para cobrir a comissão mesmo com o valor total subindo junto
-                const T = r.proposta.total, S = r.comissao.sinal, c = comissaoPct + coordPct, p = parteSinal;
-                const extra = p > c ? Math.max(0, (c * T - p * S) / (p - c)) : r.comissao.faltaSinal;
+                const T = r.proposta.total, S = r.comissao.sinalDestacavel, c = comissaoPct + coordPct, p = parteSinal;
+                const peso = pesoDoAumento(series);
+                const extra = p > c * peso ? Math.max(0, (c * T - p * S) / (p - c * peso)) : r.comissao.faltaSinal;
                 setSeries((l) => aumentarSinal(l, extra));
                 setMensagem('Sinal aumentado. Use "⟲ ajustar" em outra série (mensais, semestrais...) para voltar o PV e o valor total.');
               }}>Aumentar o ato para cobrir a comissão</button>
@@ -401,15 +407,17 @@ export function EditorProposta({
         <p className="dica">
           Sinal de <strong>{fmtPct(r.comissao.sinalPct, 2)}</strong> ({fmtReal(r.comissao.sinal)}) · máximo destacável {fmtPct(r.comissao.maximoPct, 2)}.
           {' '}Comissão de <strong>{fmtReal(r.comissao.devida)}</strong> sobre o valor total
-          {coordPct > 0 && <> (imobiliária {fmtReal(r.comissao.devidaImob)} + {nomeCoord} {fmtReal(r.comissao.devidaCoord)})</>}, paga com {fmtPct(parteSinal, 0)} de cada parcela de sinal até completar.
+          {coordPct > 0 && <> (imobiliária {fmtReal(r.comissao.devidaImob)} + {nomeCoord} {fmtReal(r.comissao.devidaCoord)})</>}, paga com {fmtPct(parteSinal, 0)} de cada parcela de sinal{semDestaque && ' com destaque'} até completar.
           {' '}Para o incorporador no sinal: <strong>{fmtReal(r.comissao.linhas.reduce((s, l) => s + l.incorporador, 0))}</strong>.
         </p>
         <div className="tabela-rolagem">
           <table className="comp comp-centro">
-            <thead><tr><th>Vencimento</th><th className="dir">Parcela de sinal</th>{coordPct > 0 && <th className="dir">{nomeCoord}</th>}<th className="dir">Imobiliária</th><th className="dir">Incorporador</th></tr></thead>
+            <thead><tr><th>Vencimento</th><th className="dir">Parcela de sinal</th>{(podeDestacar || semDestaque) && <th className="dir" title="Desmarque para a comissão não sair desta parcela: o total da comissão não muda e sai das outras">Destacar comissão</th>}{coordPct > 0 && <th className="dir">{nomeCoord}</th>}<th className="dir">Imobiliária</th><th className="dir">Incorporador</th></tr></thead>
             <tbody>
               {r.comissao.linhas.map((l, i) => (
-                <tr key={i}><td className="mono">{fmtData(l.data)}</td><td className="dir mono">{fmtNum(l.parcela)}</td>{coordPct > 0 && <td className="dir mono destaque">{fmtNum(l.coordenacao)}</td>}<td className="dir mono destaque">{fmtNum(l.imobiliaria)}</td><td className="dir mono">{fmtNum(l.incorporador)}</td></tr>
+                <tr key={i}><td className="mono">{fmtData(l.data)}</td><td className="dir mono">{fmtNum(l.parcela)}</td>{(podeDestacar || semDestaque) && <td className="dir">{podeDestacar
+                  ? <input type="checkbox" checked={!l.semComissao} onChange={(e) => destacar(l.serieId, l.ordem, e.target.checked)} aria-label={`Destacar comissão da parcela de ${fmtData(l.data)}`} />
+                  : l.semComissao ? 'Não' : 'Sim'}</td>}{coordPct > 0 && <td className="dir mono destaque">{fmtNum(l.coordenacao)}</td>}<td className="dir mono destaque">{fmtNum(l.imobiliaria)}</td><td className="dir mono">{fmtNum(l.incorporador)}</td></tr>
               ))}
             </tbody>
           </table>

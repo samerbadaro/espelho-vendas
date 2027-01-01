@@ -12,7 +12,7 @@ import type { Pessoa } from './leitura';
 export interface Endereco { logradouro?: string; numero?: string; complemento?: string; bairro?: string; cidade?: string; uf?: string; cep?: string }
 export interface Empresa { razao_social?: string; cnpj?: string; atividade?: string; registro_junta?: string; data_abertura?: string; telefone?: string; email?: string; endereco?: Endereco }
 export interface Comissao { nome: string; documento: string; valor: number; forma: string }
-export interface SerieContrato { periodicidade: Periodicidade; qtd: number; valor: number; vencimento: string }
+export interface SerieContrato { periodicidade: Periodicidade; qtd: number; valor: number; vencimento: string; /** parcelas do sinal sem destaque de comissão (posição na série) */ sem_comissao?: number[] }
 export interface ContextoContrato {
   campos: Record<string, string>;
   tipoPessoa: 'pf' | 'pj';
@@ -429,16 +429,16 @@ export function textoSerieIntermediaria(x: SerieContrato): string {
 /** Itens 4 e 4.1: preço; a) sinal (a.1, a.2…); b) intermediárias (b.1, b.2… uma por série); c) habite-se.
  *  A comissão é paga pelo comprador direto aos intermediários (item 9.3) e não integra o preço: o contrato
  *  traz o sinal líquido para a VENDEDORA. Cada parcela de sinal paga a comissão com até "parteSinal" do seu
- *  valor (ex.: 70%), na ordem, até completá-la; o restante é o que entra no contrato. */
+ *  valor (ex.: 70%), na ordem, até completá-la (menos as marcadas sem comissão); o restante é o que entra no contrato. */
 function blocoPagamentoQuadro(e: Escritor) {
   const s = e.ctx.series.filter((x) => x.qtd > 0 && x.valor > 0);
   const parte = e.ctx.parteSinal ?? 0.7;
   let falta = Math.round(e.ctx.comissao.reduce((t, c) => t + Number(c.valor || 0), 0) * 100) / 100;
   const parcSinal = s.filter((x) => x.periodicidade === 'Sinal')
-    .flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ bruto: x.valor, venc: dataDaParcela(x, k) })))
+    .flatMap((x) => Array.from({ length: x.qtd }, (_, k) => ({ bruto: x.valor, venc: dataDaParcela(x, k), semComissao: !!x.sem_comissao?.includes(k) })))
     .sort((a, b) => a.venc.localeCompare(b.venc))
     .map((p) => {
-      const c = Math.min(falta, Math.round(p.bruto * parte * 100) / 100);
+      const c = p.semComissao ? 0 : Math.min(falta, Math.round(p.bruto * parte * 100) / 100);
       falta = Math.round((falta - c) * 100) / 100;
       return { valor: Math.round((p.bruto - c) * 100) / 100, venc: p.venc };
     })
