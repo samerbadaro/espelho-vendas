@@ -111,7 +111,11 @@ export function resumoDe(r: Resultado): Resumo {
 }
 
 export const paraBanco = (series: Serie[]) =>
-  series.map(({ qtd, periodicidade, vencimento, valor }) => ({ qtd, periodicidade, vencimento, valor: Math.round(valor * 100) / 100 }));
+  series.map(({ qtd, periodicidade, vencimento, valor, sem_comissao }) => {
+    // só grava a marca quando ela vale: parcela existente de uma série de sinal
+    const marcadas = periodicidade === 'Sinal' ? (sem_comissao ?? []).filter((k) => k < qtd).sort((a, b) => a - b) : [];
+    return { qtd, periodicidade, vencimento, valor: Math.round(valor * 100) / 100, ...(marcadas.length ? { sem_comissao: marcadas } : {}) };
+  });
 
 let seq = 0;
 export const doBanco = (series: Omit<Serie, 'id'>[]): Serie[] => series.map((s) => ({ ...s, id: `b${seq++}`, valor: Number(s.valor), qtd: Number(s.qtd) }));

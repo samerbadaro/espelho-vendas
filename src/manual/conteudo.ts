@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '30/12/2026';
+export const REVISAO_MANUAL = '01/01/2027';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '01/01/2027', titulo: 'Comissão: escolher de quais parcelas do sinal ela sai', papeis: EQUIPE, itens: ['Na proposta, em “Comissão”, cada parcela do sinal tem a opção “Destacar comissão”. Desmarque para a comissão não sair daquela parcela: ela fica inteira para o incorporador, e o total da comissão sai das outras, na mesma proporção.', 'Vale também para a Carta Proposta, o Quadro Resumo, a Intermediação Imobiliária e o Fluxo consolidado.'] },
   { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
   { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
   { data: '30/12/2026', titulo: 'Fila de envio automático para a D4Sign', papeis: ['vendas', 'admin'], itens: ['Monte e envie quantos contratos quiser em sequência: quando a cota de chamadas da D4Sign por hora acaba, os próximos entram na fila e o sistema envia sozinho, na ordem.', 'Em Assinaturas, o quadro “Fila de envio” mostra a posição e a previsão de cada contrato, com “Passar para a frente” e “Tirar da fila”. O administrador define o limite por hora, o horário e pode pausar.', 'Montar, conferir a prévia e descartar o envelope não gastam mais chamadas da D4Sign.'] },
@@ -778,6 +779,17 @@ export const CAPITULOS: Capitulo[] = [
           'Proposta conjunta cancelada inteira volta com todas as unidades. Uma unidade cancelada sozinha volta como proposta separada.',
           'Os contratos cancelados não voltam: emita de novo depois da aprovação e refaça a conferência do pagamento. Se o contrato já tinha sido assinado por todos, faça uma proposta nova.',
           'Se a pasta do cliente foi para “Devolução de Pix” ou “Cliente cancelado”, ela não volta: vincule uma pasta ativa antes de enviar.',
+        ],
+      },
+      {
+        titulo: 'Não destacar a comissão de uma parcela do sinal', papeis: EQUIPE,
+        passos: [
+          'Na proposta em rascunho ou devolvida, vá até “Comissão”. A tabela mostra uma linha por parcela do sinal.',
+          'Desmarque “Destacar comissão” na parcela que não deve pagar comissão. Ela fica inteira para o incorporador.',
+          'O total da comissão não muda: ele sai das parcelas que continuam marcadas, em ordem de vencimento e na proporção de “Do sinal para a comissão” (normalmente 70%), até completar.',
+          'Se as parcelas marcadas não bastarem, aparece “Sinal insuficiente”. Aumente o sinal, marque outra parcela ou aumente a proporção. Enviada assim, a proposta não é aprovada automaticamente.',
+          'Trocar o modelo do fluxo (“Modelo da tabela”, “Mensais até a entrega” e outros) monta o fluxo de novo, com todas as parcelas marcadas.',
+          'Proposta já aprovada: use “Alterar proposta aprovada” (administrador) antes de mudar.',
         ],
       },
       {

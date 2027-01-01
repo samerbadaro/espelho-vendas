@@ -59,12 +59,18 @@ export interface Serie {
   periodicidade: Periodicidade;
   vencimento: string; // 1º vencimento 'AAAA-MM-DD'
   valor: number; // valor de cada parcela
+  /** Parcelas do sinal (posição na série, a partir de 0) das quais a comissão não é destacada; desde a 084. */
+  sem_comissao?: number[];
 }
 
 export interface Parcela {
   serieId: string;
   data: string; // 'AAAA-MM-DD'
   mes: number; // meses desde o mês da tabela (0 = mês da tabela)
+  /** posição da parcela na série (0 = primeira) */
+  ordem?: number;
+  /** a comissão não sai desta parcela de sinal */
+  semComissao?: boolean;
   mesVP: number; // mês usado no VPL (financiamento conta no mês seguinte à entrega)
   valor: number;
   periodicidade: Periodicidade;
@@ -148,6 +154,7 @@ export function parcelas(cfg: ConfigEmpreendimento, series: Serie[]): Parcela[] 
       const mes = mesesEntre(cfg.mesTabela, data);
       lista.push({
         serieId: s.id, data, mes, valor: s.valor, periodicidade: s.periodicidade,
+        ordem: k, semComissao: s.periodicidade === 'Sinal' && !!s.sem_comissao?.includes(k),
         // como na planilha: o pós-chaves (financiamento) é securitizado no mês seguinte à entrega
         mesVP: s.periodicidade === 'Financiamento' ? mesSecuritizacao : mes,
       });
@@ -195,8 +202,10 @@ export function captacao(cfg: ConfigEmpreendimento, tab: Parcela[], prop: Parcel
 // e o restante vai para a imobiliária. Se o sinal cobre a comissão inteira, a
 // última parcela de sinal completa o que faltar da coordenação (ex.: sinal numa
 // parcela só leva os 0,5% de uma vez).
+// Parcela marcada como "sem comissão" fica inteira para o incorporador: o total da
+// comissão não muda e sai das demais parcelas, na mesma proporção, até completar.
 // ---------------------------------------------------------------------
-export interface LinhaComissao { data: string; parcela: number; comissao: number; imobiliaria: number; coordenacao: number; incorporador: number }
+export interface LinhaComissao { data: string; parcela: number; comissao: number; imobiliaria: number; coordenacao: number; incorporador: number; serieId: string; ordem: number; semComissao: boolean }
 
 export function comissao(prop: Parcela[], valorTotal: number, percentual: number, parteDoSinal: number, coordenacao = 0, coordenacaoParcelas = 2) {
   const devidaImob = centavos(valorTotal * percentual);
@@ -205,22 +214,28 @@ export function comissao(prop: Parcela[], valorTotal: number, percentual: number
   const n = Math.min(3, Math.max(1, Math.round(coordenacaoParcelas || 2)));
   const porParcela = centavos(devidaCoord / n);
   const sinais = prop.filter((p) => p.periodicidade === 'Sinal');
-  const capacidade = sinais.reduce((t, p) => t + centavos(p.valor * parteDoSinal), 0);
+  const comDestaque = sinais.filter((p) => !p.semComissao);
+  const capacidade = comDestaque.reduce((t, p) => t + centavos(p.valor * parteDoSinal), 0);
   const cobre = capacidade + 0.005 >= devida;
   let faltaI = devidaImob, faltaC = devidaCoord;
-  const linhas: LinhaComissao[] = sinais.map((p, i) => {
+  let i = -1; // posição entre as parcelas que pagam comissão
+  const linhas: LinhaComissao[] = sinais.map((p) => {
+    const ref = { data: p.data, parcela: p.valor, serieId: p.serieId, ordem: p.ordem ?? 0, semComissao: !!p.semComissao };
+    if (p.semComissao) return { ...ref, comissao: 0, imobiliaria: 0, coordenacao: 0, incorporador: centavos(p.valor) };
+    i++;
     const fatia = centavos(Math.min(faltaI + faltaC, p.valor * parteDoSinal));
-    const ultima = i === sinais.length - 1;
+    const ultima = i === comDestaque.length - 1;
     // a última parcela de cada "rodada" de N completa a sobra de arredondamento
     const teto = cobre && ultima ? faltaC : Math.min(faltaC, i === n - 1 ? faltaC : porParcela);
     const c = centavos(Math.min(teto, fatia));
     const im = centavos(Math.min(faltaI, fatia - c));
     faltaC = centavos(faltaC - c); faltaI = centavos(faltaI - im);
     const tot = centavos(c + im);
-    return { data: p.data, parcela: p.valor, comissao: tot, imobiliaria: im, coordenacao: c, incorporador: centavos(p.valor - tot) };
+    return { ...ref, comissao: tot, imobiliaria: im, coordenacao: c, incorporador: centavos(p.valor - tot) };
   });
   const falta = centavos(faltaI + faltaC);
   const sinal = centavos(linhas.reduce((t, l) => t + l.parcela, 0));
+  const sinalDestacavel = centavos(comDestaque.reduce((t, p) => t + p.valor, 0));
   // sinal mínimo para destacar a comissão inteira: comissão ÷ parte do sinal (ex.: 5,5% ÷ 70% = 7,86%)
   const sinalNecessario = parteDoSinal > 0 ? centavosAcima(devida / parteDoSinal) : Infinity;
   return {
@@ -228,12 +243,14 @@ export function comissao(prop: Parcela[], valorTotal: number, percentual: number
     destacada: centavos(devida - Math.max(0, falta)),
     destacadaImob: centavos(devidaImob - faltaI), destacadaCoord: centavos(devidaCoord - faltaC),
     sinal,
+    /** soma das parcelas de sinal que pagam comissão (sem as marcadas) */
+    sinalDestacavel,
     sinalPct: valorTotal > 0 ? sinal / valorTotal : 0,
     /** % máximo do valor que dá para destacar com o sinal atual */
-    maximoPct: valorTotal > 0 ? (sinal * parteDoSinal) / valorTotal : 0,
+    maximoPct: valorTotal > 0 ? (sinalDestacavel * parteDoSinal) / valorTotal : 0,
     sinalNecessario,
     sinalNecessarioPct: valorTotal > 0 ? sinalNecessario / valorTotal : 0,
-    faltaSinal: Math.max(0, centavos(sinalNecessario - sinal)),
+    faltaSinal: Math.max(0, centavos(sinalNecessario - sinalDestacavel)),
   };
 }
 
@@ -312,7 +329,7 @@ export function calcular(cfg: ConfigEmpreendimento, u: Unidade, series: Serie[],
   if (com.naoCoberta > 0.005)
     avisos.push({
       nivel: 'alerta',
-      texto: `Sinal insuficiente para destacar a comissão: com sinal de ${fmtPct(com.sinalPct, 2)}, o máximo é ${fmtPct(com.maximoPct, 2)}. Aumente o sinal em ${fmtReal(com.faltaSinal)}.`,
+      texto: `Sinal insuficiente para destacar a comissão: com sinal de ${fmtPct(com.sinalPct, 2)}${com.sinalDestacavel < com.sinal - 0.005 ? ` (${fmtReal(com.sinalDestacavel)} com destaque de comissão)` : ''}, o máximo é ${fmtPct(com.maximoPct, 2)}. Aumente o sinal em ${fmtReal(com.faltaSinal)}.`,
     });
 
   return {
@@ -384,11 +401,18 @@ export function limitarAoPreco(cfg: ConfigEmpreendimento, u: Unidade, series: Se
   return series.map((s) => (s.id === alvo.id ? { ...s, valor: centavos(s.valor - corte) } : s));
 }
 
-/** Soma ao ato (primeira série de sinal) o que falta para o sinal cobrir a comissão inteira. */
+/** Quantas parcelas da série de sinal pagam comissão. */
+const parcelasComComissao = (s: Serie) => Array.from({ length: Math.max(0, Math.floor(s.qtd)) }, (_, k) => k).filter((k) => !s.sem_comissao?.includes(k)).length;
+
+/** Primeira série de sinal que paga comissão. */
+const atoComComissao = (series: Serie[]) => series.filter((s) => s.periodicidade === 'Sinal' && parcelasComComissao(s) > 0).sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0];
+/** Quanto o valor total sobe para cada R$ 1 a mais de sinal que paga comissão (mais de 1 se a série tem parcela marcada). */
+export const pesoDoAumento = (series: Serie[]) => { const a = atoComComissao(series); return a ? a.qtd / parcelasComComissao(a) : 1; };
+/** Soma ao ato (primeira série de sinal que paga comissão) o que falta para o sinal cobrir a comissão inteira. */
 export function aumentarSinal(series: Serie[], valor: number): Serie[] {
-  const ato = series.filter((s) => s.periodicidade === 'Sinal').sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0];
+  const ato = atoComComissao(series);
   if (!ato || valor <= 0) return series;
-  const extra = centavosAcima(valor / ato.qtd);
+  const extra = centavosAcima(valor / parcelasComComissao(ato));
   return series.map((s) => (s.id === ato.id ? { ...s, valor: centavos(s.valor + extra) } : s));
 }
 
