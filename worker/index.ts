@@ -376,7 +376,7 @@ async function lerDocumentos(req: Request, env: Env, url: URL): Promise<Response
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.replace(/\/+$/, '') === '/api/contrato/ler') {
       try { return await lerDocumentos(req, env, url); }
@@ -393,7 +393,7 @@ export default {
       try { return await apiCotacao(req, env, rota); } catch { return erro('Não foi possível buscar a cotação agora.', 502); }
     }
     if (rota === '/api/d4sign') {
-      try { return await apiD4Sign(req, env); } catch { return erro('Erro inesperado ao falar com a D4Sign.', 500); }
+      try { return await apiD4Sign(req, env, ctx); } catch { return erro('Erro inesperado ao falar com a D4Sign.', 500); }
     }
     if (url.pathname.startsWith('/api/')) {
       try { return await api(req, env, url.pathname.replace(/\/+$/, '')); }
@@ -402,9 +402,13 @@ export default {
     return env.ASSETS.fetch(req);
   },
   // A cada minuto: prazos dos leads, e-mails pendentes e fila de envio da D4Sign; de madrugada, pacotes assinados que ficaram por baixar
-  async scheduled(_evento: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }) {
-    ctx.waitUntil(rotinaLeads(env).catch(() => null));
-    ctx.waitUntil(rotinaFilaD4Sign(env).catch(() => null));
-    ctx.waitUntil(baixarPacotesPendentes(env).catch(() => null));
+  // (espera terminar: depois que a rotina devolve, o Cloudflare pode cortar o que ficou rodando)
+  async scheduled(_evento: unknown, env: Env) {
+    const registrar = (rotina: string) => (x: unknown) => { console.log('Rotina', rotina, x instanceof Error ? x.message : String(x)); };
+    await Promise.all([
+      rotinaLeads(env).catch(registrar('leads')),
+      rotinaFilaD4Sign(env).catch(registrar('fila D4Sign')),
+      baixarPacotesPendentes(env).catch(registrar('pacotes D4Sign')),
+    ]);
   },
 };

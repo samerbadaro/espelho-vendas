@@ -44,9 +44,10 @@ const PARCEIROS: PapelManual[] = ['imobiliaria', 'corretor'];
 const TODOS: PapelManual[] = ['admin', 'vendas', 'imobiliaria', 'corretor'];
 
 /** Atualizado a cada entrega (data da última revisão do manual). */
-export const REVISAO_MANUAL = '01/01/2027';
+export const REVISAO_MANUAL = '02/01/2027';
 
 export const NOVIDADES: { data: string; titulo: string; itens: string[]; papeis?: PapelManual[] }[] = [
+  { data: '02/01/2027', titulo: 'Envio para a D4Sign: continua sozinho e pode ser cancelado', papeis: ['vendas', 'admin'], itens: ['Se o envio for interrompido (página fechada, queda de conexão), o sistema continua de onde parou em poucos minutos, sem repetir o que já foi feito. Depois de 3 interrupções, para e mostra em que passo parou.', 'Durante o envio, a tela mostra o passo atual e o botão “Cancelar envio”. Ele também está na Fila de envio, em Assinaturas. Só não dá para cancelar nos segundos em que o convite aos assinantes está saindo.'] },
   { data: '01/01/2027', titulo: 'Comissão: escolher de quais parcelas do sinal ela sai', papeis: EQUIPE, itens: ['Na proposta, em “Comissão”, cada parcela do sinal tem a opção “Destacar comissão”. Desmarque para a comissão não sair daquela parcela: ela fica inteira para o incorporador, e o total da comissão sai das outras, na mesma proporção.', 'Vale também para a Carta Proposta, o Quadro Resumo, a Intermediação Imobiliária e o Fluxo consolidado.'] },
   { data: '30/12/2026', titulo: 'Assinaturas: ordem dos cartões', itens: ['No “Quadro por etapa”, quem entrou por último na etapa aparece em cima, e o mais antigo fica embaixo.', 'Os cartões não passam mais por cima da coluna ao lado, e o nome do cliente aparece inteiro.'] },
   { data: '30/12/2026', titulo: 'Reabrir proposta cancelada', papeis: EQUIPE, itens: ['A proposta cancelada tem o botão “Reabrir proposta”: ela volta com o mesmo código, cliente e fluxo, para ajustar e enviar para análise de novo. Vale também para proposta cancelada por “Cancelar contrato”.'] },
@@ -1012,7 +1013,7 @@ export const CAPITULOS: Capitulo[] = [
           'Abaixo da lista, o quadro “Onde cada um assina” mostra as páginas do envelope em que cada assinante vai assinar (as mesmas posições enviadas à D4Sign). Se aparecer “nenhuma linha com este nome” ou “linhas sem assinante”, corrija o nome do assinante para ficar igual ao impresso no documento antes de enviar.',
           'As assinaturas não usam “p.p.”: na pessoa jurídica cada representante assina na sua linha, com a razão social em cima; a imobiliária assina pelo gestor e a vendedora sai com a razão social da SPE.',
           'A assinatura de cada pessoa vai para a linha com o nome dela nos documentos gerados pelo sistema. Por isso, o nome do assinante tem que ser o mesmo que aparece embaixo da linha. Quem não tiver linha com o nome assina na folha de assinaturas da D4Sign.',
-          'Clique em “Enviar para assinatura”. Se houver cota na D4Sign, sai na hora. Se a cota da hora já acabou, o envelope entra na fila, a tela mostra a posição e a previsão, e o sistema envia sozinho (pode fechar a página). Para mudar algo antes, clique em “Tirar da fila”.',
+          'Clique em “Enviar para assinatura”. Se houver cota na D4Sign, sai na hora. Se a cota da hora já acabou, o envelope entra na fila, a tela mostra a posição e a previsão, e o sistema envia sozinho (pode fechar a página). Para mudar algo antes, clique em “Tirar da fila”. Durante o envio, a tela mostra o passo atual e o botão “Cancelar envio”; se o envio for interrompido, o sistema continua sozinho de onde parou.',
           'Quando o envelope sai, a unidade passa sozinha para “Contrato em assinatura” no espelho e a lista de Contratos mostra “Contrato enviado”. Acompanhe quem já assinou e use “Reenviar” para quem está pendente.',
           'Quando todos assinarem, a unidade vira “Vendida” no espelho e o contrato aparece como “Contrato assinado”. Baixe o pacote assinado (ZIP).',
           'Se cancelar o envelope (aqui ou na D4Sign), a unidade volta para “Confecção de contrato”. Uma unidade já vendida não muda sozinha.',

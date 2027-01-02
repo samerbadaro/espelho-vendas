@@ -19,11 +19,15 @@ interface EnvelopeRow {
   /** envio manual pelo painel da D4Sign (075) */
   manual?: boolean; caminho_envio?: string | null; nome_envio?: string | null; d4sign_uuid?: string | null;
 }
-/** fila de envio automático (082) */
-interface FilaRow { situacao: 'aguardando' | 'enviando' | 'erro' | 'enviado' | 'retirado'; etapa: string | null; erro: string | null; assinantes: Assinante[]; em_ordem: boolean; mensagem: string | null }
+/** fila de envio automático (082); passo, batimento e interrupcoes: 085 */
+interface FilaRow { situacao: 'aguardando' | 'enviando' | 'erro' | 'enviado' | 'retirado'; etapa: string | null; erro: string | null; assinantes: Assinante[]; em_ordem: boolean; mensagem: string | null; passo?: string | null; interrupcoes?: number }
+const PASSOS: Record<string, string> = {
+  preparando: 'preparando o arquivo', subir: 'subindo o arquivo', aviso: 'ligando o aviso de assinaturas',
+  assinantes: 'cadastrando os assinantes', posicoes: 'posicionando as assinaturas', enviar: 'mandando o convite aos assinantes',
+};
 interface Assinante { id?: number; ordem: number; papel: string; nome: string; email: string; whatsapp: string; canal: 'email' | 'whatsapp'; testemunha?: boolean; assinado?: boolean; assinado_em?: string | null; key_signer?: string | null }
 
-export async function d4(corpo: Record<string, unknown>): Promise<{ erro?: string; url?: string; configurado?: boolean; ambiente?: string; assinados?: number; total?: number; enviado?: boolean; naFila?: boolean }> {
+export async function d4(corpo: Record<string, unknown>): Promise<{ erro?: string; url?: string; configurado?: boolean; ambiente?: string; assinados?: number; total?: number; enviado?: boolean; naFila?: boolean; parado?: boolean }> {
   const { data } = await supabase.auth.getSession();
   try {
     const r = await fetch('/api/d4sign', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` }, body: JSON.stringify(corpo) });
@@ -80,7 +84,7 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
     const envelope = (e as EnvelopeRow) ?? null;
     let fl: FilaRow | null = null;
     if (envelope?.status === 'preparado' && !envelope.manual) {
-      const { data } = await supabase.from('envelope_fila').select('situacao, etapa, erro, assinantes, em_ordem, mensagem').eq('envelope_id', envelope.id).maybeSingle();
+      const { data } = await supabase.from('envelope_fila').select('*').eq('envelope_id', envelope.id).maybeSingle();
       fl = (data as FilaRow | null) ?? null;
       if (fl && fl.assinantes.length) {
         // o que foi conferido ao enviar vale mais que a sugestão
@@ -109,9 +113,13 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
   const naFila = fila?.situacao === 'aguardando' || fila?.situacao === 'enviando';
   useEffect(() => {
     if (!naFila) return;
-    const t = setInterval(() => { carregar(); }, 30_000);
-    return () => { clearInterval(t); aoMudarRef.current(); };
-  }, [naFila, carregar]);
+    return () => { aoMudarRef.current(); };
+  }, [naFila]);
+  useEffect(() => {
+    if (!naFila) return;
+    const t = setInterval(() => { carregar(); }, fila?.situacao === 'enviando' ? 4_000 : 30_000);
+    return () => clearInterval(t);
+  }, [naFila, fila?.situacao, carregar]);
 
   // sugestão de assinantes ao montar o envelope
   const sugerir = useCallback(async () => {
@@ -198,16 +206,20 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
     const faltando = lista.filter((a) => !a.email.trim() || (a.canal === 'whatsapp' && a.whatsapp.replace(/\D/g, '').length < 10));
     if (faltando.length) { avisar(`Complete e-mail${faltando.some((a) => a.canal === 'whatsapp') ? ' e WhatsApp' : ''} de: ${faltando.map((a) => a.papel).join(', ')}.`, 'erro'); return; }
     if (!(await confirmar({ titulo: `Enviar o envelope para ${lista.length} assinantes?`, texto: `${emOrdem ? 'Cada assinante recebe o link na sua vez, seguindo a ordem da lista.' : 'Todos recebem o link ao mesmo tempo.'} Se a cota da D4Sign desta hora já tiver acabado, o envelope entra na fila e o sistema envia sozinho.`, confirmar: 'Enviar para assinatura' }))) return;
+    const t = setTimeout(carregar, 1_500); // mostra o andamento e o “Cancelar envio” enquanto o servidor trabalha
     const r = await executar('Enviando…', { acao: 'enviar', envelope: env!.id, assinantes: lista.map((a, i) => ({ ...a, ordem: i + 1 })), emOrdem, mensagem });
-    if (r) avisar(r.naFila ? 'Envelope na fila. O sistema envia sozinho quando a cota da D4Sign abrir.' : 'Envelope enviado para assinatura.');
+    clearTimeout(t);
+    if (r && !r.parado) avisar(r.naFila ? 'Envelope na fila. O sistema envia sozinho quando a cota da D4Sign abrir.' : 'Envelope enviado para assinatura.');
     else carregar();
   };
 
   const tirarDaFila = async () => {
-    setOcupado('Tirando da fila…');
+    const enviando = fila?.situacao === 'enviando';
+    if (enviando && !(await confirmar({ titulo: 'Cancelar este envio?', texto: 'O envio para no ponto em que está e ninguém recebe o convite para assinar. O envelope continua montado, para você ajustar ou enviar de novo.', confirmar: 'Cancelar envio' }))) return;
+    setOcupado(enviando ? 'Cancelando…' : 'Tirando da fila…');
     const { error } = await supabase.rpc('fila_d4sign_mudar', { p_envelope: env!.id, p_acao: 'tirar' });
     setOcupado('');
-    avisar(error ? 'Não deu para tirar da fila: o envio já começou ou terminou.' : 'Envelope fora da fila. Ajuste e envie quando quiser.', error ? 'erro' : undefined);
+    avisar(error ? (error.message.includes('ENVIO_NO_FIM') ? 'O convite aos assinantes já está saindo. Aguarde alguns segundos: depois disso, use “Cancelar envelope”.' : 'Não deu para cancelar: o envio já terminou. Atualize a página.') : enviando ? 'Envio cancelado. Ajuste e envie quando quiser.' : 'Envelope fora da fila. Ajuste e envie quando quiser.', error ? 'erro' : undefined);
     await carregar();
   };
   const previaLocal = async () => {
@@ -290,12 +302,13 @@ export function EnvelopeAssinatura({ pastaId, propostaId, documentos, dados, tem
 
       {naFilaAgora && (
         <div className="env-fila">
-          <strong><Clock size={16} /> {fila?.situacao === 'enviando' ? 'Enviando à D4Sign agora…' : previsao || 'Na fila de envio'}</strong>
-          <p className="sub">O sistema envia sozinho assim que a D4Sign liberar mais chamadas. Pode fechar esta página.</p>
-          {fila?.situacao === 'aguardando' && <div className="acoes">
+          <strong><Clock size={16} /> {fila?.situacao === 'enviando' ? `Enviando à D4Sign agora${fila.passo ? `: ${PASSOS[fila.passo] ?? ''}` : ''}…` : previsao || 'Na fila de envio'}</strong>
+          <p className="sub">{fila?.situacao === 'enviando' ? 'Costuma levar menos de 1 minuto. Pode fechar esta página: se o envio for interrompido, o sistema continua sozinho de onde parou.'
+            : fila?.interrupcoes ? 'O envio foi interrompido e vai continuar sozinho de onde parou.' : 'O sistema envia sozinho assim que a D4Sign liberar mais chamadas. Pode fechar esta página.'}</p>
+          <div className="acoes">
             {ativo?.caminho_envio && <button type="button" className="botao" onClick={previaLocal}><Eye size={16} /> Prévia do envelope (PDF)</button>}
-            <button type="button" className="botao" disabled={!!ocupado} onClick={tirarDaFila}>Tirar da fila</button>
-          </div>}
+            <button type="button" className="botao" disabled={!!ocupado && ocupado !== 'Enviando…'} onClick={tirarDaFila}>{fila?.situacao === 'enviando' ? 'Cancelar envio' : 'Tirar da fila'}</button>
+          </div>
         </div>
       )}
       {editavel && fila?.situacao === 'erro' && <p className="erro">O envio não foi concluído: {(fila.erro ?? '').replace(/\.$/, '')}. Corrija e clique em “Enviar para assinatura” para tentar de novo{assinantesFixos ? '. Os assinantes já estão cadastrados na D4Sign: para trocar alguém, use “Descartar e ajustar”' : ''}.</p>}

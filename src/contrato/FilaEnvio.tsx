@@ -7,7 +7,7 @@ import { useDialogos } from '../ui';
 import { preverFila, textoPrevisao, type SituacaoFila } from './filaD4';
 
 export function FilaEnvio({ admin, aoSair }: { admin: boolean; aoSair: () => void }) {
-  const { avisar } = useDialogos();
+  const { avisar, confirmar } = useDialogos();
   const [s, setS] = useState<SituacaoFila | null>(null);
   const [cfg, setCfg] = useState<{ limite: string; inicio: string; fim: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -25,12 +25,13 @@ export function FilaEnvio({ admin, aoSair }: { admin: boolean; aoSair: () => voi
   useEffect(() => { carregar(); const t = setInterval(carregar, 30_000); return () => clearInterval(t); }, [carregar]);
   if (!s) return null;
 
-  const mudar = async (envelope: string, acao: 'tirar' | 'frente') => {
+  const mudar = async (envelope: string, acao: 'tirar' | 'frente', enviando = false) => {
+    if (enviando && !(await confirmar({ titulo: 'Cancelar este envio?', texto: 'O envio para no ponto em que está e ninguém recebe o convite para assinar. O envelope continua montado na tela do contrato.', confirmar: 'Cancelar envio' }))) return;
     setOcupado(true);
     const { error } = await supabase.rpc('fila_d4sign_mudar', { p_envelope: envelope, p_acao: acao });
     setOcupado(false);
-    if (error) avisar('Não deu para mudar: o envio já começou ou terminou.', 'erro');
-    else avisar(acao === 'tirar' ? 'Envelope fora da fila. Ele continua montado na tela do contrato.' : 'Envelope passado para a frente.');
+    if (error) avisar(error.message.includes('ENVIO_NO_FIM') ? 'O convite aos assinantes já está saindo: não dá mais para cancelar por aqui.' : 'Não deu para mudar: o envio já começou ou terminou.', 'erro');
+    else avisar(enviando ? 'Envio cancelado. O envelope continua montado na tela do contrato.' : acao === 'tirar' ? 'Envelope fora da fila. Ele continua montado na tela do contrato.' : 'Envelope passado para a frente.');
     carregar();
   };
   const configurar = async (pausada: boolean) => {
@@ -72,7 +73,7 @@ export function FilaEnvio({ admin, aoSair }: { admin: boolean; aoSair: () => voi
                     <td>{i.situacao === 'erro' ? <span className="erro-texto">Não enviado: {i.erro}</span> : i.situacao === 'enviando' ? 'Enviando agora…' : textoPrevisao(prev.get(i.envelope))}</td>
                     <td className="ct-acoes">
                       {i.situacao === 'aguardando' && pos > 1 && <button type="button" className="botao pequeno" disabled={ocupado} onClick={() => mudar(i.envelope, 'frente')}><ChevronsUp size={14} /> Passar para a frente</button>}
-                      {i.situacao !== 'enviando' && <button type="button" className="botao pequeno" disabled={ocupado} onClick={() => mudar(i.envelope, 'tirar')}><X size={14} /> Tirar da fila</button>}
+                      <button type="button" className="botao pequeno" disabled={ocupado} onClick={() => mudar(i.envelope, 'tirar', i.situacao === 'enviando')}><X size={14} /> {i.situacao === 'enviando' ? 'Cancelar envio' : 'Tirar da fila'}</button>
                     </td>
                   </tr>
                 );

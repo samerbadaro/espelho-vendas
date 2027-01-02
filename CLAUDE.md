@@ -79,6 +79,7 @@ O push na branch publica sozinho (cerca de 1 minuto). Segredos do servidor no Cl
 - `supabase/migrations/001…050`: 035 propostas, 041–046 contratos/D4Sign/Pix, 047 leads,
   048 vídeos do manual, 049 PJ com 2º representante, 050 desistência (Devolução de Pix → Cliente cancelado).
   082 fila de envio da D4Sign: todo envio passa por `envelope_fila`; a rotina de 1 em 1 minuto do worker envia conforme a cota.
+  085 envio interrompido retoma sozinho após 3 minutos sem sinal (`passo`, `batimento`, `tentativa`) e pode ser cancelado durante o envio.
 - `src/proposta/Fluxo.tsx`: fluxo consolidado do incorporador (só admin, /painel/fluxo).
 - Testes locais do banco: `/tmp/rodar.sh` (Postgres local) quando existir; senão, rode os testes no banco de homologação.
 - Prévia local: `.preview/` (Supabase simulado; `?logado`, `&imob`, `&corretor`, `&contrato`).
